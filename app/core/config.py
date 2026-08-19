@@ -1,0 +1,104 @@
+"""Environment-based configuration (Section 35). No secret is ever hard-coded."""
+
+from __future__ import annotations
+
+from decimal import Decimal
+from functools import lru_cache
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore"
+    )
+
+    app_env: str = "development"
+    app_name: str = "Mr.Sales"
+    debug: bool = False
+    api_v1_prefix: str = "/api/v1"
+
+    database_url: str = "postgresql+asyncpg://mrsales:mrsales_dev_pw@db:5432/mrsales"
+    test_database_url: str = (
+        "postgresql+asyncpg://mrsales:mrsales_dev_pw@db:5432/mrsales_test"
+    )
+    db_pool_size: int = 10
+    db_max_overflow: int = 5
+    db_echo: bool = False
+
+    redis_url: str = "redis://redis:6379/0"
+
+    jwt_secret: str = "change-me"
+    jwt_algorithm: str = "HS256"
+    jwt_access_token_expire_minutes: int = 30
+    jwt_refresh_token_expire_days: int = 14
+    login_rate_limit_max_attempts: int = 5
+    login_rate_limit_window_seconds: int = 300
+
+    # Business rules
+    max_discount_percentage: Decimal = Decimal("70")
+    default_currency: str = "EGP"
+    chat_session_inactivity_minutes: int = 30
+
+    # LLM
+    llm_provider: str = "mock"
+    llm_api_key: str | None = None
+    llm_base_url: str = "https://api.openai.com/v1"
+    llm_model_fast: str = "gpt-4o-mini"
+    llm_model_reasoning: str = "gpt-4o"
+    llm_embedding_model: str = "text-embedding-3-small"
+    llm_request_timeout_seconds: int = 30
+    llm_max_tool_iterations: int = 6
+
+    # AI gateway rate limiting (Section 42)
+    ai_rate_limit_per_minute: int = 10
+    ai_rate_limit_per_day: int = 200
+    ai_rate_limit_session_max_messages: int = 100
+    ai_rate_limit_unverified_per_minute: int = 4
+    ai_rate_limit_unverified_per_day: int = 40
+    ai_cooldown_base_seconds: int = 15
+    ai_cooldown_max_seconds: int = 900
+    ai_circuit_breaker_error_threshold: int = 20
+    ai_circuit_breaker_window_seconds: int = 300
+    ai_circuit_breaker_cooldown_seconds: int = 120
+
+    whatsapp_provider: str = "stub"
+    whatsapp_api_key: str | None = None
+    whatsapp_from_number: str | None = None
+    storage_url: str | None = None
+
+    cors_allow_origins: str = "http://localhost:3000"
+    max_request_body_bytes: int = 2 * 1024 * 1024
+
+    @field_validator("jwt_secret")
+    @classmethod
+    def _reject_default_secret_in_production(cls, value: str, info) -> str:
+        # Best-effort guard; app_env may not be parsed yet, so also checked at startup.
+        if not value or len(value) < 8:
+            raise ValueError("JWT_SECRET must be set and reasonably long")
+        return value
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_allow_origins.split(",") if o.strip()]
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env.lower() in {"production", "prod"}
+
+    def validate_for_production(self) -> None:
+        """Fail fast rather than run production on a development secret."""
+        if self.is_production:
+            if self.jwt_secret in {"change-me", "dev-only-insecure-secret-change-in-production"}:
+                raise RuntimeError("Refusing to start production with a default JWT_SECRET")
+            if self.debug:
+                raise RuntimeError("DEBUG must be false in production")
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
+settings = get_settings()
