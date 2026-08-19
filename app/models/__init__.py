@@ -1,0 +1,42 @@
+"""Model registry.
+
+Importing every model here is what makes `Base.metadata` complete for Alembic
+autogeneration and for test-time table creation.
+"""
+
+from app.database.base import Base
+from app.models.audit_log import AuditLog
+from app.models.chat_message import ChatMessage
+from app.models.chat_session import ChatSession
+from app.models.customer import Customer
+from app.models.delivery import StoreDeliverySettings
+from app.models.discount import Discount, SessionDiscountStep
+from app.models.location import StoreLocation
+from app.models.order import Order
+from app.models.order_item import OrderItem
+from app.models.product import Product, ProductImage
+from app.models.store import Store
+from app.models.store_user import StoreUser
+from app.models.subscription import Subscription, SubscriptionPlan
+from app.models.user import User
+
+__all__ = [
+    "Base",
+    "AuditLog",
+    "ChatMessage",
+    "ChatSession",
+    "Customer",
+    "Discount",
+    "Order",
+    "OrderItem",
+    "Product",
+    "ProductImage",
+    "SessionDiscountStep",
+    "Store",
+    "StoreDeliverySettings",
+    "StoreLocation",
+    "StoreUser",
+    "Subscription",
+    "SubscriptionPlan",
+    "User",
+]
