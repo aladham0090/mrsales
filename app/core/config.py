@@ -35,6 +35,10 @@ class Settings(BaseSettings):
     jwt_refresh_token_expire_days: int = 14
     login_rate_limit_max_attempts: int = 5
     login_rate_limit_window_seconds: int = 300
+    # Cost factor for bcrypt. 12 is the production default; test runs lower it
+    # via BCRYPT_ROUNDS so a suite that hashes hundreds of passwords stays fast.
+    # Never lower this outside automated tests.
+    bcrypt_rounds: int = 12
 
     # Business rules
     max_discount_percentage: Decimal = Decimal("70")
@@ -94,6 +98,8 @@ class Settings(BaseSettings):
                 raise RuntimeError("Refusing to start production with a default JWT_SECRET")
             if self.debug:
                 raise RuntimeError("DEBUG must be false in production")
+            if self.bcrypt_rounds < 12:
+                raise RuntimeError("BCRYPT_ROUNDS must be >= 12 in production")
 
 
 @lru_cache

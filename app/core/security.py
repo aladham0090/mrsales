@@ -19,7 +19,11 @@ from app.core.enums import AuthContextType, Role, TokenType
 from app.core.exceptions import UnauthorizedException, ValidationException
 from app.core.permissions import Permission, permissions_for
 
-_pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+_pwd_context = CryptContext(
+    schemes=["bcrypt"],
+    deprecated="auto",
+    bcrypt__rounds=settings.bcrypt_rounds,
+)
 
 # bcrypt silently truncates beyond 72 bytes; reject rather than mislead.
 _MAX_PASSWORD_BYTES = 72
@@ -39,6 +43,19 @@ def verify_password(plain_password: str, password_hash: str) -> bool:
     except ValueError:
         # Malformed/legacy hash: treat as a failed login, never a 500.
         return False
+
+
+def hash_for_timing_equalisation(password: str) -> None:
+    """Burn a hash round for an unknown account.
+
+    Without this, "unknown email" returns measurably faster than "wrong
+    password", which leaks account existence even though the response bodies are
+    identical. The result is deliberately discarded.
+    """
+    try:
+        _pwd_context.hash(password[:_MAX_PASSWORD_BYTES])
+    except (ValueError, TypeError):  # pragma: no cover - never a login failure
+        pass
 
 
 def validate_password_strength(password: str) -> None:

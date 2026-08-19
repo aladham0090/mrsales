@@ -1,0 +1,173 @@
+"""FastAPI dependency wiring (Sections 9, 29).
+
+This is the only module in the transport layer allowed to touch
+`app/database/` (see ARCHITECTURE.md section 1). Routes depend on the helpers
+here; they never build an `AuthContext` themselves.
+
+Authorization answers all five Section 29 questions:
+  WHO      -> AuthContext.user_id
+  ROLE     -> AuthContext.role
+  STORE    -> AuthContext.store_id, derived from the token, never the request
+  RESOURCE -> the service/repository tenant-scoped lookup
+  ALLOWED  -> require_permission(...) against the RBAC matrix
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Awaitable, Callable
+from typing import Annotated
+
+from fastapi import Depends, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.exceptions import ForbiddenException, UnauthorizedException
+from app.core.permissions import WRITE_PERMISSIONS, Permission
+from app.core.security import AuthContext, auth_context_from_token
+from app.database.session import get_db_session
+from app.repositories.store_repository import StoreRepository
+from app.services.token_service import TokenRevocationService
+
+# auto_error=False so a missing header raises our own enveloped 401 rather than
+# FastAPI's default `{"detail": ...}` shape.
+_bearer_scheme = HTTPBearer(auto_error=False, scheme_name="BearerAuth")
+
+DbSession = Annotated[AsyncSession, Depends(get_db_session)]
+
+_revocation = TokenRevocationService()
+
+
+def client_ip(request: Request) -> str | None:
+    """Best-effort client IP for audit logs and login throttling.
+
+    `X-Forwarded-For` is only meaningful behind a trusted proxy; we take the
+    left-most hop and never use it for authorization decisions.
+    """
+    forwarded = request.headers.get("X-Forwarded-For")
+    if forwarded:
+        return forwarded.split(",")[0].strip() or None
+    return request.client.host if request.client else None
+
+
+ClientIp = Annotated[str | None, Depends(client_ip)]
+
+
+async def get_auth_context(
+    credentials: Annotated[
+        HTTPAuthorizationCredentials | None, Depends(_bearer_scheme)
+    ],
+) -> AuthContext:
+    """Validate the bearer token and produce the single-context identity."""
+    if credentials is None or not credentials.credentials:
+        raise UnauthorizedException(
+            "Authentication is required", error_code="MISSING_CREDENTIALS"
+        )
+    if credentials.scheme.lower() != "bearer":
+        raise UnauthorizedException(
+            "Unsupported authorization scheme", error_code="TOKEN_INVALID"
+        )
+    context = auth_context_from_token(credentials.credentials)
+    if await _revocation.is_revoked(context.token_id):
+        raise UnauthorizedException(
+            "Token is no longer valid", error_code="TOKEN_REVOKED"
+        )
+    return context
+
+
+CurrentAuth = Annotated[AuthContext, Depends(get_auth_context)]
+
+
+async def get_token_payload(
+    credentials: Annotated[
+        HTTPAuthorizationCredentials | None, Depends(_bearer_scheme)
+    ],
+) -> dict:
+    """Raw access-token claims. Needed only by logout, to revoke by `jti`/`exp`."""
+    from app.core.enums import TokenType
+    from app.core.security import decode_token
+
+    if credentials is None or not credentials.credentials:
+        raise UnauthorizedException(
+            "Authentication is required", error_code="MISSING_CREDENTIALS"
+        )
+    return decode_token(credentials.credentials, expected_type=TokenType.ACCESS)
+
+
+TokenPayload = Annotated[dict, Depends(get_token_payload)]
+
+
+async def require_customer(auth: CurrentAuth) -> AuthContext:
+    """Customer-context routes. A store-user token is rejected (Section 6)."""
+    if not auth.is_customer or auth.customer_id is None:
+        raise ForbiddenException(
+            "This endpoint requires a customer session",
+            error_code="CUSTOMER_CONTEXT_REQUIRED",
+        )
+    return auth
+
+
+CustomerAuth = Annotated[AuthContext, Depends(require_customer)]
+
+
+async def require_store_user(auth: CurrentAuth) -> AuthContext:
+    """Store-side routes. A customer token is rejected (Section 6)."""
+    if not auth.is_store_user or auth.store_id is None:
+        raise ForbiddenException(
+            "This endpoint requires a store-user session",
+            error_code="STORE_CONTEXT_REQUIRED",
+        )
+    return auth
+
+
+StoreAuth = Annotated[AuthContext, Depends(require_store_user)]
+
+
+def require_permission(
+    permission: Permission,
+) -> Callable[..., Awaitable[AuthContext]]:
+    """Dependency factory: role must hold `permission` per the RBAC matrix.
+
+    Write permissions additionally require an ACTIVE store, so a deactivated
+    store is read-only (Section 48).
+    """
+
+    async def _dependency(
+        auth: StoreAuth,
+        session: DbSession,
+    ) -> AuthContext:
+        if not auth.has_permission(permission):
+            raise ForbiddenException(
+                "Your role does not allow this action",
+                error_code="PERMISSION_DENIED",
+                details={"required_permission": permission.value},
+            )
+        if permission in WRITE_PERMISSIONS:
+            await _assert_store_active(session, auth.require_store_id())
+        return auth
+
+    return _dependency
+
+
+def require_platform_admin() -> Callable[..., Awaitable[AuthContext]]:
+    async def _dependency(auth: StoreAuth) -> AuthContext:
+        if not auth.is_platform_admin:
+            raise ForbiddenException(
+                "Platform administrator access is required",
+                error_code="PLATFORM_ADMIN_REQUIRED",
+            )
+        return auth
+
+    return _dependency
+
+
+async def _assert_store_active(session: AsyncSession, store_id: uuid.UUID) -> None:
+    store = await StoreRepository(session).get_active(store_id)
+    if store is None:
+        raise ForbiddenException(
+            "This store is not currently active", error_code="STORE_INACTIVE"
+        )
+
+
+def get_revocation_service() -> TokenRevocationService:
+    return _revocation
