@@ -64,7 +64,12 @@ class Discount(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     # --- Negotiation ladder (Section 12). Store-owned configuration. ---
     # Ordered list of discount values, e.g. [5, 10, 15]. NULL => not a ladder.
-    steps: Mapped[list[Any] | None] = mapped_column(JSONB, nullable=True)
+    # `none_as_null` matters: without it, a Python None is stored as the JSONB
+    # scalar 'null' rather than SQL NULL, which fails the
+    # ck_discounts_ladder_complete check for every non-ladder discount.
+    steps: Mapped[list[Any] | None] = mapped_column(
+        JSONB(none_as_null=True), nullable=True
+    )
     # Index ceiling into `steps`; the ladder can never advance past it.
     max_step: Mapped[int | None] = mapped_column(Integer, nullable=True)
 

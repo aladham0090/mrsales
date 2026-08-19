@@ -33,8 +33,10 @@ class AuditLog(UUIDPrimaryKeyMixin, Base):
         PGUUID(as_uuid=True), nullable=True
     )
     # `metadata` is reserved on SQLAlchemy Declarative; map the column explicitly.
+    # `none_as_null`: store SQL NULL rather than the JSONB scalar 'null', so
+    # `metadata IS NULL` behaves as expected.
     meta: Mapped[dict[str, Any] | None] = mapped_column(
-        "metadata", JSONB, nullable=True
+        "metadata", JSONB(none_as_null=True), nullable=True
     )
     ip_address: Mapped[str | None] = mapped_column(INET, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
