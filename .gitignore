@@ -16,3 +16,4 @@ htmlcov/
 .idea/
 .vscode/
 .claude/settings.local.json
+mobile_app/.git-laza-template-backup/
