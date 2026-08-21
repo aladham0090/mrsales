@@ -1,0 +1,307 @@
+"""OrderService — Sections 16, 32, 47, 48.
+
+Order creation is the one place several other services' guarantees are
+composed inside a single transaction:
+
+  validate customer -> validate store active -> price the cart (which locks
+  and validates products) -> atomically consume discount usage -> insert the
+  order + items -> audit -> commit.
+
+Any failure anywhere in that chain rolls the whole thing back, so a failed
+order can never have partially consumed a discount or left an orphaned row.
+
+Idempotency (Section 16 / 47): the caller supplies `idempotency_key`; a
+pre-check returns an existing order by that key, and a race that slips past
+the pre-check is caught by the `(customer_id, idempotency_key)` unique
+constraint and resolved by re-reading rather than erroring the client.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Sequence
+from datetime import datetime, timezone
+
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.enums import AuditAction, OrderStatus
+from app.core.exceptions import (
+    ForbiddenException,
+    InvalidStateTransitionException,
+    OrderNotFoundException,
+)
+from app.core.security import AuthContext
+from app.models.order import Order
+from app.models.order_item import OrderItem
+from app.repositories.audit_repository import AuditRepository
+from app.repositories.order_repository import OrderRepository
+from app.schemas.order import OrderCreateRequest
+from app.services.customer_service import CustomerService
+from app.services.discount_service import DiscountService
+from app.services.pricing_service import PricingService
+from app.services.store_service import StoreService
+
+# Section 10: the only transitions that may ever be persisted.
+_ALLOWED_TRANSITIONS: dict[OrderStatus, frozenset[OrderStatus]] = {
+    OrderStatus.PENDING: frozenset(
+        {OrderStatus.CONFIRMED, OrderStatus.CANCELLED, OrderStatus.FAILED}
+    ),
+    OrderStatus.CONFIRMED: frozenset({OrderStatus.PROCESSING, OrderStatus.CANCELLED}),
+    OrderStatus.PROCESSING: frozenset(
+        {OrderStatus.OUT_FOR_DELIVERY, OrderStatus.CANCELLED}
+    ),
+    OrderStatus.OUT_FOR_DELIVERY: frozenset({OrderStatus.DELIVERED, OrderStatus.FAILED}),
+    OrderStatus.DELIVERED: frozenset(),
+    OrderStatus.CANCELLED: frozenset(),
+    OrderStatus.FAILED: frozenset(),
+}
+_TERMINAL_STATUSES = frozenset(
+    {OrderStatus.DELIVERED, OrderStatus.CANCELLED, OrderStatus.FAILED}
+)
+# Statuses a customer may still back out of themselves.
+_CUSTOMER_CANCELLABLE = frozenset({OrderStatus.PENDING, OrderStatus.CONFIRMED})
+
+
+class OrderService:
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+        self._orders = OrderRepository(session)
+        self._audit = AuditRepository(session)
+        self._pricing = PricingService(session)
+        self._discounts = DiscountService(session)
+        self._stores = StoreService(session)
+        self._customers = CustomerService(session)
+
+    # --- creation (Section 16 / 32 / 47) -------------------------------------
+
+    async def create_order(
+        self,
+        auth: AuthContext,
+        payload: OrderCreateRequest,
+        *,
+        ip_address: str | None = None,
+    ) -> Order:
+        customer_id = auth.require_customer_id()
+
+        existing = await self._orders.get_by_idempotency_key(
+            customer_id, payload.idempotency_key
+        )
+        if existing is not None:
+            return existing
+
+        try:
+            return await self._create_order_row(
+                auth, customer_id, payload, ip_address=ip_address
+            )
+        except IntegrityError:
+            # Lost the race to a concurrent identical submit. The unique
+            # constraint is what actually enforces idempotency; re-read and
+            # return the row the other request created, never a 409.
+            await self._session.rollback()
+            replay = await self._orders.get_by_idempotency_key(
+                customer_id, payload.idempotency_key
+            )
+            if replay is None:  # pragma: no cover - defensive
+                raise
+            await self._audit.record(
+                action=AuditAction.ORDER_IDEMPOTENT_REPLAY,
+                actor_user_id=auth.user_id,
+                store_id=replay.store_id,
+                entity_type="order",
+                entity_id=replay.id,
+                metadata={"idempotency_key": payload.idempotency_key},
+                ip_address=ip_address,
+            )
+            await self._session.commit()
+            return replay
+
+    async def _create_order_row(
+        self,
+        auth: AuthContext,
+        customer_id: uuid.UUID,
+        payload: OrderCreateRequest,
+        *,
+        ip_address: str | None,
+    ) -> Order:
+        await self._customers.assert_active_customer(auth)
+        await self._stores.assert_can_accept_orders(payload.store_id)
+
+        # Prices, validates stock/activity, and locks the priced rows so a
+        # concurrent edit can't slip between quoting and inserting.
+        quote = await self._pricing.quote_cart(
+            store_id=payload.store_id,
+            items=payload.items,
+            delivery_requested=payload.delivery_requested,
+            session_id=payload.session_id,
+            lock_products=True,
+        )
+
+        # Atomic, conditional claim; raises DiscountExhaustedException on loss.
+        await self._discounts.consume_for_order(
+            store_id=payload.store_id, discount_ids=quote.consumed_discount_ids
+        )
+
+        order = Order(
+            customer_id=customer_id,
+            session_id=payload.session_id,
+            store_id=payload.store_id,
+            idempotency_key=payload.idempotency_key,
+            status=OrderStatus.PENDING,
+            subtotal=quote.subtotal,
+            discount_total=quote.discount_total,
+            delivery_fee=quote.delivery_fee,
+            total=quote.total,
+            currency=quote.currency,
+            shipping_address=payload.shipping_address,
+        )
+        order.items = [
+            OrderItem(
+                product_id=line.product_id,
+                product_name_snapshot=line.product_name,
+                unit_price_snapshot=line.unit_price,
+                quantity=line.quantity,
+                discount_snapshot=line.discount_amount,
+                line_total=line.line_total,
+            )
+            for line in quote.lines
+        ]
+        self._session.add(order)
+        await self._session.flush()
+
+        await self._audit.record(
+            action=AuditAction.ORDER_CREATED,
+            actor_user_id=auth.user_id,
+            store_id=payload.store_id,
+            entity_type="order",
+            entity_id=order.id,
+            metadata={
+                "total": str(order.total),
+                "item_count": len(order.items),
+                "idempotency_key": payload.idempotency_key,
+            },
+            ip_address=ip_address,
+        )
+        await self._session.commit()
+        return order
+
+    # --- reads ----------------------------------------------------------------
+
+    async def get_for_customer(self, auth: AuthContext, order_id: uuid.UUID) -> Order:
+        order = await self._orders.get_for_customer(
+            order_id, auth.require_customer_id()
+        )
+        if order is None:
+            raise OrderNotFoundException()
+        return order
+
+    async def list_for_customer(
+        self, auth: AuthContext, *, limit: int = 50, offset: int = 0
+    ) -> tuple[Sequence[Order], int]:
+        customer_id = auth.require_customer_id()
+        rows = await self._orders.list_for_customer(
+            customer_id, limit=limit, offset=offset
+        )
+        total = await self._orders.count_for_customer(customer_id)
+        return rows, total
+
+    async def get_for_store(self, auth: AuthContext, order_id: uuid.UUID) -> Order:
+        order = await self._orders.get_for_store(order_id, auth.require_store_id())
+        if order is None:
+            raise OrderNotFoundException()
+        return order
+
+    async def list_for_store(
+        self,
+        auth: AuthContext,
+        *,
+        limit: int = 50,
+        offset: int = 0,
+        status: OrderStatus | None = None,
+    ) -> tuple[Sequence[Order], int]:
+        store_id = auth.require_store_id()
+        rows = await self._orders.list_for_store(
+            store_id, limit=limit, offset=offset, status=status
+        )
+        total = await self._orders.count_for_store(store_id, status=status)
+        return rows, total
+
+    # --- status transitions (Section 10 / 48) ---------------------------------
+
+    async def update_status_as_store(
+        self,
+        auth: AuthContext,
+        order_id: uuid.UUID,
+        new_status: OrderStatus,
+        *,
+        ip_address: str | None = None,
+    ) -> Order:
+        """Store-side transition. Validated against the state machine only —
+        write permission is enforced by the route dependency."""
+        order = await self.get_for_store(auth, order_id)
+        await self._apply_transition(
+            order, new_status, actor_user_id=auth.user_id, ip_address=ip_address
+        )
+        return order
+
+    async def cancel_own_order(
+        self,
+        auth: AuthContext,
+        order_id: uuid.UUID,
+        *,
+        ip_address: str | None = None,
+    ) -> Order:
+        """Customer-initiated cancellation, only while still cancellable."""
+        order = await self.get_for_customer(auth, order_id)
+        if order.status not in _CUSTOMER_CANCELLABLE:
+            raise ForbiddenException(
+                "This order can no longer be cancelled by the customer",
+                error_code="ORDER_NOT_CANCELLABLE",
+            )
+        await self._apply_transition(
+            order,
+            OrderStatus.CANCELLED,
+            actor_user_id=auth.user_id,
+            ip_address=ip_address,
+        )
+        return order
+
+    async def _apply_transition(
+        self,
+        order: Order,
+        new_status: OrderStatus,
+        *,
+        actor_user_id: uuid.UUID,
+        ip_address: str | None,
+    ) -> None:
+        previous = order.status
+        if new_status not in _ALLOWED_TRANSITIONS.get(previous, frozenset()):
+            raise InvalidStateTransitionException(
+                f"Cannot move an order from {previous.value} to {new_status.value}",
+                error_code="INVALID_ORDER_TRANSITION",
+                details={"from": previous.value, "to": new_status.value},
+            )
+
+        now = datetime.now(timezone.utc)
+        order.status = new_status
+        if new_status is OrderStatus.DELIVERED:
+            order.completed_at = now
+        if new_status is OrderStatus.CANCELLED:
+            order.cancelled_at = now
+        # Deliberate deferral: a cancelled/failed order does not release its
+        # consumed discount usage back to the pool. `order_items` stores only
+        # `discount_snapshot` (an amount), not which `Discount` row produced
+        # it, so there is no way to identify what to release. Flagged for the
+        # architect; fixing it needs a `discount_id` column on order_items.
+        await self._session.flush()
+
+        await self._audit.record(
+            action=AuditAction.ORDER_STATUS_CHANGED,
+            actor_user_id=actor_user_id,
+            store_id=order.store_id,
+            entity_type="order",
+            entity_id=order.id,
+            metadata={"previous_status": previous.value, "new_status": new_status.value},
+            ip_address=ip_address,
+        )
+        await self._session.commit()

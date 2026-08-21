@@ -1,0 +1,169 @@
+"""Phase 8: SubscriptionService and ReportService against the real database."""
+
+from __future__ import annotations
+
+from decimal import Decimal
+
+import pytest
+
+from app.core.enums import OrderStatus, SubscriptionStatus
+from app.core.exceptions import BusinessRuleException
+from app.schemas.order import OrderCreateRequest
+from app.schemas.pricing import CartLineInput
+from app.services.order_service import OrderService
+from app.services.report_service import ReportService
+from app.services.subscription_service import (
+    SubscriptionPlanNotFoundException,
+    SubscriptionService,
+)
+from tests.conftest import make_customer_auth, make_store_auth
+
+pytestmark = [pytest.mark.asyncio, pytest.mark.integration]
+
+
+# --- SubscriptionService -----------------------------------------------
+
+
+async def test_subscribe_to_a_plan_by_code(db_session, store_factory, subscription_plan_factory):
+    user, store, membership = await store_factory()
+    plan = await subscription_plan_factory(code="pro", price=Decimal("500.00"))
+    auth = make_store_auth(user, store, membership)
+    service = SubscriptionService(db_session)
+
+    subscription = await service.subscribe(auth, "pro")
+    assert subscription.plan_id == plan.id
+    assert subscription.status == SubscriptionStatus.TRIALING
+
+    current = await service.get_current_for_own_store(auth)
+    assert current is not None
+    assert current.id == subscription.id
+
+
+async def test_subscribe_to_unknown_plan_code_is_not_found(db_session, store_factory):
+    user, store, membership = await store_factory()
+    auth = make_store_auth(user, store, membership)
+    service = SubscriptionService(db_session)
+
+    with pytest.raises(SubscriptionPlanNotFoundException):
+        await service.subscribe(auth, "does-not-exist")
+
+
+async def test_cannot_subscribe_twice_while_one_is_live(
+    db_session, store_factory, subscription_plan_factory
+):
+    user, store, membership = await store_factory()
+    await subscription_plan_factory(code="pro")
+    await subscription_plan_factory(code="premium")
+    auth = make_store_auth(user, store, membership)
+    service = SubscriptionService(db_session)
+
+    await service.subscribe(auth, "pro")
+    with pytest.raises(BusinessRuleException):
+        await service.subscribe(auth, "premium")
+
+
+async def test_cancel_then_resubscribe_is_allowed(
+    db_session, store_factory, subscription_plan_factory
+):
+    user, store, membership = await store_factory()
+    await subscription_plan_factory(code="pro")
+    auth = make_store_auth(user, store, membership)
+    service = SubscriptionService(db_session)
+
+    first = await service.subscribe(auth, "pro")
+    cancelled = await service.cancel_own_subscription(auth, first.id)
+    assert cancelled.status == SubscriptionStatus.CANCELLED
+    assert cancelled.end_at is not None
+
+    second = await service.subscribe(auth, "pro")
+    assert second.id != first.id
+
+
+async def test_inactive_plan_is_not_offered(db_session, store_factory, subscription_plan_factory):
+    user, store, membership = await store_factory()
+    await subscription_plan_factory(code="retired", is_active=False)
+    auth = make_store_auth(user, store, membership)
+    service = SubscriptionService(db_session)
+
+    with pytest.raises(SubscriptionPlanNotFoundException):
+        await service.subscribe(auth, "retired")
+
+
+# --- ReportService -------------------------------------------------------
+
+
+async def _place_order(db_session, store, product, customer_factory, *, quantity: int = 1):
+    user, customer = await customer_factory()
+    order = await OrderService(db_session).create_order(
+        make_customer_auth(user, customer),
+        OrderCreateRequest(
+            store_id=store.id,
+            items=[CartLineInput(product_id=product.id, quantity=quantity)],
+            idempotency_key=f"report-test-{user.id}",
+        ),
+    )
+    return order
+
+
+async def test_sales_dashboard_reflects_confirmed_orders(
+    db_session, store_factory, product_factory, customer_factory
+):
+    user, store, membership = await store_factory()
+    product = await product_factory(store.id, price=Decimal("40.00"))
+    order = await _place_order(db_session, store, product, customer_factory, quantity=2)
+
+    order_service = OrderService(db_session)
+    store_auth = make_store_auth(user, store, membership)
+    await order_service.update_status_as_store(store_auth, order.id, OrderStatus.CONFIRMED)
+
+    report = ReportService(db_session)
+    dashboard = await report.sales_dashboard(store_auth)
+
+    assert dashboard.summary.order_count == 1
+    assert dashboard.summary.revenue == Decimal("80.00")
+    assert dashboard.distinct_customers == 1
+    assert any(p.product_id == product.id for p in dashboard.top_products)
+
+
+async def test_sales_dashboard_excludes_cancelled_orders_from_revenue(
+    db_session, store_factory, product_factory, customer_factory
+):
+    user, store, membership = await store_factory()
+    product = await product_factory(store.id, price=Decimal("40.00"))
+    order = await _place_order(db_session, store, product, customer_factory)
+
+    order_service = OrderService(db_session)
+    store_auth = make_store_auth(user, store, membership)
+    await order_service.update_status_as_store(store_auth, order.id, OrderStatus.CANCELLED)
+
+    report = ReportService(db_session)
+    dashboard = await report.sales_dashboard(store_auth)
+
+    assert dashboard.summary.order_count == 0
+    assert dashboard.summary.revenue == Decimal("0")
+    assert dashboard.top_products == []
+    # The order still shows up in the status breakdown, which is unfiltered.
+    assert any(
+        entry.status == OrderStatus.CANCELLED and entry.order_count == 1
+        for entry in dashboard.status_breakdown
+    )
+
+
+async def test_sales_dashboard_is_scoped_to_the_callers_store(
+    db_session, store_factory, product_factory, customer_factory
+):
+    user_a, store_a, membership_a = await store_factory()
+    _, store_b, _ = await store_factory()
+    product_a = await product_factory(store_a.id, price=Decimal("10.00"))
+    product_b = await product_factory(store_b.id, price=Decimal("999.00"))
+
+    order_a = await _place_order(db_session, store_a, product_a, customer_factory)
+    await _place_order(db_session, store_b, product_b, customer_factory)
+
+    order_service = OrderService(db_session)
+    auth_a = make_store_auth(user_a, store_a, membership_a)
+    await order_service.update_status_as_store(auth_a, order_a.id, OrderStatus.CONFIRMED)
+
+    report = ReportService(db_session)
+    dashboard = await report.sales_dashboard(auth_a)
+    assert dashboard.summary.revenue == Decimal("10.00")

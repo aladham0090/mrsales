@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import AsyncGenerator
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 import pytest_asyncio
@@ -20,15 +21,18 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.core.config import settings
-from app.core.enums import Role, StoreStatus
+from app.core.enums import AuthContextType, Role, StoreStatus
+from app.core.permissions import permissions_for
 from app.core.redis_client import reset_memory_fallback
-from app.core.security import hash_password
+from app.core.security import AuthContext, create_access_token, hash_password
 from app.models import Base
+from app.models.chat_session import ChatSession
 from app.models.customer import Customer
 from app.models.delivery import StoreDeliverySettings
 from app.models.product import Product
 from app.models.store import Store
 from app.models.store_user import StoreUser
+from app.models.subscription import SubscriptionPlan
 from app.models.user import User
 
 TEST_PASSWORD = "TestPassw0rd"
@@ -207,6 +211,99 @@ async def product_factory(db_session):
         db_session.add(product)
         await db_session.commit()
         return product
+
+    return _make
+
+
+def make_store_auth(
+    user: User, store: Store, membership: StoreUser
+) -> AuthContext:
+    """Build an AuthContext for a store_user, as if minted from a real token."""
+    return AuthContext(
+        user_id=user.id,
+        context_type=AuthContextType.STORE_USER,
+        role=membership.role,
+        token_id=f"test-token-{uuid.uuid4().hex[:8]}",
+        store_id=store.id,
+        store_user_id=membership.id,
+        is_verified=True,
+        permissions=permissions_for(membership.role),
+    )
+
+
+def store_auth_headers(user: User, store: Store, membership: StoreUser) -> dict:
+    """Bearer header for a store_user, minted as a real JWT (API-layer tests)."""
+    token = create_access_token(
+        user_id=user.id,
+        context_type=AuthContextType.STORE_USER,
+        role=membership.role,
+        store_id=store.id,
+        store_user_id=membership.id,
+        is_verified=True,
+    )
+    return {"Authorization": f"Bearer {token}"}
+
+
+def customer_auth_headers(user: User, customer: Customer) -> dict:
+    """Bearer header for a customer, minted as a real JWT (API-layer tests)."""
+    token = create_access_token(
+        user_id=user.id,
+        context_type=AuthContextType.CUSTOMER,
+        role=Role.CUSTOMER,
+        customer_id=customer.id,
+        is_verified=True,
+    )
+    return {"Authorization": f"Bearer {token}"}
+
+
+def make_customer_auth(user: User, customer: Customer) -> AuthContext:
+    """Build an AuthContext for a customer, as if minted from a real token."""
+    return AuthContext(
+        user_id=user.id,
+        context_type=AuthContextType.CUSTOMER,
+        role=Role.CUSTOMER,
+        token_id=f"test-token-{uuid.uuid4().hex[:8]}",
+        customer_id=customer.id,
+        is_verified=True,
+        permissions=frozenset(),
+    )
+
+
+@pytest_asyncio.fixture
+async def subscription_plan_factory(db_session):
+    async def _make(
+        *,
+        code: str | None = None,
+        name: str = "Basic",
+        price: Decimal = Decimal("100.00"),
+        billing_period_days: int = 30,
+        is_active: bool = True,
+    ) -> SubscriptionPlan:
+        plan = SubscriptionPlan(
+            code=code or f"plan-{uuid.uuid4().hex[:8]}",
+            name=name,
+            price=price,
+            billing_period_days=billing_period_days,
+            is_active=is_active,
+        )
+        db_session.add(plan)
+        await db_session.commit()
+        return plan
+
+    return _make
+
+
+@pytest_asyncio.fixture
+async def chat_session_factory(db_session):
+    async def _make(customer_id: uuid.UUID) -> ChatSession:
+        now = datetime.now(timezone.utc)
+        session = ChatSession(
+            customer_id=customer_id,
+            expires_at=now + timedelta(minutes=30),
+        )
+        db_session.add(session)
+        await db_session.commit()
+        return session
 
     return _make
 

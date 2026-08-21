@@ -67,10 +67,18 @@ class BaseRepository(Generic[ModelT]):
     async def update_fields(
         self, entity: ModelT, values: dict[str, Any]
     ) -> ModelT:
-        """Apply a validated field map. Services decide what is allowed."""
+        """Apply a validated field map. Services decide what is allowed.
+
+        `updated_at` is server-computed (`onupdate=func.now()`): the flush
+        below expires it client-side without repopulating it, so a caller that
+        serializes `entity` right after (e.g. a Pydantic `from_attributes`
+        response model) would trigger an out-of-context lazy load. Refresh it
+        explicitly so the entity is safe to read synchronously afterwards.
+        """
         for field, value in values.items():
             setattr(entity, field, value)
         await self._session.flush()
+        await self._session.refresh(entity, ["updated_at"])
         return entity
 
     async def hard_delete(self, entity_id: uuid.UUID) -> int:
