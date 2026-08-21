@@ -1,8 +1,8 @@
-"""Chat session endpoints (Sections 14, 15). Thin controllers only.
+"""Chat session endpoints (Sections 14, 15, 23). Thin controllers only.
 
-Customer-facing only: every route is scoped by `auth.customer_id`. There is
-no route here that generates an AI reply — that belongs to the AI gateway
-(deliberately deferred, ARCHITECTURE.md section 23).
+Customer-facing only: every route is scoped by `auth.customer_id`.
+`POST /chat/sessions/{id}/ask` is the one route that generates an AI reply,
+via `AIGateway` — everything else here only manages the session/message log.
 """
 
 from __future__ import annotations
@@ -12,9 +12,12 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, status
 
+from app.ai.gateway import AIGateway
 from app.core.enums import ChatSessionStatus
 from app.dependencies import ClientIp, CustomerAuth, DbSession
 from app.schemas.chat import (
+    AskAgentRequest,
+    AskAgentResponse,
     ChatMessageResponse,
     ChatSessionResponse,
     SelectStoreRequest,
@@ -30,7 +33,12 @@ def get_chat_service(session: DbSession) -> ChatService:
     return ChatService(session)
 
 
+def get_ai_gateway(session: DbSession) -> AIGateway:
+    return AIGateway(session)
+
+
 ChatServiceDep = Annotated[ChatService, Depends(get_chat_service)]
+AIGatewayDep = Annotated[AIGateway, Depends(get_ai_gateway)]
 
 
 @router.post(
@@ -153,3 +161,27 @@ async def list_messages(
         auth, session_id, limit=limit, offset=offset
     )
     return ok([ChatMessageResponse.model_validate(m) for m in messages])
+
+
+@router.post(
+    "/sessions/{session_id}/ask",
+    response_model=SuccessResponse[AskAgentResponse],
+    summary="Send a message and get the AI shopping assistant's reply",
+    description=(
+        "Persists the customer's message, runs the sales agent (which may "
+        "call tools such as searching products or pricing a cart), persists "
+        "the agent's reply, and returns it. Subject to per-customer and "
+        "per-session AI rate limits (Section 42)."
+    ),
+)
+async def ask_agent(
+    session_id: UUID,
+    payload: AskAgentRequest,
+    gateway: AIGatewayDep,
+    auth: CustomerAuth,
+    ip: ClientIp,
+) -> dict:
+    reply = await gateway.handle_customer_message(
+        auth, session_id, content=payload.content, ip_address=ip
+    )
+    return ok(AskAgentResponse(reply=reply))

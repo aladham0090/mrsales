@@ -48,3 +48,13 @@ class SelectStoreRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     store_id: uuid.UUID | None = None
+
+
+class AskAgentRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    content: str = Field(min_length=1, max_length=4000)
+
+
+class AskAgentResponse(BaseModel):
+    reply: str
