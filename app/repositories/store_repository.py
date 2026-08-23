@@ -81,6 +81,8 @@ class StoreUserRepository(BaseRepository[StoreUser]):
         stmt = (
             select(StoreUser)
             .where(StoreUser.store_id == store_id)
+            .options(selectinload(StoreUser.user))
+            .order_by(StoreUser.created_at)
             .limit(limit)
             .offset(offset)
         )
@@ -89,8 +91,10 @@ class StoreUserRepository(BaseRepository[StoreUser]):
     async def get_for_store(
         self, store_user_id: uuid.UUID, store_id: uuid.UUID
     ) -> StoreUser | None:
-        stmt = select(StoreUser).where(
-            StoreUser.id == store_user_id, StoreUser.store_id == store_id
+        stmt = (
+            select(StoreUser)
+            .where(StoreUser.id == store_user_id, StoreUser.store_id == store_id)
+            .options(selectinload(StoreUser.user))
         )
         return await self._first(stmt)
 

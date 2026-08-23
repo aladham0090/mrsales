@@ -39,3 +39,8 @@ class StoreUser(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         Index("ix_store_users_user_id", "user_id"),
         Index("ix_store_users_is_active", "is_active"),
     )
+
+    @property
+    def email(self) -> str:
+        """Convenience accessor for response schemas; requires `user` to be loaded."""
+        return self.user.email

@@ -248,6 +248,7 @@ class StoreService:
         membership = StoreUser(
             store_id=store_id, user_id=user.id, role=payload.role, is_active=True
         )
+        membership.user = user
         try:
             await self._store_users.add_and_flush(membership)
         except IntegrityError as exc:

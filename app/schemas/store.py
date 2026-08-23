@@ -80,5 +80,7 @@ class StoreUserResponse(BaseModel):
     id: uuid.UUID
     store_id: uuid.UUID
     user_id: uuid.UUID
+    email: str
     role: Role
     is_active: bool
+    created_at: datetime
