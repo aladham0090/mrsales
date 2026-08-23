@@ -4,6 +4,7 @@ import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
 import 'package:mr_sales/intro_screen.dart';
 import 'package:mr_sales/state/auth_state.dart';
+import 'package:mr_sales/store/store_locations_screen.dart';
 import 'package:mr_sales/store/store_profile_screen.dart';
 
 /// Store-only slide-bar drawer: secondary management tools that don't fit
@@ -73,7 +74,18 @@ class StoreDrawer extends StatelessWidget {
                 children: [
                   _SectionLabel('Manage', color: inkFaint),
                   _DrawerTile(icon: Icons.inventory_2_outlined, label: 'Products', ink: ink, active: true),
-                  _DrawerTile(icon: Icons.location_on_outlined, label: 'Locations', ink: ink),
+                  _DrawerTile(
+                    icon: Icons.location_on_outlined,
+                    label: 'Locations',
+                    ink: ink,
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => const StoreLocationsScreen()),
+                      );
+                    },
+                  ),
                   _DrawerTile(icon: Icons.local_offer_outlined, label: 'Discounts', ink: ink),
                   _DrawerTile(icon: Icons.grid_view_rounded, label: 'Subscription', ink: ink),
                   const SizedBox(height: 8),
