@@ -4,6 +4,7 @@ import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
 import 'package:mr_sales/intro_screen.dart';
 import 'package:mr_sales/state/auth_state.dart';
+import 'package:mr_sales/store/store_profile_screen.dart';
 
 /// Store-only slide-bar drawer: secondary management tools that don't fit
 /// the 5-icon bottom nav (Chat, Orders, Products, Reports, Settings).
@@ -78,7 +79,18 @@ class StoreDrawer extends StatelessWidget {
                   const SizedBox(height: 8),
                   _SectionLabel('Team', color: inkFaint),
                   _DrawerTile(icon: Icons.group_outlined, label: 'Staff & roles', ink: ink),
-                  _DrawerTile(icon: Icons.help_outline_rounded, label: 'Store profile', ink: ink),
+                  _DrawerTile(
+                    icon: Icons.storefront_outlined,
+                    label: 'Store profile',
+                    ink: ink,
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => const StoreProfileScreen()),
+                      );
+                    },
+                  ),
                 ],
               ),
             ),
@@ -130,12 +142,19 @@ class _SectionLabel extends StatelessWidget {
 }
 
 class _DrawerTile extends StatelessWidget {
-  const _DrawerTile({required this.icon, required this.label, required this.ink, this.active = false});
+  const _DrawerTile({
+    required this.icon,
+    required this.label,
+    required this.ink,
+    this.active = false,
+    this.onTap,
+  });
 
   final IconData icon;
   final String label;
   final Color ink;
   final bool active;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -146,7 +165,7 @@ class _DrawerTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
-          onTap: () => Navigator.pop(context),
+          onTap: onTap ?? () => Navigator.pop(context),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(

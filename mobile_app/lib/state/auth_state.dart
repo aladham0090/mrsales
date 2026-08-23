@@ -143,6 +143,20 @@ class AuthState extends ChangeNotifier {
     _status = AuthStatus.store;
   });
 
+  /// Keeps the drawer/dashboard header in sync after the store renames
+  /// itself via the profile screen - GET /auth/me has no display name to
+  /// re-fetch from, so the caller passes the new name through directly.
+  Future<void> updateStoreDisplayName(String name) async {
+    _storeName = name;
+    await _storage.saveSession(
+      accessToken: (await _storage.accessToken)!,
+      refreshToken: (await _storage.refreshToken)!,
+      context: AuthContext.storeUser,
+      displayName: name,
+    );
+    notifyListeners();
+  }
+
   Future<void> signOut() async {
     final refreshToken = await _storage.refreshToken;
     try {
