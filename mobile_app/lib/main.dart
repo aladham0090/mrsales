@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mr_sales/splash_screen.dart';
+import 'package:mr_sales/state/auth_state.dart';
 import 'package:mr_sales/theme.dart';
 import 'package:provider/provider.dart';
 
@@ -12,8 +13,11 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => ThemeNotifier(),
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => ThemeNotifier()),
+        ChangeNotifierProvider(create: (_) => AuthState()),
+      ],
       child: Consumer<ThemeNotifier>(
         builder: (context, themeNotifier, child) {
           return MaterialApp(

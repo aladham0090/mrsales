@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:fluttertoast/fluttertoast.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/components/custom_text_field.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
+import 'package:mr_sales/state/auth_state.dart';
+import 'package:provider/provider.dart';
 import 'components/bottom_nav_button.dart';
 import 'components/custom_appbar.dart';
 import 'dashboard.dart';
@@ -21,6 +24,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
   final emailCtrl = TextEditingController();
   final passwordCtrl = TextEditingController();
   bool rememberMe = false;
+
   @override
   void dispose() {
     super.dispose();
@@ -29,8 +33,30 @@ class _SignUpScreenState extends State<SignUpScreen> {
     passwordCtrl.dispose();
   }
 
+  Future<void> _submit() async {
+    if (!formKey.currentState!.validate()) return;
+    final auth = context.read<AuthState>();
+    final ok = await auth.registerCustomer(
+      email: emailCtrl.text.trim(),
+      password: passwordCtrl.text,
+      firstName: usernameCtrl.text.trim(),
+    );
+    if (!mounted) return;
+    if (ok) {
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (context) => const Dashboard()),
+        (Route<dynamic> route) => false,
+      );
+    } else {
+      Fluttertoast.showToast(msg: auth.error ?? 'Could not create your account.');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isLoading = context.watch<AuthState>().isLoading;
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: context.theme.appBarTheme.systemOverlayStyle!,
       child: GestureDetector(
@@ -38,12 +64,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
         child: Scaffold(
           appBar: const CustomAppBar(),
           bottomNavigationBar: BottomNavButton(
-            label: 'Sign Up',
-            onTap: () {
-              if (!formKey.currentState!.validate()) return;
-              Navigator.pushAndRemoveUntil(
-                  context, MaterialPageRoute(builder: (context) => const Dashboard()), (Route<dynamic> route) => false);
-            },
+            label: isLoading ? 'Creating account...' : 'Sign Up',
+            onTap: isLoading ? () {} : _submit,
           ),
           body: SafeArea(
             child: Column(
@@ -88,7 +110,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
                                   if (val == null || val.isEmpty) {
                                     return 'Field is required';
                                   }
-
+                                  if (!val.contains('@')) {
+                                    return 'Enter a valid email address';
+                                  }
                                   return null;
                                 },
                               ),

@@ -1,17 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:mr_sales/api/api_exception.dart';
+import 'package:mr_sales/api/chat_api.dart';
 import 'package:mr_sales/components/assistant_avatar.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
-import 'package:mr_sales/models/chat_message.dart';
+import 'package:mr_sales/state/auth_state.dart';
 import 'package:mr_sales/voice_conversation_screen.dart';
 import 'package:mr_sales/voice_entry_screen.dart';
+import 'package:provider/provider.dart';
 
 /// The AI conversational shopping screen for Mr.Sales.
 ///
-/// UI-only for now: messages are held in local state and there is no real
-/// backend call yet (that lands in a later pass, wiring this to the
-/// Mr.Sales FastAPI `/chat` + AI gateway endpoints). This screen owns the
-/// animated [AssistantAvatar] and the message thread/input bar.
+/// Starts a real chat session on the backend, loads its message history,
+/// and sends each customer message to the AI gateway via `/ask`. This
+/// screen owns the animated [AssistantAvatar] and the message thread/input
+/// bar.
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key, this.onOpenDrawer});
 
@@ -26,23 +29,59 @@ class ChatScreen extends StatefulWidget {
 class _ChatScreenState extends State<ChatScreen> {
   final _inputController = TextEditingController();
   final _scrollController = ScrollController();
-  bool _isReplying = true;
 
-  final List<ChatMessageData> _messages = const [
-    ChatMessageData(
-      sender: ChatSender.agent,
-      text: "Hi! I'm here to help you shop. What are you looking for today?",
-    ),
-    ChatMessageData(
-      sender: ChatSender.customer,
-      text: 'Do you have any running shoes under 1000 EGP?',
-    ),
-    ChatMessageData(
-      sender: ChatSender.agent,
-      text: 'Found a few! Trail Runner Pro at Cairo Sports Co. is 850 EGP - '
-          'want the details or shall I check for any active discounts?',
-    ),
-  ];
+  ChatApi? _api;
+  String? _sessionId;
+  final List<ChatMessage> _messages = [];
+  bool _isReplying = false;
+  bool _isLoadingSession = true;
+  String? _loadError;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // ChatApi depends on the shared ApiClient from AuthState; build it once
+    // per screen instance, on first frame, not per rebuild.
+    _api ??= ChatApi(context.read<AuthState>().client);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _startSession());
+  }
+
+  Future<void> _startSession() async {
+    setState(() {
+      _isLoadingSession = true;
+      _loadError = null;
+    });
+    try {
+      final api = _api!;
+      final session = await api.startSession();
+      final history = await api.listMessages(session.id);
+      if (!mounted) return;
+      setState(() {
+        _sessionId = session.id;
+        _messages
+          ..clear()
+          ..addAll(history);
+        _isLoadingSession = false;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loadError = e.message;
+        _isLoadingSession = false;
+      });
+    } on ApiConnectionException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loadError = e.message;
+        _isLoadingSession = false;
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -81,7 +120,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       width: 7,
                       height: 7,
                       decoration: BoxDecoration(
-                        color: ColorConstant.good,
+                        color: _sessionId != null ? ColorConstant.good : inkFaint,
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -124,21 +163,8 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
           ),
 
-          // message thread
-          Expanded(
-            child: ListView.separated(
-              controller: _scrollController,
-              padding: const EdgeInsets.fromLTRB(18, 12, 18, 8),
-              itemCount: _messages.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
-              itemBuilder: (context, index) => _MessageBubble(
-                message: _messages[index],
-                surface: surface,
-                line: line,
-                ink: ink,
-              ),
-            ),
-          ),
+          // message thread / loading / error states
+          Expanded(child: _buildBody(surface, line, ink, inkFaint)),
 
           // quick chips + input bar
           Padding(
@@ -171,6 +197,8 @@ class _ChatScreenState extends State<ChatScreen> {
                         ),
                         child: TextField(
                           controller: _inputController,
+                          enabled: _sessionId != null && !_isReplying,
+                          onSubmitted: (_) => _sendMessage(),
                           decoration: InputDecoration(
                             hintText: 'Message Mr.Sales...',
                             hintStyle: TextStyle(color: inkFaint, fontSize: 14),
@@ -197,11 +225,16 @@ class _ChatScreenState extends State<ChatScreen> {
                     const SizedBox(width: 8),
                     InkWell(
                       borderRadius: BorderRadius.circular(20),
-                      onTap: _sendMessage,
+                      onTap: _sessionId != null && !_isReplying ? _sendMessage : null,
                       child: Container(
                         width: 40,
                         height: 40,
-                        decoration: const BoxDecoration(color: ColorConstant.accent, shape: BoxShape.circle),
+                        decoration: BoxDecoration(
+                          color: _sessionId != null && !_isReplying
+                              ? ColorConstant.accent
+                              : ColorConstant.accent.withValues(alpha: 0.4),
+                          shape: BoxShape.circle,
+                        ),
                         child: const Icon(Icons.arrow_forward_rounded, size: 17, color: Colors.white),
                       ),
                     ),
@@ -215,13 +248,124 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  void _sendMessage() {
+  Widget _buildBody(Color surface, Color line, Color ink, Color inkFaint) {
+    if (_isLoadingSession) {
+      return const Center(child: CircularProgressIndicator(color: ColorConstant.accent));
+    }
+    if (_loadError != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.cloud_off_rounded, size: 32, color: inkFaint),
+              const SizedBox(height: 10),
+              Text(_loadError!, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: inkFaint)),
+              const SizedBox(height: 14),
+              TextButton(onPressed: _startSession, child: const Text('Try again')),
+            ],
+          ),
+        ),
+      );
+    }
+    if (_messages.isEmpty) {
+      return Center(
+        child: Text(
+          "Say hello to start shopping with Mr.Sales.",
+          style: TextStyle(fontSize: 13, color: inkFaint),
+        ),
+      );
+    }
+    return ListView.separated(
+      controller: _scrollController,
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 8),
+      itemCount: _messages.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      itemBuilder: (context, index) => _MessageBubble(
+        message: _messages[index],
+        surface: surface,
+        line: line,
+        ink: ink,
+      ),
+    );
+  }
+
+  Future<void> _sendMessage() async {
     final text = _inputController.text.trim();
-    if (text.isEmpty) return;
+    final sessionId = _sessionId;
+    if (text.isEmpty || sessionId == null || _isReplying) return;
+
+    _inputController.clear();
     setState(() {
-      _messages.add(ChatMessageData(sender: ChatSender.customer, text: text));
-      _inputController.clear();
+      _messages.add(
+        ChatMessage(
+          id: 'pending-${DateTime.now().microsecondsSinceEpoch}',
+          sessionId: sessionId,
+          sender: ChatSender.customer,
+          content: text,
+          createdAt: DateTime.now(),
+        ),
+      );
       _isReplying = true;
+    });
+    _scrollToBottom();
+
+    try {
+      final reply = await _api!.ask(sessionId, text);
+      if (!mounted) return;
+      setState(() {
+        _messages.add(
+          ChatMessage(
+            id: 'pending-${DateTime.now().microsecondsSinceEpoch}',
+            sessionId: sessionId,
+            sender: ChatSender.agent,
+            content: reply,
+            createdAt: DateTime.now(),
+          ),
+        );
+        _isReplying = false;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _messages.add(
+          ChatMessage(
+            id: 'error-${DateTime.now().microsecondsSinceEpoch}',
+            sessionId: sessionId,
+            sender: ChatSender.agent,
+            content: e.message,
+            createdAt: DateTime.now(),
+          ),
+        );
+        _isReplying = false;
+      });
+    } on ApiConnectionException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _messages.add(
+          ChatMessage(
+            id: 'error-${DateTime.now().microsecondsSinceEpoch}',
+            sessionId: sessionId,
+            sender: ChatSender.agent,
+            content: e.message,
+            createdAt: DateTime.now(),
+          ),
+        );
+        _isReplying = false;
+      });
+    }
+    _scrollToBottom();
+  }
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scrollController.hasClients) return;
+      _scrollController.animateTo(
+        _scrollController.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
     });
   }
 }
@@ -234,7 +378,7 @@ class _MessageBubble extends StatelessWidget {
     required this.ink,
   });
 
-  final ChatMessageData message;
+  final ChatMessage message;
   final Color surface;
   final Color line;
   final Color ink;
@@ -259,7 +403,7 @@ class _MessageBubble extends StatelessWidget {
             ),
           ),
           child: Text(
-            message.text,
+            message.content,
             style: TextStyle(
               fontSize: 14,
               height: 1.5,

@@ -57,9 +57,12 @@ class MockLLMProvider(LLMProvider):
         )
         lowered = last_user.lower()
         tool_names = {t.name for t in (tools or [])}
+        already_searched = any(m.role.value == "tool" for m in messages)
 
-        if "search_products" in tool_names and any(
-            kw in lowered for kw in ("looking for", "search", "find", "have")
+        if (
+            not already_searched
+            and "search_products" in tool_names
+            and any(kw in lowered for kw in ("looking for", "search", "find", "have"))
         ):
             return LLMResponse(
                 content=None,
@@ -70,6 +73,13 @@ class MockLLMProvider(LLMProvider):
                         arguments={"query": last_user[:200]},
                     ),
                 ),
+            )
+        if already_searched:
+            return LLMResponse(
+                content=(
+                    "Here's what I found — let me know if you'd like more "
+                    "details on anything or want to check today's deals."
+                )
             )
         return LLMResponse(
             content=(

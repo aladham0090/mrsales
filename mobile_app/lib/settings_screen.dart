@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
 import 'package:mr_sales/intro_screen.dart';
+import 'package:mr_sales/state/auth_state.dart';
 import 'package:mr_sales/theme.dart';
+import 'package:provider/provider.dart';
 
-/// Placeholder settings screen shared by the customer nav's 4th tab and the
-/// store nav's 5th tab. Account/appearance/logout only for this pass -
-/// no backend wiring yet.
+/// Settings screen shared by the customer nav's 4th tab and the store nav's
+/// 5th tab. Sign out calls the real /auth/logout endpoint and clears the
+/// stored session; the other tiles are still placeholders.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
@@ -36,7 +38,9 @@ class SettingsScreen extends StatelessWidget {
             surface: surface,
             line: line,
             ink: const Color(0xffc0392b),
-            onTap: () {
+            onTap: () async {
+              await context.read<AuthState>().signOut();
+              if (!context.mounted) return;
               Navigator.pushAndRemoveUntil(
                 context,
                 MaterialPageRoute(builder: (context) => const IntroductionScreen()),

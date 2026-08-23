@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:mr_sales/chat_screen.dart';
 import 'package:mr_sales/components/mr_sales_bottom_nav.dart';
 import 'package:mr_sales/settings_screen.dart';
 import 'package:mr_sales/store/store_drawer.dart';
@@ -42,7 +41,13 @@ class _StoreDashboardState extends State<StoreDashboard> {
         physics: const NeverScrollableScrollPhysics(),
         controller: _pageController,
         children: [
-          ChatScreen(onOpenDrawer: _openDrawer),
+          StorePlaceholderScreen(
+            title: 'Chat',
+            icon: Icons.chat_bubble_outline_rounded,
+            description: 'A store-side AI assistant for sales questions '
+                'and order lookups is coming soon.',
+            onOpenDrawer: _openDrawer,
+          ),
           StoreOrdersScreen(
             storeName: widget.storeName,
             onOpenDrawer: _openDrawer,
