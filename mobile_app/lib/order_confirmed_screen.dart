@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:mr_sales/api/order_api.dart';
 import 'package:mr_sales/components/bottom_nav_button.dart';
 import 'package:mr_sales/components/custom_appbar.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
 
 class OrderConfirmedScreen extends StatelessWidget {
-  const OrderConfirmedScreen({super.key});
+  const OrderConfirmedScreen({super.key, required this.order});
+
+  final Order order;
 
   @override
   Widget build(BuildContext context) {
@@ -14,7 +17,10 @@ class OrderConfirmedScreen extends StatelessWidget {
       value: context.theme.appBarTheme.systemOverlayStyle!,
       child: Scaffold(
         appBar: const CustomAppBar(),
-        bottomNavigationBar: BottomNavButton(label: 'Continue Shopping', onTap: () {}),
+        bottomNavigationBar: BottomNavButton(
+          label: 'Continue Shopping',
+          onTap: () => Navigator.popUntil(context, (route) => route.isFirst),
+        ),
         body: SafeArea(
             child: Stack(
           alignment: Alignment.center,
@@ -29,18 +35,18 @@ class OrderConfirmedScreen extends StatelessWidget {
                 ),
                 Center(child: SvgPicture.asset('assets/images/order_confirmed.svg')),
                 const SizedBox(height: 40.0),
-                 Column(
+                Column(
                   children: [
                     Text(
                       'Order Confirmed!',
                       style: context.headlineMedium,
                     ),
                     const SizedBox(height: 10.0),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 25.0),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 25.0),
                       child: Text(
-                        'Your order has been confirmed, we will send you confirmation email shortly.',
-                        style: TextStyle(fontSize: 15, color: Color(0xff8F959E)),
+                        'Order #${order.id.substring(0, 8)} for ${order.formattedTotal} has been placed and is now ${order.status.toLowerCase()}.',
+                        style: const TextStyle(fontSize: 15, color: Color(0xff8F959E)),
                         textAlign: TextAlign.center,
                       ),
                     ),
@@ -51,7 +57,7 @@ class OrderConfirmedScreen extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 20.0),
                   child: InkWell(
                     borderRadius: const BorderRadius.all(Radius.circular(10.0)),
-                    onTap: () {},
+                    onTap: () => Navigator.popUntil(context, (route) => route.isFirst),
                     child: Ink(
                       width: double.infinity,
                       height: 50,

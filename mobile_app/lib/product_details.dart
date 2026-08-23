@@ -1,34 +1,33 @@
 import 'package:flutter/material.dart';
+import 'package:fluttertoast/fluttertoast.dart';
+import 'package:provider/provider.dart';
+import 'package:mr_sales/api/product_api.dart';
 import 'package:mr_sales/components/bottom_nav_button.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
-import 'package:mr_sales/models/index.dart';
-import 'package:mr_sales/reviews_screen.dart';
+import 'package:mr_sales/state/cart_state.dart';
 import 'package:mr_sales/theme.dart';
 
 import 'cart_screen.dart';
 import 'components/laza_icons.dart';
+import 'components/product_card.dart';
 
 class ProductDetailsScreen extends StatefulWidget {
   const ProductDetailsScreen({super.key, required this.product});
-  final Product product;
+  final StoreProduct product;
 
   @override
   State<ProductDetailsScreen> createState() => _ProductDetailsScreenState();
 }
 
 class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
-  late String selectedImage;
-  @override
-  void initState() {
-    selectedImage = widget.product.thumbnailPath;
-    super.initState();
-  }
+  int _quantity = 1;
 
   @override
   Widget build(BuildContext context) {
     final product = widget.product;
     final bottomPadding = context.bottomViewPadding == 0.0 ? 30.0 : context.bottomViewPadding;
+    final total = product.price * _quantity;
     return Scaffold(
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
@@ -40,18 +39,39 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                Row(
                   children: [
-                    Text('Total Price', style: context.bodyMediumW600),
-                    Text('with VAT,SD', style: context.bodyExtraSmall?.copyWith(color: ColorConstant.manatee)),
+                    _QuantityButton(
+                      icon: Icons.remove,
+                      onTap: () => setState(() => _quantity = _quantity > 1 ? _quantity - 1 : 1),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14.0),
+                      child: Text('$_quantity', style: context.bodyLargeW600),
+                    ),
+                    _QuantityButton(
+                      icon: Icons.add,
+                      onTap: () => setState(() => _quantity += 1),
+                    ),
                   ],
                 ),
-                Text('\$125', style: context.bodyLargeW600)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text('Total', style: context.bodyExtraSmall?.copyWith(color: ColorConstant.manatee)),
+                    Text('${total.toStringAsFixed(2)} ${product.currency}', style: context.bodyLargeW600),
+                  ],
+                ),
               ],
             ),
           ),
-          BottomNavButton(label: 'Add to Cart', onTap: () {}),
+          BottomNavButton(
+            label: 'Add to Cart',
+            onTap: () {
+              context.read<CartState>().addProduct(product, quantity: _quantity);
+              Fluttertoast.showToast(msg: 'Added to cart');
+            },
+          ),
         ],
       ),
       body: CustomScrollView(
@@ -76,19 +96,6 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
             centerTitle: false,
             pinned: true,
             actions: [
-              InkWell(
-                borderRadius: const BorderRadius.all(Radius.circular(50)),
-                onTap: () {},
-                child: Ink(
-                  width: 45,
-                  height: 45,
-                  decoration: ShapeDecoration(
-                    color: AppTheme.lightTheme.cardColor,
-                    shape: const CircleBorder(),
-                  ),
-                  child: const Icon(LazaIcons.heart),
-                ),
-              ),
               Padding(
                 padding: const EdgeInsets.only(right: 20.0, left: 10.0),
                 child: InkWell(
@@ -110,14 +117,14 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
             ],
             backgroundColor: const Color(0xffF2F2F2),
             surfaceTintColor: Colors.transparent,
-            // backgroundColor: context.theme.scaffoldBackgroundColor,
-            expandedHeight: 400,
+            expandedHeight: 300,
             flexibleSpace: FlexibleSpaceBar(
               background: SafeArea(
-                  child: Image.asset(
-                selectedImage,
-                fit: BoxFit.fitHeight,
-              )),
+                child: Padding(
+                  padding: const EdgeInsets.all(40.0),
+                  child: ProductThumbnail(name: product.name),
+                ),
+              ),
             ),
             systemOverlayStyle: context.theme.appBarTheme.systemOverlayStyle!.copyWith(
               statusBarIconBrightness: Brightness.dark,
@@ -135,10 +142,10 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(product.category ?? 'Men\'s Printed Pullover Hoodie', style: context.bodySmall),
+                      Text('per ${product.unitQuantity.toStringAsFixed(product.unitQuantity % 1 == 0 ? 0 : 2)} ${product.unitName}', style: context.bodySmall),
                       const SizedBox(height: 5.0),
                       Text(
-                        product.title,
+                        product.name,
                         style: context.headlineSmall,
                       ),
                     ],
@@ -150,7 +157,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                     Text('Price', style: context.bodySmall),
                     const SizedBox(height: 5.0),
                     Text(
-                      product.price,
+                      product.formattedPrice,
                       style: context.headlineSmall,
                     ),
                   ],
@@ -159,87 +166,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
             ),
           )),
           const SliverToBoxAdapter(child: SizedBox(height: 20)),
-          if (widget.product.images != null)
-            SliverToBoxAdapter(
-              child: SizedBox(
-                height: 80,
-                width: double.infinity,
-                child: ListView.separated(
-                    padding: const EdgeInsets.symmetric(horizontal: 20.0),
-                    physics: const BouncingScrollPhysics(),
-                    scrollDirection: Axis.horizontal,
-                    itemBuilder: (context, index) {
-                      final image = widget.product.images![index];
-                      return InkWell(
-                        onTap: () => setState(() => selectedImage = image),
-                        child: Ink(
-                          height: double.infinity,
-                          width: 80,
-                          decoration: BoxDecoration(
-                            image: DecorationImage(image: AssetImage(image)),
-                          ),
-                        ),
-                      );
-                    },
-                    separatorBuilder: (_, __) => const SizedBox(width: 10.0),
-                    itemCount: widget.product.images!.length),
-              ),
-            ),
-          const SliverToBoxAdapter(child: SizedBox(height: 5)),
-          // ============================================================
-          // Size Guide
-          SliverToBoxAdapter(
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20.0),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Size',
-                        style: context.bodyLargeW600,
-                      ),
-                      TextButton(
-                          onPressed: () {},
-                          child: Text('Size Guide',
-                              style: context.bodyMedium?.copyWith(color: context.theme.primaryColor))),
-                    ],
-                  ),
-                ),
-                SizedBox(
-                  height: 70,
-                  width: double.infinity,
-                  child: ListView.separated(
-                      separatorBuilder: (_, __) => const SizedBox(width: 10.0),
-                      padding: const EdgeInsets.symmetric(horizontal: 20.0),
-                      physics: const BouncingScrollPhysics(),
-                      scrollDirection: Axis.horizontal,
-                      itemCount: 5,
-                      itemBuilder: (context, index) {
-                        final text = ['S', 'M', 'L', 'XL', 'XXL'][index];
-                        return Container(
-                          height: 70,
-                          width: 70,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: context.theme.cardColor,
-                            borderRadius: const BorderRadius.all(Radius.circular(10.0)),
-                          ),
-                          child: Text(
-                            text,
-                            style: context.bodyLargeW600,
-                          ),
-                        );
-                      }),
-                )
-              ],
-            ),
-          ),
-          const SliverToBoxAdapter(child: SizedBox(height: 20)),
-          // ============================================================
-          // Size Guide
-          if (product.description != null)
+          if (product.description != null && product.description!.isNotEmpty)
             SliverToBoxAdapter(
                 child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20.0),
@@ -253,37 +180,6 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                 ],
               ),
             )),
-          // ============================================================
-          // Reviews
-          SliverToBoxAdapter(
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20.0),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Reviews',
-                        style: context.bodyLargeW600,
-                      ),
-                      TextButton(
-                          onPressed: () =>
-                              Navigator.push(context, MaterialPageRoute(builder: (context) => const ReviewsScreen())),
-                          child: const Text('View All')),
-                    ],
-                  ),
-                ),
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 20.0),
-                  child: ReviewCard(),
-                ),
-              ],
-            ),
-          ),
-
-          // ============================================================
-          // Bottom padding
           SliverToBoxAdapter(child: SizedBox(height: bottomPadding)),
         ],
       ),
@@ -291,74 +187,28 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   }
 }
 
-class ReviewCard extends StatelessWidget {
-  const ReviewCard({super.key});
+class _QuantityButton extends StatelessWidget {
+  const _QuantityButton({required this.icon, required this.onTap});
+  final IconData icon;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              children: [
-                const CircleAvatar(),
-                const SizedBox(width: 10.0),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Ronald Richards', style: context.bodyMediumW500),
-                    const SizedBox(height: 5.0),
-                    Row(
-                      children: [
-                        Icon(
-                          LazaIcons.clock,
-                          color: ColorConstant.manatee,
-                          size: 18,
-                        ),
-                        const SizedBox(width: 5.0),
-                        Text(
-                          '13 Sep, 2020',
-                          style: context.bodyExtraSmall?.copyWith(color: ColorConstant.manatee),
-                        )
-                      ],
-                    )
-                  ],
-                ),
-              ],
-            ),
-            Column(
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      '4.8',
-                      style: context.bodyMediumW500,
-                    ),
-                    Text(
-                      ' rating',
-                      style: context.bodyExtraSmall?.copyWith(color: ColorConstant.manatee),
-                    )
-                  ],
-                ),
-                const SizedBox(height: 5.0),
-                Row(
-                  children: [
-                    const Icon(Icons.star, size: 14, color: Color(0xffFF981F)),
-                    const Icon(Icons.star, size: 14, color: Color(0xffFF981F)),
-                    const Icon(Icons.star, size: 14, color: Color(0xffFF981F)),
-                    Icon(Icons.star_border, size: 14, color: ColorConstant.manatee),
-                    Icon(Icons.star_border, size: 14, color: ColorConstant.manatee)
-                  ],
-                ),
-              ],
-            ),
-          ],
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: const BorderRadius.all(Radius.circular(50)),
+        onTap: onTap,
+        child: Ink(
+          width: 32,
+          height: 32,
+          decoration: ShapeDecoration(
+            color: context.theme.scaffoldBackgroundColor,
+            shape: const CircleBorder(),
+          ),
+          child: Icon(icon, size: 16),
         ),
-        const SizedBox(height: 10.0),
-        const Text('Lorem ipsum dolor sit amet, consectetur adipiscing elit. Pellentesque malesuada eget vitae amet...')
-      ],
+      ),
     );
   }
 }

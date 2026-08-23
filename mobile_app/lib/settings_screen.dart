@@ -3,6 +3,7 @@ import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
 import 'package:mr_sales/intro_screen.dart';
 import 'package:mr_sales/state/auth_state.dart';
+import 'package:mr_sales/state/cart_state.dart';
 import 'package:mr_sales/theme.dart';
 import 'package:provider/provider.dart';
 
@@ -39,6 +40,7 @@ class SettingsScreen extends StatelessWidget {
             line: line,
             ink: const Color(0xffc0392b),
             onTap: () async {
+              context.read<CartState>().clear();
               await context.read<AuthState>().signOut();
               if (!context.mounted) return;
               Navigator.pushAndRemoveUntil(

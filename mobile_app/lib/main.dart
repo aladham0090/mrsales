@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mr_sales/splash_screen.dart';
 import 'package:mr_sales/state/auth_state.dart';
+import 'package:mr_sales/state/cart_state.dart';
 import 'package:mr_sales/theme.dart';
 import 'package:provider/provider.dart';
 
@@ -17,6 +18,7 @@ class MyApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (_) => ThemeNotifier()),
         ChangeNotifierProvider(create: (_) => AuthState()),
+        ChangeNotifierProvider(create: (_) => CartState()),
       ],
       child: Consumer<ThemeNotifier>(
         builder: (context, themeNotifier, child) {

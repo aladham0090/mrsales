@@ -1,62 +1,56 @@
 import 'package:flutter/material.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
-
-import '../models/product.dart';
-import '../product_details.dart';
-import '../theme.dart';
+import 'package:mr_sales/api/product_api.dart';
+import 'package:mr_sales/product_details.dart';
 import 'colors.dart';
-import 'laza_icons.dart';
+
+/// Products have no image field in the backend yet (Section 9's
+/// PublicProductResponse is text/price only), so every card shows a neutral
+/// placeholder tile instead of a real photo.
+class ProductThumbnail extends StatelessWidget {
+  const ProductThumbnail({super.key, required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: ColorConstant.surface2,
+        borderRadius: BorderRadius.circular(10.0),
+      ),
+      alignment: Alignment.center,
+      child: Icon(
+        Icons.shopping_bag_outlined,
+        size: 32,
+        color: ColorConstant.inkFaint,
+      ),
+    );
+  }
+}
 
 class ProductCard extends StatelessWidget {
-  const ProductCard({
-    super.key,
-    required this.product,
-  });
+  const ProductCard({super.key, required this.product});
 
-  final Product product;
+  final StoreProduct product;
 
   @override
   Widget build(BuildContext context) {
     return InkWell(
       borderRadius: const BorderRadius.all(Radius.circular(10.0)),
-      onTap: () =>
-          Navigator.push(context, MaterialPageRoute(builder: (context) => ProductDetailsScreen(product: product))),
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (context) => ProductDetailsScreen(product: product)),
+      ),
       child: Ink(
         height: 250,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Container(
+            SizedBox(
               height: 150,
-              decoration: BoxDecoration(
-                image: DecorationImage(image: AssetImage(product.thumbnailPath), fit: BoxFit.fitHeight),
-              ),
-              child: Align(
-                alignment: Alignment.topRight,
-                child: Material(
-                  color: Colors.transparent,
-                  child: Padding(
-                    padding: const EdgeInsets.only(right: 4, top: 4),
-                    child: InkWell(
-                      borderRadius: const BorderRadius.all(Radius.circular(50)),
-                      onTap: () {},
-                      child: Ink(
-                        width: 35,
-                        height: 35,
-                        decoration: ShapeDecoration(
-                          color: AppTheme.lightTheme.cardColor,
-                          shape: const CircleBorder(),
-                        ),
-                        child: Icon(
-                          LazaIcons.heart,
-                          color: ColorConstant.manatee,
-                          size: 16,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+              width: double.infinity,
+              child: ProductThumbnail(name: product.name),
             ),
             const SizedBox(height: 10.0),
             SizedBox(
@@ -66,12 +60,12 @@ class ProductCard extends StatelessWidget {
                 children: [
                   Flexible(
                     child: Text(
-                      product.title,
+                      product.name,
                       style: context.bodyExtraSmallW500?.copyWith(overflow: TextOverflow.ellipsis),
-                      maxLines: 4,
+                      maxLines: 3,
                     ),
                   ),
-                  Text(product.price),
+                  Text(product.formattedPrice),
                 ],
               ),
             ),

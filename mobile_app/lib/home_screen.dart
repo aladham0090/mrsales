@@ -1,160 +1,178 @@
 import 'package:flutter/material.dart';
-import 'package:mr_sales/brand_products_screen.dart';
+import 'package:provider/provider.dart';
+import 'package:mr_sales/api/product_api.dart';
 import 'package:mr_sales/cart_screen.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
 import 'package:mr_sales/search_screen.dart';
+import 'package:mr_sales/state/auth_state.dart';
+import 'package:mr_sales/state/cart_state.dart';
 
 import 'components/laza_icons.dart';
 import 'components/product_card.dart';
-import 'models/index.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  ProductApi? _api;
+  Future<List<StoreProduct>>? _future;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _api ??= ProductApi(context.read<AuthState>().client);
+    _future ??= _api!.search();
+  }
+
+  Future<void> _reload() {
+    final future = _api!.search();
+    setState(() => _future = future);
+    return future;
+  }
+
   @override
   Widget build(BuildContext context) {
-    const brands = [
-      Brand('Adidas', LazaIcons.adidas_logo),
-      Brand('Nike', LazaIcons.nike_logo),
-      Brand('Puma', LazaIcons.puma_logo),
-      Brand('Fila', LazaIcons.fila_logo),
-    ];
-
-    const products = [
-      Product(
-        title: 'Nike Sportswear Club Fleece',
-        thumbnailPath: 'assets/images/img2.png',
-        price: '\$99',
-        description:
-            'The Nike Throwback Pullover Hoodie is made from premium French terry fabric that blends a performance feel with',
-        images: [
-          'assets/images/product-img1.png',
-          'assets/images/product-img2.png',
-          'assets/images/product-img3.png',
-          'assets/images/product-img4.png',
-        ],
-      ),
-      Product(title: 'Trail Running Jacket Nike Windrunner', thumbnailPath: 'assets/images/img3.png', price: '\$99'),
-      Product(title: 'Training Top Nike Sport Clash', thumbnailPath: 'assets/images/img2.png', price: '\$99'),
-      Product(title: 'Trail Running Jacket Nike Windrunner', thumbnailPath: 'assets/images/img3.png', price: '\$99'),
-    ];
-
     const inputBorder = OutlineInputBorder(
         borderRadius: BorderRadius.all(Radius.circular(10.0)),
         borderSide: BorderSide(width: 0, color: Colors.transparent));
     return Scaffold(
       appBar: const HomeAppBar(),
       body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: _reload,
           child: ListView(
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 20.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Hello',
-                  style: context.headlineMedium,
-                ),
-                Text(
-                  'Welcome to Mr.Sales',
-                  style: context.bodyMedium?.copyWith(color: ColorConstant.manatee),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20.0),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Hero(
-                    tag: 'search',
-                    child: Material(
-                      color: Colors.transparent,
-                      child: TextField(
-                        onTap: () => Navigator.push(context,
-                            MaterialPageRoute(builder: (context) => const SearchScreen(), fullscreenDialog: true)),
-                        readOnly: true,
-                        decoration: InputDecoration(
-                            filled: true,
-                            hintText: 'Search ...',
-                            contentPadding: EdgeInsets.zero,
-                            border: inputBorder,
-                            enabledBorder: inputBorder,
-                            focusedBorder: inputBorder,
-                            hintStyle: TextStyle(color: ColorConstant.manatee),
-                            fillColor: context.theme.cardColor,
-                            prefixIcon: Icon(LazaIcons.search, color: ColorConstant.manatee)),
-                      ),
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 20.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Hello',
+                      style: context.headlineMedium,
                     ),
-                  ),
-                ),
-                const SizedBox(width: 10.0),
-                Hero(
-                  tag: 'voice',
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      borderRadius: const BorderRadius.all(Radius.circular(10.0)),
-                      onTap: () {},
-                      child: Ink(
-                        width: 45,
-                        height: 45,
-                        decoration: BoxDecoration(
-                            color: ColorConstant.primary, borderRadius: const BorderRadius.all(Radius.circular(10.0))),
-                        child: const Icon(LazaIcons.voice, color: Colors.white, size: 22),
-                      ),
+                    Text(
+                      'Welcome to Mr.Sales',
+                      style: context.bodyMedium?.copyWith(color: ColorConstant.manatee),
                     ),
-                  ),
-                )
-              ],
-            ),
-          ),
-          const SizedBox(height: 10.0),
-          Headline(
-            headline: 'Choose Brand',
-            onViewAllTap: () {},
-          ),
-          SizedBox(
-            width: double.infinity,
-            height: 50,
-            child: ListView.separated(
-              padding: const EdgeInsets.symmetric(horizontal: 20.0),
-              separatorBuilder: (_, __) => const SizedBox(width: 10.0),
-              physics: const BouncingScrollPhysics(),
-              shrinkWrap: true,
-              itemCount: brands.length,
-              scrollDirection: Axis.horizontal,
-              itemBuilder: (context, index) {
-                final brand = brands[index];
-                return BrandTile(brand: brand);
-              },
-            ),
-          ),
-          const SizedBox(height: 10.0),
-          Headline(headline: 'New Arrival', onViewAllTap: () {}),
-          GridView.builder(
-              shrinkWrap: true,
-              itemCount: products.length,
-              padding: const EdgeInsets.symmetric(horizontal: 20.0),
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 3,
-                mainAxisExtent: 250,
-                crossAxisSpacing: 15.0,
-                mainAxisSpacing: 15.0,
+                  ],
+                ),
               ),
-              itemBuilder: (context, index) {
-                final product = products[index];
-                return ProductCard(product: product);
-              }),
-        ],
-      )),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Hero(
+                        tag: 'search',
+                        child: Material(
+                          color: Colors.transparent,
+                          child: TextField(
+                            onTap: () => Navigator.push(context,
+                                MaterialPageRoute(builder: (context) => const SearchScreen(), fullscreenDialog: true)),
+                            readOnly: true,
+                            decoration: InputDecoration(
+                                filled: true,
+                                hintText: 'Search ...',
+                                contentPadding: EdgeInsets.zero,
+                                border: inputBorder,
+                                enabledBorder: inputBorder,
+                                focusedBorder: inputBorder,
+                                hintStyle: TextStyle(color: ColorConstant.manatee),
+                                fillColor: context.theme.cardColor,
+                                prefixIcon: Icon(LazaIcons.search, color: ColorConstant.manatee)),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10.0),
+                    Hero(
+                      tag: 'voice',
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          borderRadius: const BorderRadius.all(Radius.circular(10.0)),
+                          onTap: () {},
+                          child: Ink(
+                            width: 45,
+                            height: 45,
+                            decoration: BoxDecoration(
+                                color: ColorConstant.primary, borderRadius: const BorderRadius.all(Radius.circular(10.0))),
+                            child: const Icon(LazaIcons.voice, color: Colors.white, size: 22),
+                          ),
+                        ),
+                      ),
+                    )
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10.0),
+              Headline(headline: 'Products', onViewAllTap: () {}),
+              FutureBuilder<List<StoreProduct>>(
+                future: _future,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 60.0),
+                      child: Center(child: CircularProgressIndicator()),
+                    );
+                  }
+                  if (snapshot.hasError) {
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 40.0),
+                      child: Column(
+                        children: [
+                          Text(
+                            "Couldn't load products.",
+                            style: context.bodyMedium,
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 12.0),
+                          OutlinedButton(onPressed: _reload, child: const Text('Retry')),
+                        ],
+                      ),
+                    );
+                  }
+                  final products = snapshot.data ?? const [];
+                  if (products.isEmpty) {
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 40.0),
+                      child: Text(
+                        'No products available yet.',
+                        style: context.bodyMedium?.copyWith(color: ColorConstant.manatee),
+                        textAlign: TextAlign.center,
+                      ),
+                    );
+                  }
+                  return GridView.builder(
+                      shrinkWrap: true,
+                      itemCount: products.length,
+                      padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                      physics: const NeverScrollableScrollPhysics(),
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 3,
+                        mainAxisExtent: 250,
+                        crossAxisSpacing: 15.0,
+                        mainAxisSpacing: 15.0,
+                      ),
+                      itemBuilder: (context, index) {
+                        return ProductCard(product: products[index]);
+                      });
+                },
+              ),
+              const SizedBox(height: 20.0),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
-
 
 class Headline extends StatelessWidget {
   const Headline({super.key, required this.headline, this.onViewAllTap});
@@ -171,13 +189,6 @@ class Headline extends StatelessWidget {
             headline,
             style: context.bodyLargeW500,
           ),
-          TextButton(
-            onPressed: onViewAllTap,
-            child: Text(
-              'View All',
-              style: context.bodySmall?.copyWith(color: ColorConstant.manatee),
-            ),
-          )
         ],
       ),
     );
@@ -206,20 +217,43 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
                 alignment: Alignment.center,
                 child: const Icon(LazaIcons.laza_logo, size: 20),
               ),
-              InkWell(
-                borderRadius: const BorderRadius.all(Radius.circular(50)),
-                onTap: () {
-                  Navigator.push(context, MaterialPageRoute(builder: (context) => const CartScreen()));
-                },
-                child: Ink(
-                  width: 45,
-                  height: 45,
-                  decoration: ShapeDecoration(
-                    color: context.theme.cardColor,
-                    shape: const CircleBorder(),
-                  ),
-                  child: const Icon(
-                    LazaIcons.bag,
+              Consumer<CartState>(
+                builder: (context, cart, _) => InkWell(
+                  borderRadius: const BorderRadius.all(Radius.circular(50)),
+                  onTap: () {
+                    Navigator.push(context, MaterialPageRoute(builder: (context) => const CartScreen()));
+                  },
+                  child: Ink(
+                    width: 45,
+                    height: 45,
+                    decoration: ShapeDecoration(
+                      color: context.theme.cardColor,
+                      shape: const CircleBorder(),
+                    ),
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        const Icon(LazaIcons.bag),
+                        if (cart.itemCount > 0)
+                          Positioned(
+                            top: 8,
+                            right: 8,
+                            child: Container(
+                              width: 16,
+                              height: 16,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: ColorConstant.accent,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Text(
+                                '${cart.itemCount}',
+                                style: const TextStyle(fontSize: 9, color: Colors.white, fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -232,48 +266,4 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
-}
-
-class BrandTile extends StatelessWidget {
-  const BrandTile({super.key, required this.brand, this.onTap});
-  final Brand brand;
-  final void Function()? onTap;
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (context)=> BrandProductsScreen(brand: brand))),
-      borderRadius: const BorderRadius.all(Radius.circular(10.0)),
-      child: Ink(
-        height: 50,
-        width: 115,
-        decoration: BoxDecoration(
-          color: context.theme.cardColor,
-          borderRadius: const BorderRadius.all(Radius.circular(10.0)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              height: 40,
-              width: 40,
-              margin: const EdgeInsets.all(5),
-              decoration: BoxDecoration(
-                color: context.theme.scaffoldBackgroundColor,
-                borderRadius: const BorderRadius.all(Radius.circular(10.0)),
-              ),
-              child: Icon(
-                brand.iconData,
-                size: brand.name == 'Fila' ? 12 : 18,
-              ),
-            ),
-            Expanded(
-                child: Text(
-              brand.name,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
-              textAlign: TextAlign.center,
-            )),
-          ],
-        ),
-      ),
-    );
-  }
 }

@@ -1,31 +1,101 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import 'package:mr_sales/api/product_api.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
+import 'package:mr_sales/state/auth_state.dart';
 
 import 'components/colors.dart';
 import 'components/laza_icons.dart';
+import 'components/product_card.dart';
 
-class SearchScreen extends StatelessWidget {
+class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
 
   @override
+  State<SearchScreen> createState() => _SearchScreenState();
+}
+
+class _SearchScreenState extends State<SearchScreen> {
+  final _controller = TextEditingController();
+  ProductApi? _api;
+  Timer? _debounce;
+  Future<List<StoreProduct>>? _future;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _api ??= ProductApi(context.read<AuthState>().client);
+  }
+
+  void _onChanged(String value) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 400), () {
+      final query = value.trim();
+      setState(() {
+        _future = query.isEmpty ? null : _api!.search(query: query);
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return const Scaffold(
+    return Scaffold(
       resizeToAvoidBottomInset: false,
-      appBar: SearchAppBar(),
+      appBar: SearchAppBar(controller: _controller, onChanged: _onChanged),
       body: SafeArea(
-          child: Center(
-        child: Text(
-          'Search through the store',
-          style: TextStyle(color: Color(0xff8F959E), fontSize: 20),
-        ),
-      )),
+        child: _future == null
+            ? const Center(
+                child: Text(
+                  'Search through the store',
+                  style: TextStyle(color: Color(0xff8F959E), fontSize: 20),
+                ),
+              )
+            : FutureBuilder<List<StoreProduct>>(
+                future: _future,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  if (snapshot.hasError) {
+                    return const Center(child: Text("Couldn't search right now."));
+                  }
+                  final results = snapshot.data ?? const [];
+                  if (results.isEmpty) {
+                    return const Center(child: Text('No products found.'));
+                  }
+                  return GridView.builder(
+                    padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 20.0),
+                    itemCount: results.length,
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 3,
+                      mainAxisExtent: 250,
+                      crossAxisSpacing: 15.0,
+                      mainAxisSpacing: 15.0,
+                    ),
+                    itemBuilder: (context, index) => ProductCard(product: results[index]),
+                  );
+                },
+              ),
+      ),
     );
   }
 }
 
 class SearchAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const SearchAppBar({super.key});
+  const SearchAppBar({super.key, required this.controller, required this.onChanged});
+
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -66,8 +136,9 @@ class SearchAppBar extends StatelessWidget implements PreferredSizeWidget {
                   child: Material(
                     color: Colors.transparent,
                     child: TextField(
-                      controller: TextEditingController(),
+                      controller: controller,
                       autofocus: true,
+                      onChanged: onChanged,
                       decoration: InputDecoration(
                           filled: true,
                           hintText: 'Search ...',
@@ -82,24 +153,6 @@ class SearchAppBar extends StatelessWidget implements PreferredSizeWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 12.0),
-              Hero(
-                tag: 'voice',
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: const BorderRadius.all(Radius.circular(50.0)),
-                    onTap: () {},
-                    child: Ink(
-                      width: 45,
-                      height: 45,
-                      decoration: BoxDecoration(
-                          color: ColorConstant.primary, borderRadius: const BorderRadius.all(Radius.circular(50.0))),
-                      child: const Icon(LazaIcons.voice, color: Colors.white, size: 22),
-                    ),
-                  ),
-                ),
-              )
             ],
           ),
         ),

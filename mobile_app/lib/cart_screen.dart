@@ -1,385 +1,194 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:fluttertoast/fluttertoast.dart';
+import 'package:provider/provider.dart';
+import 'package:mr_sales/api/api_exception.dart';
+import 'package:mr_sales/api/order_api.dart';
 import 'package:mr_sales/components/bottom_nav_button.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/components/custom_appbar.dart';
-import 'package:mr_sales/components/laza_icons.dart';
+import 'package:mr_sales/components/product_card.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
 import 'package:mr_sales/order_confirmed_screen.dart';
+import 'package:mr_sales/state/auth_state.dart';
+import 'package:mr_sales/state/cart_state.dart';
 
-class CartScreen extends StatelessWidget {
+class CartScreen extends StatefulWidget {
   const CartScreen({super.key});
+
+  @override
+  State<CartScreen> createState() => _CartScreenState();
+}
+
+class _CartScreenState extends State<CartScreen> {
+  OrderApi? _api;
+  bool _placing = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _api ??= OrderApi(context.read<AuthState>().client);
+  }
+
+  Future<void> _checkout(CartState cart) async {
+    setState(() => _placing = true);
+    try {
+      final order = await cart.checkout(_api!);
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => OrderConfirmedScreen(order: order)),
+      );
+    } on ApiException catch (e) {
+      Fluttertoast.showToast(msg: e.message);
+    } on ApiConnectionException catch (e) {
+      Fluttertoast.showToast(msg: e.message);
+    } finally {
+      if (mounted) setState(() => _placing = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: context.theme.appBarTheme.systemOverlayStyle!,
-      child: Scaffold(
-        appBar: const CustomAppBar(title: 'Cart'),
-        bottomNavigationBar: BottomNavButton(
-            label: 'Checkout',
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OrderConfirmedScreen()))),
-        body: ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 25.0),
-          children: [
-            // Cart Item
-            Container(
-              height: 120,
-              padding: const EdgeInsets.all(10.0),
-              decoration: BoxDecoration(
-                color: context.theme.cardColor,
-                borderRadius: const BorderRadius.all(Radius.circular(10.0)),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    height: 100,
-                    width: 100,
-                    decoration: BoxDecoration(
-                        color: context.theme.scaffoldBackgroundColor,
-                        borderRadius: const BorderRadius.all(Radius.circular(10.0)),
-                        image:
-                            const DecorationImage(image: AssetImage('assets/images/img3.png'), fit: BoxFit.fitWidth)),
+      child: Consumer<CartState>(
+        builder: (context, cart, _) {
+          return Scaffold(
+            appBar: const CustomAppBar(title: 'Cart'),
+            bottomNavigationBar: cart.isEmpty
+                ? null
+                : BottomNavButton(
+                    label: _placing ? 'Placing order...' : 'Checkout',
+                    onTap: _placing ? () {} : () => _checkout(cart),
                   ),
-                  const SizedBox(width: 10.0),
-                  Flexible(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              "Men's Tie-Dye T-Shirt Nike Sportswear",
-                              style: context.bodySmallW500,
+            body: cart.isEmpty
+                ? Center(
+                    child: Text(
+                      'Your cart is empty.',
+                      style: context.bodyMedium?.copyWith(color: ColorConstant.manatee),
+                    ),
+                  )
+                : ListView(
+                    padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 25.0),
+                    children: [
+                      for (final line in cart.lines)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 16.0),
+                          child: Container(
+                            padding: const EdgeInsets.all(10.0),
+                            decoration: BoxDecoration(
+                              color: context.theme.cardColor,
+                              borderRadius: const BorderRadius.all(Radius.circular(10.0)),
                             ),
-                            const SizedBox(height: 10.0),
-                            Text(
-                              "\$45 (-\$4.00 Tax)",
-                              style: context.bodyExtraSmall?.copyWith(color: ColorConstant.manatee),
-                            ),
-                          ],
-                        ),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                            child: Row(
                               children: [
-                                Material(
-                                  color: Colors.transparent,
-                                  child: InkWell(
-                                    borderRadius: const BorderRadius.all(Radius.circular(50)),
-                                    onTap: () {},
-                                    child: Ink(
-                                      width: 30,
-                                      height: 30,
-                                      decoration: ShapeDecoration(
-                                        color: context.theme.scaffoldBackgroundColor,
-                                        shape: const CircleBorder(),
-                                      ),
-                                      child: const Icon(Icons.arrow_drop_down),
-                                    ),
-                                  ),
+                                SizedBox(
+                                  height: 80,
+                                  width: 80,
+                                  child: ProductThumbnail(name: line.product.name),
                                 ),
-                                const SizedBox(width: 15.0),
-                                const Text('1'),
-                                const SizedBox(width: 15.0),
-                                Material(
-                                  color: Colors.transparent,
-                                  child: InkWell(
-                                    borderRadius: const BorderRadius.all(Radius.circular(50)),
-                                    onTap: () {},
-                                    child: Ink(
-                                      width: 30,
-                                      height: 30,
-                                      decoration: ShapeDecoration(
-                                        color: context.theme.scaffoldBackgroundColor,
-                                        shape: const CircleBorder(),
+                                const SizedBox(width: 10.0),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                                    children: [
+                                      Text(
+                                        line.product.name,
+                                        style: context.bodySmallW500,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
                                       ),
-                                      child: const Icon(Icons.arrow_drop_up),
-                                    ),
+                                      Text(
+                                        '${line.product.formattedPrice} each',
+                                        style: context.bodyExtraSmall?.copyWith(color: ColorConstant.manatee),
+                                      ),
+                                      Row(
+                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              _StepperButton(
+                                                icon: Icons.remove,
+                                                onTap: () => cart.setQuantity(
+                                                    line.product.id, line.quantity - 1),
+                                              ),
+                                              const SizedBox(width: 12.0),
+                                              Text('${line.quantity}'),
+                                              const SizedBox(width: 12.0),
+                                              _StepperButton(
+                                                icon: Icons.add,
+                                                onTap: () => cart.setQuantity(
+                                                    line.product.id, line.quantity + 1),
+                                              ),
+                                            ],
+                                          ),
+                                          Text(
+                                            '${line.lineTotal.toStringAsFixed(2)} ${line.product.currency}',
+                                            style: context.bodyMediumW600,
+                                          ),
+                                        ],
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],
                             ),
-                            // const Icon(LazaIcons.delete, size: 18)
-                            Material(
-                              color: Colors.transparent,
-                              child: InkWell(
-                                borderRadius: const BorderRadius.all(Radius.circular(50)),
-                                onTap: () {},
-                                child: Ink(
-                                  width: 30,
-                                  height: 30,
-                                  decoration: ShapeDecoration(
-                                    color: context.theme.scaffoldBackgroundColor,
-                                    shape: const CircleBorder(),
-                                  ),
-                                  child: const Icon(LazaIcons.delete, size: 14.0),
-                                ),
-                              ),
-                            ),
-                          ],
-                        )
-                      ],
-                    ),
-                  )
-                ],
-              ),
-            ),
-            const SizedBox(height: 20.0),
-            // Cart Item
-            Container(
-              height: 120,
-              padding: const EdgeInsets.all(10.0),
-              decoration: BoxDecoration(
-                color: context.theme.cardColor,
-                borderRadius: const BorderRadius.all(Radius.circular(10.0)),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    height: 100,
-                    width: 100,
-                    decoration: BoxDecoration(
-                        color: context.theme.scaffoldBackgroundColor,
-                        borderRadius: const BorderRadius.all(Radius.circular(10.0)),
-                        image:
-                            const DecorationImage(image: AssetImage('assets/images/img3.png'), fit: BoxFit.fitWidth)),
-                  ),
-                  const SizedBox(width: 10.0),
-                  Flexible(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              "Men's Tie-Dye T-Shirt Nike Sportswear",
-                              style: context.bodySmallW500,
-                            ),
-                            const SizedBox(height: 10.0),
-                            Text(
-                              "\$45 (-\$4.00 Tax)",
-                              style: context.bodyExtraSmall?.copyWith(color: ColorConstant.manatee),
-                            ),
-                          ],
+                          ),
                         ),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                              children: [
-                                Material(
-                                  color: Colors.transparent,
-                                  child: InkWell(
-                                    borderRadius: const BorderRadius.all(Radius.circular(50)),
-                                    onTap: () {},
-                                    child: Ink(
-                                      width: 30,
-                                      height: 30,
-                                      decoration: ShapeDecoration(
-                                        color: context.theme.scaffoldBackgroundColor,
-                                        shape: const CircleBorder(),
-                                      ),
-                                      child: const Icon(Icons.arrow_drop_down),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 15.0),
-                                const Text('1'),
-                                const SizedBox(width: 15.0),
-                                Material(
-                                  color: Colors.transparent,
-                                  child: InkWell(
-                                    borderRadius: const BorderRadius.all(Radius.circular(50)),
-                                    onTap: () {},
-                                    child: Ink(
-                                      width: 30,
-                                      height: 30,
-                                      decoration: ShapeDecoration(
-                                        color: context.theme.scaffoldBackgroundColor,
-                                        shape: const CircleBorder(),
-                                      ),
-                                      child: const Icon(Icons.arrow_drop_up),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            // const Icon(LazaIcons.delete, size: 18)
-                            Material(
-                              color: Colors.transparent,
-                              child: InkWell(
-                                borderRadius: const BorderRadius.all(Radius.circular(50)),
-                                onTap: () {},
-                                child: Ink(
-                                  width: 30,
-                                  height: 30,
-                                  decoration: ShapeDecoration(
-                                    color: context.theme.scaffoldBackgroundColor,
-                                    shape: const CircleBorder(),
-                                  ),
-                                  child: const Icon(LazaIcons.delete, size: 14.0),
-                                ),
-                              ),
-                            ),
-                          ],
-                        )
-                      ],
-                    ),
-                  )
-                ],
-              ),
-            ),
-            const SizedBox(height: 20.0),
-            // Delivery Address
-            Column(
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Delivery Address', style: context.bodyLargeW500),
-                    const Icon(
-                      Icons.arrow_forward_ios_sharp,
-                      size: 15,
-                    )
-                  ],
-                ),
-                const SizedBox(height: 15.0),
-                InkWell(
-                  borderRadius: const BorderRadius.all(Radius.circular(10.0)),
-                  onTap: () {},
-                  child: Ink(
-                    padding: const EdgeInsets.only(right: 15.0),
-                    child: Row(
-                      children: [
-                        Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            Image.asset('assets/images/address.png', height: 50, width: 50),
-                            const Icon(
-                              Icons.location_on_rounded,
-                              color: Colors.red,
-                              size: 30,
-                            )
-                          ],
-                        ),
-                        const SizedBox(width: 15.0),
-                        Flexible(
-                          child: Row(
+                      const SizedBox(height: 10.0),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Order Info', style: context.bodyLargeW500),
+                          const SizedBox(height: 15.0),
+                          Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Flexible(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text('Chhatak, Sunamgonj 12/8AB', style: context.bodyMedium),
-                                    const SizedBox(height: 10.0),
-                                    Text('Sylhet', style: context.bodySmall?.copyWith(color: ColorConstant.manatee)),
-                                  ],
-                                ),
+                              Text('Subtotal', style: context.bodyMedium?.copyWith(color: ColorConstant.manatee)),
+                              Text(
+                                '${cart.subtotal.toStringAsFixed(2)} ${cart.currency}',
+                                style: context.bodyMediumW500,
                               ),
-                              const Icon(LazaIcons.verified_badge, color: Colors.green)
                             ],
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              ],
-            ),
-            const SizedBox(height: 20.0),
-            // Payment Method
-            Column(
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Payment Method', style: context.bodyLargeW500),
-                    const Icon(
-                      Icons.arrow_forward_ios_sharp,
-                      size: 15,
-                    )
-                  ],
-                ),
-                const SizedBox(height: 15.0),
-                Row(
-                  children: [
-                    Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        Image.asset('assets/images/address.png', height: 50, width: 50),
-                        const Icon(
-                          Icons.location_on_rounded,
-                          color: Colors.red,
-                          size: 30,
-                        )
-                      ],
-                    ),
-                    const SizedBox(width: 15.0),
-                    Flexible(
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Flexible(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('Visa Classic', style: context.bodyMedium),
-                                const SizedBox(height: 10.0),
-                                Text('**** 7690', style: context.bodySmall?.copyWith(color: ColorConstant.manatee)),
-                              ],
-                            ),
+                          const SizedBox(height: 10.0),
+                          Text(
+                            'Delivery and any applicable discounts are calculated when the order is placed.',
+                            style: context.bodyExtraSmall?.copyWith(color: ColorConstant.manatee),
                           ),
-                          const Icon(LazaIcons.verified_badge, color: Colors.green)
                         ],
                       ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 20.0),
-            // Order Info
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Order Info',
-                  style: context.bodyLargeW500,
-                ),
-                const SizedBox(height: 15.0),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Subtotal', style: context.bodyMedium?.copyWith(color: ColorConstant.manatee)),
-                    Text('\$110', style: context.bodyMediumW500),
-                  ],
-                ),
-                const SizedBox(height: 10.0),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Shipping cost', style: context.bodyMedium?.copyWith(color: ColorConstant.manatee)),
-                    Text('\$10', style: context.bodyMediumW500),
-                  ],
-                ),
-                const SizedBox(height: 15.0),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Total', style: context.bodyMedium?.copyWith(color: ColorConstant.manatee)),
-                    Text('\$120', style: context.bodyMediumW500),
-                  ],
-                ),
-              ],
-            ),
-          ],
+                    ],
+                  ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _StepperButton extends StatelessWidget {
+  const _StepperButton({required this.icon, required this.onTap});
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: const BorderRadius.all(Radius.circular(50)),
+        onTap: onTap,
+        child: Ink(
+          width: 26,
+          height: 26,
+          decoration: ShapeDecoration(
+            color: context.theme.scaffoldBackgroundColor,
+            shape: const CircleBorder(),
+          ),
+          child: Icon(icon, size: 14),
         ),
       ),
     );
