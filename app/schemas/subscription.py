@@ -37,6 +37,10 @@ class SubscriptionResponse(BaseModel):
     id: uuid.UUID
     store_id: uuid.UUID
     plan_id: uuid.UUID
+    plan_code: str
+    plan_name: str
+    plan_price: Decimal
+    plan_currency: str
     status: SubscriptionStatus
     start_at: datetime
     end_at: datetime | None

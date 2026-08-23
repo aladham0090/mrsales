@@ -88,10 +88,110 @@ async def test_subscribe_and_view_current_subscription_over_http(
     )
     assert subscribed.status_code == 200
     assert subscribed.json()["data"]["status"] == "TRIALING"
+    assert subscribed.json()["data"]["plan_code"] == "pro"
+    assert subscribed.json()["data"]["plan_name"] == "Basic"
+    assert subscribed.json()["data"]["plan_price"] == "250.00"
 
     current = await app_client.get("/api/v1/subscriptions/current", headers=headers)
     assert current.status_code == 200
     assert current.json()["data"] is not None
+    assert current.json()["data"]["plan_code"] == "pro"
+
+
+async def test_list_subscription_plans_over_http(app_client, subscription_plan_factory):
+    await subscription_plan_factory(code="basic-catalogue", price=Decimal("100.00"))
+    await subscription_plan_factory(code="pro-catalogue", price=Decimal("500.00"))
+
+    response = await app_client.get("/api/v1/subscriptions/plans")
+
+    assert response.status_code == 200
+    codes = {p["code"] for p in response.json()["data"]}
+    assert {"basic-catalogue", "pro-catalogue"} <= codes
+
+
+async def test_subscribing_to_an_unknown_plan_is_404(app_client, store_factory):
+    user, store, membership = await store_factory()
+    headers = store_auth_headers(user, store, membership)
+
+    response = await app_client.post(
+        "/api/v1/subscriptions", headers=headers, json={"plan_code": "does-not-exist"}
+    )
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "SUBSCRIPTION_PLAN_NOT_FOUND"
+
+
+async def test_subscribing_while_already_subscribed_is_rejected(
+    app_client, store_factory, subscription_plan_factory
+):
+    user, store, membership = await store_factory()
+    await subscription_plan_factory(code="pro")
+    await subscription_plan_factory(code="max")
+    headers = store_auth_headers(user, store, membership)
+
+    first = await app_client.post(
+        "/api/v1/subscriptions", headers=headers, json={"plan_code": "pro"}
+    )
+    assert first.status_code == 200
+
+    second = await app_client.post(
+        "/api/v1/subscriptions", headers=headers, json={"plan_code": "max"}
+    )
+    assert second.status_code == 400
+    assert second.json()["error"]["code"] == "SUBSCRIPTION_ALREADY_ACTIVE"
+
+
+async def test_cancel_and_list_subscription_history_over_http(
+    app_client, store_factory, subscription_plan_factory
+):
+    user, store, membership = await store_factory()
+    await subscription_plan_factory(code="pro")
+    headers = store_auth_headers(user, store, membership)
+
+    subscribed = await app_client.post(
+        "/api/v1/subscriptions", headers=headers, json={"plan_code": "pro"}
+    )
+    subscription_id = subscribed.json()["data"]["id"]
+
+    cancelled = await app_client.post(
+        f"/api/v1/subscriptions/{subscription_id}/cancel", headers=headers
+    )
+    assert cancelled.status_code == 200
+    assert cancelled.json()["data"]["status"] == "CANCELLED"
+
+    again = await app_client.post(
+        f"/api/v1/subscriptions/{subscription_id}/cancel", headers=headers
+    )
+    assert again.status_code == 400
+    assert again.json()["error"]["code"] == "SUBSCRIPTION_ALREADY_ENDED"
+
+    history = await app_client.get("/api/v1/subscriptions", headers=headers)
+    assert history.status_code == 200
+    assert len(history.json()["data"]) == 1
+    assert history.json()["data"][0]["status"] == "CANCELLED"
+
+    current = await app_client.get("/api/v1/subscriptions/current", headers=headers)
+    assert current.json()["data"] is None
+
+
+async def test_subscription_history_is_scoped_to_the_callers_store(
+    app_client, store_factory, subscription_plan_factory
+):
+    user_a, store_a, membership_a = await store_factory()
+    user_b, store_b, membership_b = await store_factory()
+    await subscription_plan_factory(code="pro")
+
+    await app_client.post(
+        "/api/v1/subscriptions",
+        headers=store_auth_headers(user_b, store_b, membership_b),
+        json={"plan_code": "pro"},
+    )
+
+    history = await app_client.get(
+        "/api/v1/subscriptions", headers=store_auth_headers(user_a, store_a, membership_a)
+    )
+    assert history.status_code == 200
+    assert history.json()["data"] == []
 
 
 async def test_employee_cannot_manage_subscription(app_client, store_factory, subscription_plan_factory):

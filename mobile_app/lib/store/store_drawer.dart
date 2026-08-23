@@ -8,6 +8,7 @@ import 'package:mr_sales/store/store_discounts_screen.dart';
 import 'package:mr_sales/store/store_locations_screen.dart';
 import 'package:mr_sales/store/store_profile_screen.dart';
 import 'package:mr_sales/store/store_staff_screen.dart';
+import 'package:mr_sales/store/store_subscription_screen.dart';
 
 /// Store-only slide-bar drawer: secondary management tools that don't fit
 /// the 5-icon bottom nav (Chat, Orders, Products, Reports, Settings).
@@ -100,7 +101,18 @@ class StoreDrawer extends StatelessWidget {
                       );
                     },
                   ),
-                  _DrawerTile(icon: Icons.grid_view_rounded, label: 'Subscription', ink: ink),
+                  _DrawerTile(
+                    icon: Icons.grid_view_rounded,
+                    label: 'Subscription',
+                    ink: ink,
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => const StoreSubscriptionScreen()),
+                      );
+                    },
+                  ),
                   const SizedBox(height: 8),
                   _SectionLabel('Team', color: inkFaint),
                   _DrawerTile(

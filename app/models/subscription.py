@@ -89,3 +89,20 @@ class Subscription(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         Index("ix_subscriptions_store_id", "store_id"),
         Index("ix_subscriptions_status", "status"),
     )
+
+    # Convenience accessors for response schemas; require `plan` to be loaded.
+    @property
+    def plan_code(self) -> str:
+        return self.plan.code
+
+    @property
+    def plan_name(self) -> str:
+        return self.plan.name
+
+    @property
+    def plan_price(self) -> Decimal:
+        return self.plan.price
+
+    @property
+    def plan_currency(self) -> str:
+        return self.plan.currency
