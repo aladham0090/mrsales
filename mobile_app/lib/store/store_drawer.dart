@@ -4,6 +4,7 @@ import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
 import 'package:mr_sales/intro_screen.dart';
 import 'package:mr_sales/state/auth_state.dart';
+import 'package:mr_sales/store/store_discounts_screen.dart';
 import 'package:mr_sales/store/store_locations_screen.dart';
 import 'package:mr_sales/store/store_profile_screen.dart';
 
@@ -86,7 +87,18 @@ class StoreDrawer extends StatelessWidget {
                       );
                     },
                   ),
-                  _DrawerTile(icon: Icons.local_offer_outlined, label: 'Discounts', ink: ink),
+                  _DrawerTile(
+                    icon: Icons.local_offer_outlined,
+                    label: 'Discounts',
+                    ink: ink,
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => const StoreDiscountsScreen()),
+                      );
+                    },
+                  ),
                   _DrawerTile(icon: Icons.grid_view_rounded, label: 'Subscription', ink: ink),
                   const SizedBox(height: 8),
                   _SectionLabel('Team', color: inkFaint),
