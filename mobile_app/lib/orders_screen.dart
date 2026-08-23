@@ -28,7 +28,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
   Future<void> _reload() {
     final future = _api!.listOwn();
-    setState(() => _future = future);
+    setState(() {
+      _future = future;
+    });
     return future;
   }
 

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
 import 'package:mr_sales/intro_screen.dart';
+import 'package:mr_sales/state/auth_state.dart';
 
 /// Store-only slide-bar drawer: secondary management tools that don't fit
 /// the 5-icon bottom nav (Chat, Orders, Products, Reports, Settings).
@@ -84,11 +86,15 @@ class StoreDrawer extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(22, 14, 22, 20),
               child: InkWell(
-                onTap: () => Navigator.pushAndRemoveUntil(
-                  context,
-                  MaterialPageRoute(builder: (context) => const IntroductionScreen()),
-                  (route) => false,
-                ),
+                onTap: () async {
+                  await context.read<AuthState>().signOut();
+                  if (!context.mounted) return;
+                  Navigator.pushAndRemoveUntil(
+                    context,
+                    MaterialPageRoute(builder: (context) => const IntroductionScreen()),
+                    (route) => false,
+                  );
+                },
                 child: Row(
                   children: [
                     Icon(Icons.logout_rounded, size: 17, color: inkFaint),

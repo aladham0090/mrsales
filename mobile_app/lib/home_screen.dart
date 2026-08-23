@@ -31,7 +31,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _reload() {
     final future = _api!.search();
-    setState(() => _future = future);
+    setState(() {
+      _future = future;
+    });
     return future;
   }
 

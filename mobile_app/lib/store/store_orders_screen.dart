@@ -1,12 +1,44 @@
 import 'package:flutter/material.dart';
+import 'package:fluttertoast/fluttertoast.dart';
+import 'package:provider/provider.dart';
+import 'package:mr_sales/api/order_api.dart';
+import 'package:mr_sales/api/store_order_api.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
+import 'package:mr_sales/state/auth_state.dart';
 import 'package:mr_sales/theme.dart';
 
-/// Store Orders tab: the day-to-day operational view - KPIs, an entry
-/// point into the AI assistant for store-side questions, and pending
-/// orders. UI-only for this pass.
-class StoreOrdersScreen extends StatelessWidget {
+const _allowedTransitions = {
+  'PENDING': ['CONFIRMED', 'CANCELLED'],
+  'CONFIRMED': ['PROCESSING', 'CANCELLED'],
+  'PROCESSING': ['OUT_FOR_DELIVERY', 'CANCELLED'],
+  'OUT_FOR_DELIVERY': ['DELIVERED', 'FAILED'],
+};
+
+String _statusLabel(String status) {
+  switch (status) {
+    case 'PENDING':
+      return 'Pending';
+    case 'CONFIRMED':
+      return 'Confirmed';
+    case 'PROCESSING':
+      return 'Processing';
+    case 'OUT_FOR_DELIVERY':
+      return 'Out for delivery';
+    case 'DELIVERED':
+      return 'Delivered';
+    case 'CANCELLED':
+      return 'Cancelled';
+    case 'FAILED':
+      return 'Failed';
+    default:
+      return status;
+  }
+}
+
+/// Store Orders tab: real orders for the caller's own store (Section 47),
+/// with status-advance actions restricted to the server's state machine.
+class StoreOrdersScreen extends StatefulWidget {
   const StoreOrdersScreen({
     super.key,
     required this.storeName,
@@ -15,6 +47,39 @@ class StoreOrdersScreen extends StatelessWidget {
 
   final String storeName;
   final VoidCallback onOpenDrawer;
+
+  @override
+  State<StoreOrdersScreen> createState() => _StoreOrdersScreenState();
+}
+
+class _StoreOrdersScreenState extends State<StoreOrdersScreen> {
+  StoreOrderApi? _api;
+  Future<List<Order>>? _future;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _api ??= StoreOrderApi(context.read<AuthState>().client);
+    _future ??= _api!.list();
+  }
+
+  Future<void> _reload() {
+    final future = _api!.list();
+    setState(() {
+      _future = future;
+    });
+    return future;
+  }
+
+  Future<void> _advance(Order order, String newStatus) async {
+    try {
+      await _api!.updateStatus(order.id, newStatus);
+      await _reload();
+      Fluttertoast.showToast(msg: 'Order updated to ${_statusLabel(newStatus)}');
+    } catch (e) {
+      Fluttertoast.showToast(msg: "Couldn't update the order.");
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +98,7 @@ class StoreOrdersScreen extends StatelessWidget {
               children: [
                 InkWell(
                   borderRadius: BorderRadius.circular(12),
-                  onTap: onOpenDrawer,
+                  onTap: widget.onOpenDrawer,
                   child: Container(
                     width: 38,
                     height: 38,
@@ -48,126 +113,71 @@ class StoreOrdersScreen extends StatelessWidget {
                 Expanded(
                   child: Column(
                     children: [
-                      Text('ORDERS · TODAY',
+                      Text('ORDERS',
                           style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: inkFaint, letterSpacing: 0.4)),
-                      Text(storeName, style: AppTheme.headlineSmall.copyWith(color: ink, fontSize: 16)),
+                      Text(widget.storeName, style: AppTheme.headlineSmall.copyWith(color: ink, fontSize: 16)),
                     ],
                   ),
                 ),
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: surface,
-                    border: Border.all(color: line),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(Icons.notifications_none_rounded, size: 17, color: inkFaint),
-                ),
+                const SizedBox(width: 38),
               ],
             ),
           ),
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: _KpiCard(
-                        label: "Today's Revenue",
-                        value: '4,280 EGP',
-                        delta: '+12.4%',
-                        deltaColor: ColorConstant.good,
-                        surface: surface,
-                        line: line,
-                        ink: ink,
-                        inkFaint: inkFaint,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _KpiCard(
-                        label: 'New Orders',
-                        value: '7',
-                        delta: '3 pending',
-                        deltaColor: ColorConstant.accent,
-                        surface: surface,
-                        line: line,
-                        ink: ink,
-                        inkFaint: inkFaint,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xff3a3128), Color(0xff211d19)],
-                    ),
-                    borderRadius: BorderRadius.circular(22),
-                  ),
-                  child: Row(
+            child: RefreshIndicator(
+              onRefresh: _reload,
+              child: FutureBuilder<List<Order>>(
+                future: _future,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  if (snapshot.hasError) {
+                    return ListView(
+                      children: [
+                        const SizedBox(height: 60),
+                        Center(
+                          child: Column(
+                            children: [
+                              Text("Couldn't load orders.", style: TextStyle(color: inkFaint)),
+                              const SizedBox(height: 12),
+                              OutlinedButton(onPressed: _reload, child: const Text('Retry')),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  }
+                  final orders = snapshot.data ?? const [];
+                  if (orders.isEmpty) {
+                    return ListView(
+                      children: [
+                        const SizedBox(height: 60),
+                        Center(
+                          child: Text('No orders yet.', style: TextStyle(color: inkFaint)),
+                        ),
+                      ],
+                    );
+                  }
+                  return ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
                     children: [
-                      Container(
-                        width: 46,
-                        height: 46,
-                        decoration: BoxDecoration(
-                          color: const Color(0xff463c30),
-                          borderRadius: BorderRadius.circular(16),
+                      for (final order in orders)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: _OrderTile(
+                            order: order,
+                            surface: surface,
+                            line: line,
+                            ink: ink,
+                            inkFaint: inkFaint,
+                            onAdvance: (status) => _advance(order, status),
+                          ),
                         ),
-                        child: const Icon(Icons.chat_bubble_outline_rounded, size: 20, color: ColorConstant.inkOnDark),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: const [
-                            Text('Ask Mr.Sales about your store',
-                                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: ColorConstant.inkOnDark)),
-                            SizedBox(height: 2),
-                            Text('"How did I do this week?"',
-                                style: TextStyle(fontSize: 12, color: ColorConstant.inkOnDarkSoft)),
-                          ],
-                        ),
-                      ),
-                      const Icon(Icons.chevron_right_rounded, size: 18, color: ColorConstant.inkOnDarkSoft),
                     ],
-                  ),
-                ),
-                const SizedBox(height: 22),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Pending orders', style: AppTheme.headlineSmall.copyWith(color: ink, fontSize: 17)),
-                    Text('View all', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: ColorConstant.accent)),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                _PendingOrderTile(
-                  orderId: '#4471',
-                  customer: 'Sara M.',
-                  summary: '2 items · 340 EGP',
-                  surface: surface,
-                  line: line,
-                  ink: ink,
-                  inkFaint: inkFaint,
-                ),
-                const SizedBox(height: 10),
-                _PendingOrderTile(
-                  orderId: '#4470',
-                  customer: 'Omar K.',
-                  summary: '1 item · 120 EGP',
-                  surface: surface,
-                  line: line,
-                  ink: ink,
-                  inkFaint: inkFaint,
-                ),
-              ],
+                  );
+                },
+              ),
             ),
           ),
         ],
@@ -176,29 +186,29 @@ class StoreOrdersScreen extends StatelessWidget {
   }
 }
 
-class _KpiCard extends StatelessWidget {
-  const _KpiCard({
-    required this.label,
-    required this.value,
-    required this.delta,
-    required this.deltaColor,
+class _OrderTile extends StatelessWidget {
+  const _OrderTile({
+    required this.order,
     required this.surface,
     required this.line,
     required this.ink,
     required this.inkFaint,
+    required this.onAdvance,
   });
 
-  final String label;
-  final String value;
-  final String delta;
-  final Color deltaColor;
+  final Order order;
   final Color surface;
   final Color line;
   final Color ink;
   final Color inkFaint;
+  final void Function(String status) onAdvance;
 
   @override
   Widget build(BuildContext context) {
+    final nextStatuses = _allowedTransitions[order.status] ?? const [];
+    final itemsSummary =
+        '${order.items.length} item${order.items.length == 1 ? '' : 's'} · ${order.formattedTotal}';
+
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -209,68 +219,61 @@ class _KpiCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: inkFaint)),
-          const SizedBox(height: 4),
-          Text(value, style: AppTheme.headlineSmall.copyWith(color: ink, fontSize: 20)),
-          const SizedBox(height: 2),
-          Text(delta, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: deltaColor)),
-        ],
-      ),
-    );
-  }
-}
-
-class _PendingOrderTile extends StatelessWidget {
-  const _PendingOrderTile({
-    required this.orderId,
-    required this.customer,
-    required this.summary,
-    required this.surface,
-    required this.line,
-    required this.ink,
-    required this.inkFaint,
-  });
-
-  final String orderId;
-  final String customer;
-  final String summary;
-  final Color surface;
-  final Color line;
-  final Color ink;
-  final Color inkFaint;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: surface,
-        border: Border.all(color: line),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(color: ColorConstant.surface2, borderRadius: BorderRadius.circular(12)),
+          Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(color: ColorConstant.surface2, borderRadius: BorderRadius.circular(12)),
+                alignment: Alignment.center,
+                child: Icon(Icons.receipt_long_outlined, size: 18, color: inkFaint),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Order #${order.id.substring(0, 8)}',
+                        style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: ink)),
+                    const SizedBox(height: 1),
+                    Text(itemsSummary, style: TextStyle(fontSize: 12, color: inkFaint)),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(color: ColorConstant.accentSoft, borderRadius: BorderRadius.circular(100)),
+                child: Text(
+                  _statusLabel(order.status),
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: ColorConstant.accent),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          if (nextStatuses.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
               children: [
-                Text('Order $orderId · $customer', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: ink)),
-                const SizedBox(height: 1),
-                Text(summary, style: TextStyle(fontSize: 12, color: inkFaint)),
+                for (final status in nextStatuses)
+                  OutlinedButton(
+                    onPressed: () => onAdvance(status),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text(
+                      status == 'CANCELLED' || status == 'FAILED'
+                          ? _statusLabel(status)
+                          : 'Mark ${_statusLabel(status)}',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
               ],
             ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(color: ColorConstant.accentSoft, borderRadius: BorderRadius.circular(100)),
-            child: const Text('Pending', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: ColorConstant.accent)),
-          ),
+          ],
         ],
       ),
     );

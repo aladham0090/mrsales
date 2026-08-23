@@ -1,17 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:mr_sales/components/mr_sales_bottom_nav.dart';
 import 'package:mr_sales/settings_screen.dart';
+import 'package:mr_sales/state/auth_state.dart';
 import 'package:mr_sales/store/store_drawer.dart';
 import 'package:mr_sales/store/store_orders_screen.dart';
 import 'package:mr_sales/store/store_placeholder_screen.dart';
+import 'package:mr_sales/store/store_products_screen.dart';
 
 /// Store bottom-nav shell: Chat, Orders, Products, Reports, Settings (5
 /// icons - one more than the customer shell), plus the store-only slide-bar
 /// drawer for secondary tools (Locations, Discounts, Subscription, etc).
 class StoreDashboard extends StatefulWidget {
-  const StoreDashboard({super.key, this.storeName = 'Nile Grocers'});
-
-  final String storeName;
+  const StoreDashboard({super.key});
 
   @override
   State<StoreDashboard> createState() => _StoreDashboardState();
@@ -34,9 +35,10 @@ class _StoreDashboardState extends State<StoreDashboard> {
 
   @override
   Widget build(BuildContext context) {
+    final storeName = context.watch<AuthState>().storeName ?? 'Your store';
     return Scaffold(
       key: _scaffoldKey,
-      drawer: StoreDrawer(storeName: widget.storeName),
+      drawer: StoreDrawer(storeName: storeName),
       body: PageView(
         physics: const NeverScrollableScrollPhysics(),
         controller: _pageController,
@@ -49,14 +51,11 @@ class _StoreDashboardState extends State<StoreDashboard> {
             onOpenDrawer: _openDrawer,
           ),
           StoreOrdersScreen(
-            storeName: widget.storeName,
+            storeName: storeName,
             onOpenDrawer: _openDrawer,
           ),
-          StorePlaceholderScreen(
-            title: 'Products',
-            icon: Icons.inventory_2_outlined,
-            description: 'Manage your product catalog - add items, set '
-                'prices, and track availability.',
+          StoreProductsScreen(
+            storeName: storeName,
             onOpenDrawer: _openDrawer,
           ),
           StorePlaceholderScreen(

@@ -9,7 +9,7 @@ import 'package:provider/provider.dart';
 import 'components/bottom_nav_button.dart';
 import 'components/custom_appbar.dart';
 import 'dashboard.dart';
-import 'store/store_dashboard.dart';
+import 'store/store_sign_in_screen.dart';
 
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
@@ -166,13 +166,14 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     ),
                   ),
                 ),
-                // Store accounts are onboarded manually by the Mr.Sales
-                // sales team, not through self-serve sign-up - this link
-                // just lets the store side be reviewed for now.
+                // Store accounts are normally onboarded manually by the
+                // Mr.Sales sales team, not through this customer sign-up
+                // form - this link goes to the real store sign-in/register
+                // flow so the store side can still be reached and tested.
                 Center(
                   child: InkWell(
-                    onTap: () => Navigator.pushAndRemoveUntil(
-                        context, MaterialPageRoute(builder: (context) => const StoreDashboard()), (route) => false),
+                    onTap: () => Navigator.push(
+                        context, MaterialPageRoute(builder: (context) => const StoreSignInScreen())),
                     child: Ink(
                       padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 4.0),
                       child: Text(

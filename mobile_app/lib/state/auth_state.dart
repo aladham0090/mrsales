@@ -51,9 +51,14 @@ class AuthState extends ChangeNotifier {
     }
     // Trust the stored context optimistically; a stale/expired token still
     // surfaces correctly the first time a real request 401s.
-    _status = context == AuthContext.customer
-        ? AuthStatus.customer
-        : AuthStatus.store;
+    final displayName = await _storage.displayName;
+    if (context == AuthContext.customer) {
+      _customerFirstName = displayName;
+      _status = AuthStatus.customer;
+    } else {
+      _storeName = displayName;
+      _status = AuthStatus.store;
+    }
     notifyListeners();
   }
 
@@ -75,6 +80,7 @@ class AuthState extends ChangeNotifier {
       accessToken: result.accessToken,
       refreshToken: result.refreshToken,
       context: AuthContext.customer,
+      displayName: result.firstName,
     );
     _customerFirstName = result.firstName;
     _status = AuthStatus.customer;
@@ -89,6 +95,7 @@ class AuthState extends ChangeNotifier {
       accessToken: result.accessToken,
       refreshToken: result.refreshToken,
       context: AuthContext.customer,
+      displayName: result.firstName,
     );
     _customerFirstName = result.firstName;
     _status = AuthStatus.customer;
@@ -110,6 +117,27 @@ class AuthState extends ChangeNotifier {
       accessToken: result.accessToken,
       refreshToken: result.refreshToken,
       context: AuthContext.storeUser,
+      displayName: result.storeName,
+    );
+    _storeName = result.storeName;
+    _status = AuthStatus.store;
+  });
+
+  Future<bool> loginStore({
+    required String email,
+    required String password,
+    String? storeId,
+  }) => _run(() async {
+    final result = await authApi.loginStore(
+      email: email,
+      password: password,
+      storeId: storeId,
+    );
+    await _storage.saveSession(
+      accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
+      context: AuthContext.storeUser,
+      displayName: result.storeName,
     );
     _storeName = result.storeName;
     _status = AuthStatus.store;
