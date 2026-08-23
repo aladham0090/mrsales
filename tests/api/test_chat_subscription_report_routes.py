@@ -6,7 +6,7 @@ from decimal import Decimal
 
 import pytest
 
-from tests.conftest import customer_auth_headers, store_auth_headers
+from tests.conftest import customer_auth_headers, store_auth_headers, store_auth_token
 
 pytestmark = pytest.mark.asyncio
 
@@ -150,3 +150,131 @@ async def test_sales_report_over_http(
     data = report.json()["data"]
     assert data["summary"]["order_count"] == 1
     assert data["summary"]["revenue"] == "20.00"
+
+
+async def test_sales_timeseries_over_http(
+    app_client, store_factory, product_factory, customer_factory
+):
+    user, store, membership = await store_factory()
+    product = await product_factory(store.id, price=Decimal("30.00"))
+    cust_user, customer = await customer_factory()
+
+    placed = await app_client.post(
+        "/api/v1/orders",
+        headers=customer_auth_headers(cust_user, customer),
+        json={
+            "store_id": str(store.id),
+            "items": [{"product_id": str(product.id), "quantity": 1}],
+            "idempotency_key": "timeseries-http-1",
+        },
+    )
+    order_id = placed.json()["data"]["id"]
+
+    owner_headers = store_auth_headers(user, store, membership)
+    await app_client.patch(
+        f"/api/v1/stores/me/orders/{order_id}/status",
+        headers=owner_headers,
+        json={"status": "CONFIRMED"},
+    )
+
+    response = await app_client.get(
+        "/api/v1/reports/sales/timeseries", headers=owner_headers
+    )
+    assert response.status_code == 200
+    points = response.json()["data"]["points"]
+    assert len(points) == 31
+    assert sum(Decimal(p["revenue"]) for p in points) == Decimal("30.00")
+
+
+async def test_sales_timeseries_requires_report_permission(app_client, store_factory):
+    from app.core.enums import Role
+
+    user, store, membership = await store_factory(role=Role.STORE_EMPLOYEE)
+    headers = store_auth_headers(user, store, membership)
+
+    response = await app_client.get(
+        "/api/v1/reports/sales/timeseries", headers=headers
+    )
+    assert response.status_code == 403
+
+
+async def test_export_orders_csv_over_http(
+    app_client, store_factory, product_factory, customer_factory
+):
+    user, store, membership = await store_factory()
+    product = await product_factory(store.id, price=Decimal("12.50"))
+    cust_user, customer = await customer_factory()
+
+    placed = await app_client.post(
+        "/api/v1/orders",
+        headers=customer_auth_headers(cust_user, customer),
+        json={
+            "store_id": str(store.id),
+            "items": [{"product_id": str(product.id), "quantity": 2}],
+            "idempotency_key": "export-http-1",
+        },
+    )
+    order_id = placed.json()["data"]["id"]
+
+    owner_headers = store_auth_headers(user, store, membership)
+    response = await app_client.get(
+        "/api/v1/reports/export/orders.csv", headers=owner_headers
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/csv")
+    body = response.text
+    assert order_id in body
+    assert product.name in body
+
+
+async def test_export_orders_csv_requires_report_permission(app_client, store_factory):
+    from app.core.enums import Role
+
+    user, store, membership = await store_factory(role=Role.STORE_EMPLOYEE)
+    headers = store_auth_headers(user, store, membership)
+
+    response = await app_client.get(
+        "/api/v1/reports/export/orders.csv", headers=headers
+    )
+    assert response.status_code == 403
+
+
+async def test_export_orders_csv_accepts_query_param_token(
+    app_client, store_factory, product_factory, customer_factory
+):
+    """The export route is opened as a plain browser navigation, which can't
+    set an Authorization header - it must also accept ?access_token=."""
+    user, store, membership = await store_factory()
+    product = await product_factory(store.id, price=Decimal("9.00"))
+    cust_user, customer = await customer_factory()
+
+    await app_client.post(
+        "/api/v1/orders",
+        headers=customer_auth_headers(cust_user, customer),
+        json={
+            "store_id": str(store.id),
+            "items": [{"product_id": str(product.id), "quantity": 1}],
+            "idempotency_key": "export-query-token-1",
+        },
+    )
+
+    token = store_auth_token(user, store, membership)
+    response = await app_client.get(
+        f"/api/v1/reports/export/orders.csv?access_token={token}"
+    )
+    assert response.status_code == 200
+    assert product.name in response.text
+
+
+async def test_export_orders_csv_query_param_token_still_checks_permission(
+    app_client, store_factory
+):
+    from app.core.enums import Role
+
+    user, store, membership = await store_factory(role=Role.STORE_EMPLOYEE)
+    token = store_auth_token(user, store, membership)
+
+    response = await app_client.get(
+        f"/api/v1/reports/export/orders.csv?access_token={token}"
+    )
+    assert response.status_code == 403

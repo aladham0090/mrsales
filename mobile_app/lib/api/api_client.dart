@@ -26,6 +26,15 @@ class ApiClient {
   /// app shell can navigate back to sign-in. Set once from main.dart.
   void Function()? onSessionExpired;
 
+  /// The current access token, if any. Only needed for the one route a
+  /// browser must reach by full navigation rather than a fetch/XHR call
+  /// that can set an Authorization header (CSV export opened in a new tab).
+  Future<String?> get currentAccessToken => _storage.accessToken;
+
+  /// Builds a fully-qualified URL under the API base, for callers that need
+  /// the raw URL (e.g. to open in a new browser tab) rather than a fetch.
+  Uri buildUrl(String path, [Map<String, dynamic>? query]) => _uri(path, query);
+
   Uri _uri(String path, [Map<String, dynamic>? query]) {
     final base = Uri.parse(ApiConfig.baseUrl);
     return base.replace(

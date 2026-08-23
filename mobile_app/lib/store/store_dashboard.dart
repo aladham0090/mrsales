@@ -7,6 +7,7 @@ import 'package:mr_sales/store/store_drawer.dart';
 import 'package:mr_sales/store/store_orders_screen.dart';
 import 'package:mr_sales/store/store_placeholder_screen.dart';
 import 'package:mr_sales/store/store_products_screen.dart';
+import 'package:mr_sales/store/store_reports_screen.dart';
 
 /// Store bottom-nav shell: Chat, Orders, Products, Reports, Settings (5
 /// icons - one more than the customer shell), plus the store-only slide-bar
@@ -58,11 +59,8 @@ class _StoreDashboardState extends State<StoreDashboard> {
             storeName: storeName,
             onOpenDrawer: _openDrawer,
           ),
-          StorePlaceholderScreen(
-            title: 'Reports',
-            icon: Icons.bar_chart_rounded,
-            description: 'Sales summaries, top products, and customer '
-                'insights for your store.',
+          StoreReportsScreen(
+            storeName: storeName,
             onOpenDrawer: _openDrawer,
           ),
           const SettingsScreen(),

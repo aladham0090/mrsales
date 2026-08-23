@@ -231,9 +231,9 @@ def make_store_auth(
     )
 
 
-def store_auth_headers(user: User, store: Store, membership: StoreUser) -> dict:
-    """Bearer header for a store_user, minted as a real JWT (API-layer tests)."""
-    token = create_access_token(
+def store_auth_token(user: User, store: Store, membership: StoreUser) -> str:
+    """Bare JWT for a store_user (e.g. for `?access_token=` query-param tests)."""
+    return create_access_token(
         user_id=user.id,
         context_type=AuthContextType.STORE_USER,
         role=membership.role,
@@ -241,7 +241,11 @@ def store_auth_headers(user: User, store: Store, membership: StoreUser) -> dict:
         store_user_id=membership.id,
         is_verified=True,
     )
-    return {"Authorization": f"Bearer {token}"}
+
+
+def store_auth_headers(user: User, store: Store, membership: StoreUser) -> dict:
+    """Bearer header for a store_user, minted as a real JWT (API-layer tests)."""
+    return {"Authorization": f"Bearer {store_auth_token(user, store, membership)}"}
 
 
 def customer_auth_headers(user: User, customer: Customer) -> dict:

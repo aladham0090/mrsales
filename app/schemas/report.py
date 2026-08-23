@@ -29,6 +29,7 @@ class SalesSummaryResponse(BaseModel):
     discount_total: Decimal
     delivery_fee: Decimal
     revenue: Decimal
+    currency: str
 
 
 class StatusBreakdownEntry(BaseModel):
@@ -50,3 +51,16 @@ class SalesDashboardResponse(BaseModel):
     status_breakdown: list[StatusBreakdownEntry]
     top_products: list[TopProductEntry]
     distinct_customers: int
+
+
+class RevenuePoint(BaseModel):
+    """One calendar day (UTC). Days with no qualifying orders are included
+    with zeroes so a chart never has to guess at gaps."""
+
+    date: str
+    order_count: int
+    revenue: Decimal
+
+
+class RevenueTimeseriesResponse(BaseModel):
+    points: list[RevenuePoint]

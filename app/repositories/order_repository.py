@@ -128,6 +128,12 @@ class OrderRepository(TenantRepository[Order]):
             func.coalesce(func.sum(Order.discount_total), 0).label("discount_total"),
             func.coalesce(func.sum(Order.delivery_fee), 0).label("delivery_fee"),
             func.coalesce(func.sum(Order.total), 0).label("revenue"),
+            # A store's orders are effectively always one currency in
+            # practice (Section 9's per-product currency defaults to the
+            # platform default); any() is exact when that holds and at
+            # worst picks one of several when it doesn't, same as `revenue`
+            # would already be nonsensical to sum across currencies.
+            func.max(Order.currency).label("currency"),
         ).where(Order.store_id == store_id)
         stmt = self._apply_window(stmt, start, end, statuses)
         result = await self._session.execute(stmt)
@@ -187,6 +193,71 @@ class OrderRepository(TenantRepository[Order]):
         )
         stmt = self._apply_window(stmt, start, end, None)
         return await self._count(stmt)
+
+    async def daily_revenue_series(
+        self,
+        store_id: uuid.UUID,
+        *,
+        start: datetime | None = None,
+        end: datetime | None = None,
+        statuses: Sequence[OrderStatus] | None = None,
+    ) -> Sequence[Row]:
+        """One row per calendar day (UTC) that had at least one qualifying
+        order. The caller fills gaps for days with zero orders — a SQL
+        generate_series would tie this to Postgres; the day boundaries stay
+        deterministic here instead."""
+        day = func.date_trunc("day", Order.created_at).label("day")
+        stmt = (
+            select(
+                day,
+                func.count(Order.id).label("order_count"),
+                func.coalesce(func.sum(Order.total), 0).label("revenue"),
+            )
+            .where(Order.store_id == store_id)
+            .group_by(day)
+            .order_by(day)
+        )
+        stmt = self._apply_window(stmt, start, end, statuses)
+        result = await self._session.execute(stmt)
+        return result.all()
+
+    async def iter_export_rows(
+        self,
+        store_id: uuid.UUID,
+        *,
+        start: datetime | None = None,
+        end: datetime | None = None,
+        status: OrderStatus | None = None,
+    ):
+        """Yields one row per order item, joined with its parent order, in
+        creation order. Streamed by the caller rather than materialised as a
+        list — an export can span a store's entire order history."""
+        stmt = (
+            select(
+                Order.id.label("order_id"),
+                Order.created_at,
+                Order.status,
+                Order.customer_id,
+                Order.subtotal,
+                Order.discount_total,
+                Order.delivery_fee,
+                Order.total,
+                Order.currency,
+                OrderItem.product_name_snapshot,
+                OrderItem.quantity,
+                OrderItem.unit_price_snapshot,
+                OrderItem.discount_snapshot,
+                OrderItem.line_total,
+            )
+            .select_from(Order)
+            .join(OrderItem, OrderItem.order_id == Order.id)
+            .where(Order.store_id == store_id)
+            .order_by(Order.created_at, Order.id)
+        )
+        stmt = self._apply_window(stmt, start, end, [status] if status else None)
+        result = await self._session.stream(stmt)
+        async for row in result:
+            yield row
 
     @staticmethod
     def _apply_window(stmt, start, end, statuses):

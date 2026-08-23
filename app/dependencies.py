@@ -149,6 +149,54 @@ def require_permission(
     return _dependency
 
 
+def require_permission_allow_query_token(
+    permission: Permission,
+) -> Callable[..., Awaitable[AuthContext]]:
+    """Same authorization as `require_permission`, but also accepts the
+    access token via `?access_token=` when no Authorization header is
+    present.
+
+    Reserved for the one route a browser can only reach by full navigation
+    (CSV export opened in a new tab) rather than a fetch/XHR call that can
+    set headers. Every other route stays header-only (Section 29) - this is
+    not a general auth relaxation.
+    """
+
+    async def _dependency(
+        request: Request,
+        credentials: Annotated[
+            HTTPAuthorizationCredentials | None, Depends(_bearer_scheme)
+        ],
+        session: DbSession,
+    ) -> AuthContext:
+        token = credentials.credentials if credentials else None
+        if token is None:
+            token = request.query_params.get("access_token")
+        if not token:
+            raise UnauthorizedException(
+                "Authentication is required", error_code="MISSING_CREDENTIALS"
+            )
+        context = auth_context_from_token(token)
+        if await _revocation.is_revoked(context.token_id):
+            raise UnauthorizedException(
+                "Token is no longer valid", error_code="TOKEN_REVOKED"
+            )
+        if not context.is_store_user or context.store_id is None:
+            raise ForbiddenException(
+                "This endpoint requires a store-user session",
+                error_code="STORE_CONTEXT_REQUIRED",
+            )
+        if not context.has_permission(permission):
+            raise ForbiddenException(
+                "Your role does not allow this action",
+                error_code="PERMISSION_DENIED",
+                details={"required_permission": permission.value},
+            )
+        return context
+
+    return _dependency
+
+
 def require_platform_admin() -> Callable[..., Awaitable[AuthContext]]:
     async def _dependency(auth: StoreAuth) -> AuthContext:
         if not auth.is_platform_admin:

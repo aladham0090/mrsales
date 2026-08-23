@@ -121,8 +121,22 @@ async def test_sales_dashboard_reflects_confirmed_orders(
 
     assert dashboard.summary.order_count == 1
     assert dashboard.summary.revenue == Decimal("80.00")
+    assert dashboard.summary.currency == "EGP"
     assert dashboard.distinct_customers == 1
     assert any(p.product_id == product.id for p in dashboard.top_products)
+
+
+async def test_sales_dashboard_currency_falls_back_when_no_orders(
+    db_session, store_factory
+):
+    user, store, membership = await store_factory()
+    auth = make_store_auth(user, store, membership)
+
+    report = ReportService(db_session)
+    dashboard = await report.sales_dashboard(auth)
+
+    assert dashboard.summary.order_count == 0
+    assert dashboard.summary.currency == "EGP"
 
 
 async def test_sales_dashboard_excludes_cancelled_orders_from_revenue(
@@ -167,3 +181,88 @@ async def test_sales_dashboard_is_scoped_to_the_callers_store(
     report = ReportService(db_session)
     dashboard = await report.sales_dashboard(auth_a)
     assert dashboard.summary.revenue == Decimal("10.00")
+
+
+# --- ReportService.revenue_timeseries -------------------------------------
+
+
+async def test_revenue_timeseries_gap_fills_days_with_no_orders(
+    db_session, store_factory, product_factory, customer_factory
+):
+    from datetime import datetime, timedelta, timezone
+
+    user, store, membership = await store_factory()
+    product = await product_factory(store.id, price=Decimal("25.00"))
+    order = await _place_order(db_session, store, product, customer_factory)
+
+    order_service = OrderService(db_session)
+    auth = make_store_auth(user, store, membership)
+    await order_service.update_status_as_store(auth, order.id, OrderStatus.CONFIRMED)
+
+    report = ReportService(db_session)
+    end = datetime.now(timezone.utc)
+    start = end - timedelta(days=2)
+    series = await report.revenue_timeseries(auth, start=start, end=end)
+
+    assert len(series.points) == 3  # start day, middle day, end day
+    total_revenue = sum(p.revenue for p in series.points)
+    total_orders = sum(p.order_count for p in series.points)
+    assert total_revenue == Decimal("25.00")
+    assert total_orders == 1
+    # every point exists even though only one day has real data
+    assert all(p.date for p in series.points)
+
+
+async def test_revenue_timeseries_defaults_to_trailing_30_days(
+    db_session, store_factory
+):
+    user, store, membership = await store_factory()
+    auth = make_store_auth(user, store, membership)
+    report = ReportService(db_session)
+
+    series = await report.revenue_timeseries(auth)
+    assert len(series.points) == 31  # inclusive of both endpoints
+    assert all(p.revenue == 0 and p.order_count == 0 for p in series.points)
+
+
+# --- ReportService.export_orders_csv --------------------------------------
+
+
+async def test_export_orders_csv_contains_one_row_per_item(
+    db_session, store_factory, product_factory, customer_factory
+):
+    user, store, membership = await store_factory()
+    product = await product_factory(store.id, price=Decimal("15.00"))
+    order = await _place_order(db_session, store, product, customer_factory, quantity=3)
+
+    order_service = OrderService(db_session)
+    auth = make_store_auth(user, store, membership)
+    await order_service.update_status_as_store(auth, order.id, OrderStatus.CONFIRMED)
+
+    report = ReportService(db_session)
+    csv_text = await report.export_orders_csv(auth)
+
+    lines = csv_text.strip().splitlines()
+    assert lines[0].startswith("order_id,created_at,status")
+    assert len(lines) == 2  # header + one item row
+    assert str(order.id) in lines[1]
+    assert product.name in lines[1]
+    assert "3" in lines[1]
+
+
+async def test_export_orders_csv_is_scoped_to_the_callers_store(
+    db_session, store_factory, product_factory, customer_factory
+):
+    user_a, store_a, membership_a = await store_factory()
+    _, store_b, _ = await store_factory()
+    product_a = await product_factory(store_a.id, price=Decimal("5.00"))
+    product_b = await product_factory(store_b.id, price=Decimal("5.00"))
+
+    await _place_order(db_session, store_a, product_a, customer_factory)
+    order_b = await _place_order(db_session, store_b, product_b, customer_factory)
+
+    report = ReportService(db_session)
+    auth_a = make_store_auth(user_a, store_a, membership_a)
+    csv_text = await report.export_orders_csv(auth_a)
+
+    assert str(order_b.id) not in csv_text
