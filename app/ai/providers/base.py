@@ -34,11 +34,19 @@ class ModelRole(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class ToolCallRequest:
-    """One tool invocation the model is asking for."""
+    """One tool invocation the model is asking for.
+
+    `provider_metadata` carries opaque, provider-specific fields that must be
+    echoed back verbatim on the next turn's assistant message for that
+    provider to accept the tool result (e.g. Gemini's `thought_signature`,
+    required or its OpenAI-compatible endpoint 400s on the follow-up call).
+    Providers that need nothing extra leave it empty.
+    """
 
     id: str
     name: str
     arguments: dict[str, Any]
+    provider_metadata: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)

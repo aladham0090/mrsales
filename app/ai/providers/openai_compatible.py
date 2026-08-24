@@ -93,6 +93,7 @@ def _to_wire_message(message: LLMMessage) -> dict:
                     "name": call.name,
                     "arguments": json.dumps(call.arguments),
                 },
+                **call.provider_metadata,
             }
             for call in message.tool_calls
         ]
@@ -130,6 +131,7 @@ def _from_wire_response(body: dict) -> LLMResponse:
             id=call.get("id") or f"call-{uuid.uuid4().hex[:8]}",
             name=call["function"]["name"],
             arguments=_safe_parse_arguments(call["function"].get("arguments")),
+            provider_metadata=_extract_tool_call_metadata(call),
         )
         for call in message.get("tool_calls") or []
     )
@@ -140,6 +142,19 @@ def _from_wire_response(body: dict) -> LLMResponse:
         prompt_tokens=usage.get("prompt_tokens", 0),
         completion_tokens=usage.get("completion_tokens", 0),
     )
+
+
+_STANDARD_TOOL_CALL_KEYS = {"id", "type", "function"}
+
+
+def _extract_tool_call_metadata(call: dict) -> dict:
+    """Any wire fields beyond the standard id/type/function shape.
+
+    Real OpenAI never sends anything extra here, so this is an empty dict for
+    it; Gemini's `extra_content.google.thought_signature` is the motivating
+    case (see ToolCallRequest.provider_metadata).
+    """
+    return {k: v for k, v in call.items() if k not in _STANDARD_TOOL_CALL_KEYS}
 
 
 def _safe_parse_arguments(raw: str | None) -> dict:
