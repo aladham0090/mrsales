@@ -79,6 +79,86 @@ class ApiClient {
   Future<dynamic> delete(String path, {bool authorized = true}) =>
       _send('DELETE', path, authorized: authorized);
 
+  /// Uploads a file as `multipart/form-data`, unwrapping the same envelope and
+  /// throwing the same [ApiException]/[ApiConnectionException] as every other
+  /// verb, so callers handle bulk-import failures exactly like any other error.
+  ///
+  /// Takes the file's [bytes] rather than a path so it compiles and works
+  /// identically on web (where `dart:io File` does not exist) and mobile.
+  /// A 401 gets the same one-shot refresh-and-retry as [_send].
+  Future<dynamic> postMultipart(
+    String path, {
+    required String field,
+    required String filename,
+    required List<int> bytes,
+    Map<String, String> fields = const {},
+    bool authorized = true,
+    bool isRetry = false,
+  }) async {
+    final uri = _uri(path);
+    final request = http.MultipartRequest('POST', uri);
+    if (authorized) {
+      final token = await _storage.accessToken;
+      if (token != null) request.headers['Authorization'] = 'Bearer $token';
+    }
+    request.fields.addAll(fields);
+    request.files.add(
+      http.MultipartFile.fromBytes(field, bytes, filename: filename),
+    );
+
+    http.Response response;
+    try {
+      final streamed = await _http.send(request);
+      response = await http.Response.fromStream(streamed);
+    } catch (e) {
+      throw ApiConnectionException(
+        'Could not reach the server. Check your connection and try again.',
+      );
+    }
+
+    Map<String, dynamic> envelope;
+    try {
+      envelope = jsonDecode(response.body) as Map<String, dynamic>;
+    } catch (_) {
+      throw ApiException(
+        statusCode: response.statusCode,
+        code: 'INVALID_RESPONSE',
+        message: 'The server returned an unexpected response.',
+      );
+    }
+
+    if (envelope['success'] == true) {
+      return envelope['data'];
+    }
+
+    final error = envelope['error'] as Map<String, dynamic>? ?? {};
+    final code = error['code'] as String? ?? 'UNKNOWN_ERROR';
+
+    if (response.statusCode == 401 && authorized && !isRetry) {
+      final refreshed = await _tryRefresh();
+      if (refreshed) {
+        return postMultipart(
+          path,
+          field: field,
+          filename: filename,
+          bytes: bytes,
+          fields: fields,
+          authorized: authorized,
+          isRetry: true,
+        );
+      }
+      await _storage.clear();
+      onSessionExpired?.call();
+    }
+
+    throw ApiException(
+      statusCode: response.statusCode,
+      code: code,
+      message: error['message'] as String? ?? 'Something went wrong.',
+      details: error['details'] as Map<String, dynamic>?,
+    );
+  }
+
   Future<dynamic> _send(
     String method,
     String path, {

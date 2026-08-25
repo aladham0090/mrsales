@@ -1,4 +1,6 @@
 import 'package:mr_sales/api/api_client.dart';
+import 'package:mr_sales/api/api_exception.dart';
+import 'package:mr_sales/api/purchase_order_api.dart' show ImportFailure;
 
 class StoreOwnedProduct {
   StoreOwnedProduct({
@@ -113,5 +115,36 @@ class StoreProductApi {
 
   Future<void> delete(String productId) async {
     await _client.delete('/products/$productId');
+  }
+
+  /// Bulk-creates products from a .csv/.xlsx file. All-or-nothing: every row is
+  /// validated before anything is saved, so a failure means nothing was
+  /// imported. Throws [ImportFailure] carrying the backend's per-row
+  /// complaints so the UI can list them by spreadsheet row number.
+  ///
+  /// Takes bytes rather than a path so the same code path works on web, where
+  /// `dart:io File` does not exist.
+  Future<List<StoreOwnedProduct>> importProducts({
+    required String filename,
+    required List<int> bytes,
+  }) async {
+    try {
+      final data = await _client.postMultipart(
+        '/products/import',
+        field: 'file',
+        filename: filename,
+        bytes: bytes,
+      );
+      // The endpoint returns the created products; tolerate either a bare list
+      // or a paged envelope so a later shape change doesn't crash the screen.
+      final items = data is List
+          ? data
+          : ((data as Map<String, dynamic>)['items'] as List? ?? const []);
+      return items
+          .map((e) => StoreOwnedProduct.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } on ApiException catch (e) {
+      throw ImportFailure.fromApiException(e);
+    }
   }
 }

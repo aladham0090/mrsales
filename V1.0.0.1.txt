@@ -1,0 +1,8 @@
+your task now is to create the perfect prompt out of what you know below and reply back to me to review it befdre you go. 
+
+ make your efforts high for the moment, and lets do the below:
+create the supplier tables and make it as proffesional as needed.
+build your archticture first before deploying into the code. 
+supplier for sure shall have theri own tabe and at least they must have 
+spplier id, name, products, PO, total cost per PO, amount paid, remoaing amount, due dates, price per quantity, total quantity, etc,..
+reporting system for inventory and supplier shall be as professional as oddo.

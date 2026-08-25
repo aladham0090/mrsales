@@ -9,7 +9,8 @@ import 'package:mr_sales/store/store_discounts_screen.dart';
 import 'package:mr_sales/store/store_inventory_report_screen.dart';
 import 'package:mr_sales/store/store_locations_screen.dart';
 import 'package:mr_sales/store/store_profile_screen.dart';
-import 'package:mr_sales/store/store_supplier_report_screen.dart';
+import 'package:mr_sales/store/store_purchase_orders_screen.dart';
+import 'package:mr_sales/store/store_suppliers_screen.dart';
 import 'package:mr_sales/store/store_staff_screen.dart';
 import 'package:mr_sales/store/store_subscription_screen.dart';
 
@@ -156,8 +157,21 @@ class StoreDrawer extends StatelessWidget {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
+                            builder: (context) => const StoreSuppliersScreen()),
+                      );
+                    },
+                  ),
+                  _DrawerTile(
+                    icon: Icons.receipt_long_outlined,
+                    label: 'Purchase orders',
+                    ink: ink,
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
                             builder: (context) =>
-                                const StoreSupplierReportScreen()),
+                                const StorePurchaseOrdersScreen()),
                       );
                     },
                   ),
