@@ -15,6 +15,7 @@ from app.api.v1 import (
     order_routes,
     pricing_routes,
     product_routes,
+    purchase_order_routes,
     report_routes,
     store_routes,
     subscription_routes,
@@ -32,6 +33,7 @@ api_router.include_router(location_routes.router)
 api_router.include_router(order_routes.router)
 api_router.include_router(pricing_routes.router)
 api_router.include_router(product_routes.router)
+api_router.include_router(purchase_order_routes.router)
 api_router.include_router(report_routes.router)
 api_router.include_router(store_routes.router)
 api_router.include_router(subscription_routes.router)

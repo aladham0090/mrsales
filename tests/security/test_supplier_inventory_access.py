@@ -6,6 +6,8 @@ an enumeration oracle (ARCHITECTURE.md section 3).
 
 from __future__ import annotations
 
+import uuid
+
 import pytest
 
 from app.core.enums import Role
@@ -140,6 +142,90 @@ async def test_movement_ledger_never_leaks_another_stores_rows(
 
     assert response.status_code == 200
     assert response.json()["data"]["total"] == 0
+
+
+async def test_cross_store_purchase_order_read_is_404(
+    app_client, store_factory, product_factory
+):
+    user_a, store_a, membership_a = await store_factory()
+    user_b, store_b, membership_b = await store_factory()
+    headers_a = store_auth_headers(user_a, store_a, membership_a)
+    supplier_id = await _create_supplier(app_client, headers_a)
+    product = await product_factory(store_a.id)
+    created = await app_client.post(
+        "/api/v1/purchase-orders",
+        headers=headers_a,
+        json={
+            "supplier_id": supplier_id,
+            "items": [
+                {"product_id": str(product.id), "quantity": "1", "unit_cost": "5.00"}
+            ],
+        },
+    )
+    po_id = created.json()["data"]["id"]
+
+    response = await app_client.get(
+        f"/api/v1/purchase-orders/{po_id}",
+        headers=store_auth_headers(user_b, store_b, membership_b),
+    )
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "PURCHASE_ORDER_NOT_FOUND"
+
+
+async def test_cross_store_purchase_order_payment_is_404(
+    app_client, store_factory, product_factory
+):
+    """Another store must not be able to move money on a PO it cannot see."""
+    user_a, store_a, membership_a = await store_factory()
+    user_b, store_b, membership_b = await store_factory()
+    headers_a = store_auth_headers(user_a, store_a, membership_a)
+    supplier_id = await _create_supplier(app_client, headers_a)
+    product = await product_factory(store_a.id)
+    created = await app_client.post(
+        "/api/v1/purchase-orders",
+        headers=headers_a,
+        json={
+            "supplier_id": supplier_id,
+            "items": [
+                {"product_id": str(product.id), "quantity": "1", "unit_cost": "5.00"}
+            ],
+        },
+    )
+    po_id = created.json()["data"]["id"]
+
+    response = await app_client.post(
+        f"/api/v1/purchase-orders/{po_id}/payments",
+        headers=store_auth_headers(user_b, store_b, membership_b),
+        json={"amount": "1.00"},
+    )
+
+    assert response.status_code == 404
+
+
+async def test_manager_and_employee_are_blocked_from_purchase_order_writes(
+    app_client, store_factory, add_store_member
+):
+    _, store, _ = await store_factory()
+
+    for role in (Role.STORE_MANAGER, Role.STORE_EMPLOYEE):
+        member_user, membership = await add_store_member(store.id, role)
+        response = await app_client.post(
+            "/api/v1/purchase-orders",
+            headers=store_auth_headers(member_user, store, membership),
+            json={
+                "supplier_id": str(uuid.uuid4()),
+                "items": [
+                    {
+                        "product_id": str(uuid.uuid4()),
+                        "quantity": "1",
+                        "unit_cost": "1.00",
+                    }
+                ],
+            },
+        )
+        assert response.status_code == 403
+        assert response.json()["error"]["code"] == "PERMISSION_DENIED"
 
 
 async def test_employee_cannot_manage_suppliers(app_client, store_factory):
