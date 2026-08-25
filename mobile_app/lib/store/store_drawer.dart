@@ -5,8 +5,10 @@ import 'package:mr_sales/extensions/context_extension.dart';
 import 'package:mr_sales/intro_screen.dart';
 import 'package:mr_sales/state/auth_state.dart';
 import 'package:mr_sales/store/store_discounts_screen.dart';
+import 'package:mr_sales/store/store_inventory_report_screen.dart';
 import 'package:mr_sales/store/store_locations_screen.dart';
 import 'package:mr_sales/store/store_profile_screen.dart';
+import 'package:mr_sales/store/store_supplier_report_screen.dart';
 import 'package:mr_sales/store/store_staff_screen.dart';
 import 'package:mr_sales/store/store_subscription_screen.dart';
 
@@ -110,6 +112,36 @@ class StoreDrawer extends StatelessWidget {
                       Navigator.push(
                         context,
                         MaterialPageRoute(builder: (context) => const StoreSubscriptionScreen()),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  _SectionLabel('Stock & purchasing', color: inkFaint),
+                  _DrawerTile(
+                    icon: Icons.warehouse_outlined,
+                    label: 'Inventory',
+                    ink: ink,
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (context) =>
+                                const StoreInventoryReportScreen()),
+                      );
+                    },
+                  ),
+                  _DrawerTile(
+                    icon: Icons.local_shipping_outlined,
+                    label: 'Suppliers',
+                    ink: ink,
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (context) =>
+                                const StoreSupplierReportScreen()),
                       );
                     },
                   ),
