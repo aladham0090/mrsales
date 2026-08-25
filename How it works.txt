@@ -1,0 +1,943 @@
+===============================================================================
+                      MR.SALES - HOW IT WORKS
+             A complete reference for owners and developers
+                        Last updated: 2026-08-25
+===============================================================================
+
+This document explains what Mr.Sales is, what works today, what does not, and
+exactly how to use every major part of it. Sections 1-3 and 10-11 are written
+for anyone. Sections 4-9 include the real API calls a developer would make.
+
+Terms used throughout:
+  API      - the server that holds all the data and does all the real work.
+  Endpoint - one specific address on that server you can send a request to,
+             for example POST /api/v1/products means "create a product".
+  Token    - a temporary pass the server gives you after you sign in. You
+             attach it to every later request to prove who you are.
+  JSON     - the plain-text format requests and answers are written in.
+
+
+===============================================================================
+1. WHAT MR.SALES IS
+===============================================================================
+
+Mr.Sales is a selling system for small shops. Each shop gets its own private
+space where the owner lists what they sell, records who they buy from, tracks
+how much stock is on the shelf, and watches money come in and go out. Customers
+browse a shop and place orders, and can do it by chatting with an AI assistant
+in plain language instead of hunting through menus. The shop owner has a second,
+separate AI assistant that answers questions about their own business - what
+sold, what is running low, what is owed to which supplier. Every shop's data is
+walled off from every other shop's, and the system does all the money
+arithmetic itself so a customer or a buggy app can never talk it into the wrong
+price.
+
+
+===============================================================================
+2. CURRENT BUILD STATUS
+===============================================================================
+
+2.1 WHAT IS BUILT AND WORKING
+-----------------------------
+Backend modules (all tested and running):
+
+  Accounts and sign-in   Separate customer and store-owner accounts, password
+                         rules, sign-in throttling, refresh and logout.
+  Stores                 Store profile, branches/locations, staff and roles,
+                         subscription records.
+  Products               Full create/read/update/soft-delete, images, public
+                         search, and bulk import from CSV/Excel (new).
+  Suppliers              Supplier records and product-to-supplier links that
+                         carry the cost price you buy at.
+  Stock                  A real stock quantity per product, plus a movement
+                         ledger recording every increase and decrease and why.
+  Purchase orders        Full lifecycle - draft, send, receive (including
+                         partial deliveries), record payments, cancel - plus
+                         bulk import of line items from CSV/Excel (new).
+  Customer orders        Cart pricing, discounts, delivery fees, order
+                         placement, status workflow, safe retry handling.
+  Reporting              Sales, revenue over time, inventory dashboard,
+                         supplier spend, stock movement history, CSV exports.
+  Customer AI assistant  Chat that can search products, build a cart, and
+                         negotiate a discount within limits you set.
+  Owner AI assistant     Separate chat that answers questions about your own
+                         store's reports, stock and suppliers.
+
+Mobile app screens (Flutter):
+
+  Customer side  Intro, sign up, sign in, password reset, home, search, chat,
+                 cart, order confirmation, orders list, saved cards, settings.
+  Store side     Store sign in/register, dashboard, products, orders,
+                 discounts, locations, staff, profile, subscription, reports,
+                 inventory report, and the owner AI assistant screen.
+
+Test suite: 362 automated tests, all passing.
+
+2.2 WHAT IS NOT BUILT YET
+-------------------------
+These are deliberate deferrals, recorded in ARCHITECTURE.md, not oversights.
+They are written as working code interfaces with placeholder implementations,
+so the app runs, but nothing real happens behind them:
+
+  WhatsApp messaging   Interface and stub only. Setting a WhatsApp API key in
+                       configuration does NOT make messages send.
+  Voice (speech in,    Interface and stub only. No speech is transcribed or
+  speech out)          spoken today.
+  Payment capture      Interface only. Orders record what is owed; the system
+                       never charges a card or collects money. Customers pay
+                       you outside the app.
+  Semantic search      Product search works by keyword matching. The smarter
+                       "meaning-based" search is stubbed behind the same
+                       interface, ready to be filled in later.
+
+Also not built: multi-warehouse stock (stock is one pool per shop, not per
+branch), automatic reordering (the system tells you what is low, it does not
+order it for you), and a supplier login (suppliers do not sign in; you manage
+their records yourself).
+
+
+===============================================================================
+3. HOW SIGN-IN WORKS
+===============================================================================
+
+3.1 WHY THERE ARE TWO SEPARATE LOGINS
+-------------------------------------
+A customer login and a store-owner login are two completely different doors
+into the system, with two different keys. This is a security boundary, on
+purpose.
+
+The reason in plain language: a customer's pass lets them browse shops and buy
+things. An owner's pass lets them see every order, change prices and view money
+figures. If one pass could do both, then any weakness in the customer-facing
+part of the app - the part exposed to the whole internet - would become a way
+into the owner's business data. Keeping them separate means a customer's pass is
+simply not accepted on any owner page, even if the same human being owns both
+accounts.
+
+A practical consequence: if you own a shop and also want to buy from it, you
+register twice - once as a store owner, once as a customer - with the system
+treating those as two unrelated identities. That is intended.
+
+3.2 REGISTER AS A CUSTOMER
+--------------------------
+  POST /api/v1/auth/register/customer
+
+Request:
+  {
+    "email": "sara@example.com",
+    "password": "StrongPass123!",
+    "first_name": "Sara",
+    "last_name": "Ahmed",
+    "phone": "+201234567890",
+    "address": "12 Nile Street, Cairo"
+  }
+
+Required: email, password, first_name. Optional: last_name, phone, address.
+
+Response (201 Created):
+  {
+    "success": true,
+    "data": {
+      "tokens": {
+        "access_token": "eyJhbGciOi...",
+        "refresh_token": "eyJhbGciOi...",
+        "token_type": "bearer",
+        "expires_in_seconds": 1800,
+        "context": "customer",
+        "role": "CUSTOMER"
+      },
+      "identity": {
+        "user_id": "0b0f...",
+        "customer_id": "7c2a...",
+        "email": "sara@example.com",
+        "first_name": "Sara",
+        "last_name": "Ahmed",
+        "is_verified": false
+      }
+    },
+    "message": null
+  }
+
+3.3 CUSTOMER SIGN-IN
+--------------------
+  POST /api/v1/auth/customer/login
+
+Request:
+  {"email": "sara@example.com", "password": "StrongPass123!"}
+
+The response has the same shape as registration above.
+
+3.4 REGISTER A STORE
+--------------------
+  POST /api/v1/auth/register/store
+
+Request:
+  {
+    "email": "owner@greengrocer.com",
+    "password": "StrongPass123!",
+    "store_name": "Green Grocer",
+    "owner_name": "Hana Farouk",
+    "store_phone": "+20221234567",
+    "whatsapp_number": "+201001234567",
+    "description": "Fresh produce and pantry staples."
+  }
+
+Required: email, password, store_name, owner_name.
+Optional: store_phone, whatsapp_number, phone, description.
+
+This creates three things at once: the login, the store, and an owner
+membership linking them. New stores start ACTIVE so you can sell immediately.
+
+Response (201 Created):
+  {
+    "success": true,
+    "data": {
+      "tokens": {
+        "access_token": "eyJhbGciOi...",
+        "refresh_token": "eyJhbGciOi...",
+        "token_type": "bearer",
+        "expires_in_seconds": 1800,
+        "context": "store_user",
+        "role": "STORE_OWNER"
+      },
+      "identity": {
+        "user_id": "3f91...",
+        "store_id": "a8d2...",
+        "store_user_id": "5e77...",
+        "store_name": "Green Grocer",
+        "email": "owner@greengrocer.com",
+        "role": "STORE_OWNER",
+        "is_verified": false
+      }
+    },
+    "message": null
+  }
+
+3.5 STORE-OWNER SIGN-IN
+-----------------------
+  POST /api/v1/auth/store/login
+
+Request:
+  {"email": "owner@greengrocer.com", "password": "StrongPass123!"}
+
+If you work at more than one store, add "store_id": "..." to say which one.
+Without it, the system will not guess - it returns an error listing your
+stores.
+
+3.6 USING YOUR TOKEN
+--------------------
+Attach the access token to every request afterwards:
+
+  Authorization: Bearer eyJhbGciOi...
+
+The access token expires after 30 minutes. Use the refresh token at
+POST /api/v1/auth/refresh to get a new one without typing your password again.
+A refresh token can only ever produce a token of the same kind it came from - a
+customer refresh token can never produce an owner token.
+
+Signing out: POST /api/v1/auth/logout. Who am I: GET /api/v1/auth/me.
+
+3.7 ROLES
+---------
+Store staff can hold one of three roles, and the system checks a specific
+permission rather than a job title:
+
+  STORE_OWNER     Everything, including purchase orders and money.
+  STORE_MANAGER   Products, discounts, orders, reports, stock corrections.
+                  Cannot create, receive or pay purchase orders.
+  STORE_EMPLOYEE  Read products, see and update order status, view purchase
+                  orders. No write access to prices or purchasing.
+
+Purchasing is owner-only on purpose: a purchase order commits real money.
+
+
+===============================================================================
+4. HOW TO ADD A PRODUCT
+===============================================================================
+
+4.1 ADDING ONE PRODUCT
+----------------------
+  POST /api/v1/products
+  Requires: a store token with the product:write permission (owner or manager).
+
+You never send a store id. The server takes it from your token, so you cannot
+accidentally - or deliberately - create a product in someone else's shop.
+
+Fields:
+  name                 REQUIRED. 1-200 characters.
+  price                REQUIRED. Zero or more. Never negative.
+  currency             Optional, defaults to EGP. Exactly 3 letters, and it is
+                       automatically upper-cased.
+  unit_quantity        Optional, defaults to 1. Must be greater than zero.
+  unit_name            Optional, defaults to "piece". e.g. kg, pack, bottle.
+  sku                  Optional. Your own product code. Must be unique inside
+                       your store if you use one.
+  description          Optional, up to 5000 characters.
+  is_active            Optional, defaults to true. False hides it from
+                       customers without deleting it.
+  low_stock_threshold  Optional. Below this, reports flag the item as low.
+  reorder_point        Optional. Below this, reports suggest reordering.
+  track_inventory      Optional, defaults to true. Set false for made-to-order
+                       items that should never be blocked by stock running out.
+
+There is deliberately no stock_quantity field here. Stock only moves by
+receiving a purchase order, by a customer order, or by an explicit stock
+correction - never by typing a new number onto the product.
+
+Example:
+  curl -X POST https://your-domain.com/api/v1/products \
+    -H "Authorization: Bearer YOUR_TOKEN" \
+    -H "Content-Type: application/json" \
+    -d '{
+      "name": "Ceramic Mug",
+      "description": "350ml glazed ceramic mug",
+      "sku": "MUG-001",
+      "price": "95.00",
+      "currency": "EGP",
+      "unit_quantity": "1",
+      "unit_name": "piece",
+      "low_stock_threshold": "10",
+      "reorder_point": "20",
+      "track_inventory": true
+    }'
+
+Response (201 Created):
+  {
+    "success": true,
+    "data": {
+      "id": "c41f...",
+      "store_id": "a8d2...",
+      "name": "Ceramic Mug",
+      "description": "350ml glazed ceramic mug",
+      "sku": "MUG-001",
+      "price": "95.00",
+      "currency": "EGP",
+      "unit_quantity": "1.000",
+      "unit_name": "piece",
+      "is_active": true,
+      "stock_quantity": "0.000",
+      "low_stock_threshold": "10.000",
+      "reorder_point": "20.000",
+      "track_inventory": true,
+      "deleted_at": null,
+      "created_at": "2026-08-25T09:14:03.221Z",
+      "updated_at": "2026-08-25T09:14:03.221Z"
+    },
+    "message": "Product created"
+  }
+
+Note stock_quantity comes back as 0. A new product has no stock until you
+receive a delivery against a purchase order (section 6).
+
+4.2 ADDING MANY PRODUCTS AT ONCE (BULK IMPORT)
+----------------------------------------------
+  POST /api/v1/products/import
+  Requires: the same product:write permission as adding one.
+
+Upload a .csv or .xlsx (Excel) file. The first row must be the column headers.
+Column names are not case-sensitive.
+
+Required columns (all ten must be present as headers, though optional values
+may be left blank in individual rows):
+
+  name, price, currency, unit_quantity, unit_name, low_stock_threshold,
+  reorder_point, track_inventory, sku, description
+
+Example file (products.csv):
+
+  name,price,currency,unit_quantity,unit_name,low_stock_threshold,reorder_point,track_inventory,sku,description
+  Ceramic Mug,95.00,EGP,1,piece,10,20,true,MUG-001,350ml glazed ceramic mug
+  Steel Bottle,250.00,EGP,1,piece,5,15,true,BTL-001,500ml insulated bottle
+  Glass Jar,80.00,EGP,1,piece,6,12,true,JAR-001,1L storage jar
+
+How to send it:
+  curl -X POST https://your-domain.com/api/v1/products/import \
+    -H "Authorization: Bearer YOUR_TOKEN" \
+    -F "file=@products.csv"
+
+For Excel, the command is the same - just point at the .xlsx file.
+
+THE ALL-OR-NOTHING RULE
+Every row is checked before anything is saved. If even one row is wrong, NOTHING
+is imported and you get back a list of exactly which rows are wrong and why.
+Fix the file and upload it again.
+
+This is deliberate. A half-finished import is worse than a rejected one: you
+would not know which products had been created, and uploading the corrected
+file again would duplicate the ones that already went in.
+
+Rejected example response (422):
+  {
+    "success": false,
+    "data": null,
+    "error": {
+      "code": "VALIDATION_ERROR",
+      "message": "1 row(s) in the file are invalid; nothing was imported",
+      "details": {
+        "rows_read": 3,
+        "error_count": 1,
+        "rows": [
+          {"row": 3, "field": "price", "issue": "Input should be greater than or equal to 0"}
+        ]
+      }
+    }
+  }
+
+Row numbers match what you see in Excel: the header is row 1, so the first
+product is row 2.
+
+Rows are held to exactly the same rules as adding one product at a time - the
+same price, currency and quantity checks. The import also rejects a SKU that is
+repeated inside the file, or one that already exists in your store.
+
+>>> IMPORTANT: Bulk import is NOT yet wired into the mobile app UI. There is no
+>>> upload button on the store dashboard today. It must be called directly
+>>> against the API, using a tool like curl (above) or any API client. Adding
+>>> the button to the Flutter app is a separate, still-to-do piece of work.
+
+
+===============================================================================
+5. HOW TO ADD A SUPPLIER AND LINK IT TO A PRODUCT
+===============================================================================
+
+A supplier is a business you buy stock from. Suppliers belong to your store
+only, and they do not sign in - you keep their records yourself.
+
+5.1 CREATE A SUPPLIER
+---------------------
+  POST /api/v1/suppliers
+  Requires: a store token with store:manage (owner only).
+
+Fields:
+  name                 REQUIRED. 1-200 characters.
+  contact_person       Optional. The person you actually deal with.
+  phone                Optional.
+  email                Optional.
+  address              Optional.
+  payment_terms_days   Optional. "Net 30" means 30. Used for due dates.
+  notes                Optional.
+  is_active            Optional, defaults to true.
+
+Example:
+  curl -X POST https://your-domain.com/api/v1/suppliers \
+    -H "Authorization: Bearer YOUR_TOKEN" \
+    -H "Content-Type: application/json" \
+    -d '{
+      "name": "Ceramica Masr",
+      "contact_person": "Fady Wagih",
+      "phone": "+201112223344",
+      "email": "sales@ceramicamasr.example.com",
+      "address": "Industrial Zone, Cairo",
+      "payment_terms_days": 30,
+      "notes": "Delivers Tuesdays."
+    }'
+
+Response (201) returns the supplier with its "id" - keep that id for the next
+step.
+
+Suppliers are never truly deleted, only deactivated, because purchase orders
+point at them and that history must keep making sense.
+
+5.2 LINK A PRODUCT TO THAT SUPPLIER
+-----------------------------------
+  POST /api/v1/suppliers/{supplier_id}/products
+
+This records what that supplier charges YOU for that product - your cost, which
+is different from the price you sell at.
+
+  curl -X POST https://your-domain.com/api/v1/suppliers/SUPPLIER_ID/products \
+    -H "Authorization: Bearer YOUR_TOKEN" \
+    -H "Content-Type: application/json" \
+    -d '{
+      "product_id": "c41f...",
+      "cost_price": "42.00",
+      "is_primary": true
+    }'
+
+  product_id   REQUIRED. The product being linked.
+  cost_price   REQUIRED. What you pay per unit. Zero or more.
+  is_primary   Optional. Marks this as the default supplier for that product,
+               used when you raise a purchase order without naming a price.
+
+A product can be linked to several suppliers at different costs, so you can
+compare them. Sending the same pair again updates the cost rather than
+creating a duplicate.
+
+Why cost price matters: it drives your profit margin reporting and lets a
+purchase order price itself without you retyping numbers.
+
+
+===============================================================================
+6. HOW PURCHASE ORDERS WORK, END TO END
+===============================================================================
+
+6.1 THE LIFECYCLE IN PLAIN LANGUAGE
+-----------------------------------
+A purchase order (PO) is your order TO a supplier - the mirror image of a
+customer order, with money flowing the other way.
+
+  DRAFT               You are still building it. Only a draft can be changed.
+    |
+    v  send
+  SENT                You have sent it to the supplier and are awaiting stock.
+    |
+    v  receive (some)
+  PARTIALLY_RECEIVED  Part of the delivery arrived. Stock went up by that part.
+    |
+    v  receive (rest)
+  RECEIVED            Everything arrived. Final state.
+
+  CANCELLED           Only possible from DRAFT or SENT - that is, only while
+                      nothing has physically arrived yet.
+
+Paying runs alongside this, not inside it. You can record payments at any point
+except on a cancelled PO, and each payment is written into a ledger, so "how
+much have we paid and when" is always answerable. The system refuses a payment
+that would exceed what is still owed.
+
+Two rules worth knowing:
+  - RECEIVING IS THE ONLY WAY STOCK GOES UP. You cannot type a new stock number
+    onto a product. This is what keeps stock figures trustworthy.
+  - A PARTIALLY_RECEIVED PO cannot be cancelled, because stock has already
+    physically arrived and cancelling would leave that stock unexplained.
+
+6.2 CREATING A PURCHASE ORDER
+-----------------------------
+  POST /api/v1/purchase-orders
+  Requires: purchase_order:manage (OWNER only - it commits real money).
+
+  curl -X POST https://your-domain.com/api/v1/purchase-orders \
+    -H "Authorization: Bearer YOUR_TOKEN" \
+    -H "Content-Type: application/json" \
+    -d '{
+      "supplier_id": "b7c3...",
+      "items": [
+        {"product_id": "c41f...", "quantity": "100", "unit_cost": "42.00"},
+        {"product_id": "d92a...", "quantity": "50"}
+      ],
+      "tax_total": "0.00",
+      "due_date": "2026-09-24",
+      "expected_delivery_date": "2026-09-01",
+      "notes": "Confirm delivery slot by phone."
+    }'
+
+  supplier_id             REQUIRED. Who you are buying from.
+  items                   REQUIRED. 1 to 200 lines.
+    product_id            REQUIRED per line.
+    quantity              REQUIRED per line. Greater than zero.
+    unit_cost             Optional. Leave it out and the system uses the cost
+                          price on file for that product/supplier pairing. If
+                          there is no such link and no unit_cost, the request
+                          is refused rather than guessing.
+  tax_total               Optional, defaults to 0.
+  due_date                Optional. When payment is due.
+  expected_delivery_date  Optional.
+  notes                   Optional.
+
+You never send a total. The server multiplies and sums every line itself and
+ignores any totals a client sends. Each line's cost is frozen onto the PO at
+creation, so changing a supplier's price later never rewrites old purchase
+orders.
+
+The response includes an automatically assigned, per-store PO number like
+"PO-000042", the computed subtotal/total_cost, amount_paid (0), and
+remaining_amount.
+
+6.3 THE REST OF THE LIFECYCLE
+-----------------------------
+  Send:     POST /api/v1/purchase-orders/{id}/send
+  Receive:  POST /api/v1/purchase-orders/{id}/receive
+              {"lines": [{"item_id": "...", "quantity_received_now": "60"}]}
+            Use the item_id from the PO's items list, not the product id.
+            Send it again with the remaining quantity when the rest arrives.
+  Pay:      POST /api/v1/purchase-orders/{id}/payments
+              {"amount": "2100.00", "method": "bank transfer", "notes": "..."}
+  Ledger:   GET  /api/v1/purchase-orders/{id}/payments
+  Cancel:   POST /api/v1/purchase-orders/{id}/cancel
+
+Receiving is all one transaction: received quantities, stock increases, and the
+stock-movement ledger entries either all happen or none do. A failure halfway
+cannot leave stock overstated.
+
+6.4 BULK IMPORT OF PURCHASE ORDER LINES
+---------------------------------------
+  POST /api/v1/purchase-orders/import
+  Requires: purchase_order:manage (OWNER only).
+
+This creates ONE new draft purchase order for ONE supplier, with its line items
+taken from a spreadsheet. Useful when a supplier sends you a long quote.
+
+You send two things together: supplier_id as a form field, and the file.
+
+Required column:
+  quantity
+
+Each row must also identify its product using ONE of:
+  product_id     - the exact product id, or
+  sku            - your product code, or
+  product_name   - the exact product name
+
+Optional column:
+  unit_cost      - overrides the cost on file for that product/supplier
+
+Example file (po-lines.csv), identifying products by SKU:
+
+  sku,quantity,unit_cost
+  MUG-001,100,42.00
+  BTL-001,50,168.00
+  JAR-001,75,
+
+How to send it:
+  curl -X POST https://your-domain.com/api/v1/purchase-orders/import \
+    -H "Authorization: Bearer YOUR_TOKEN" \
+    -F "supplier_id=b7c3..." \
+    -F "file=@po-lines.csv"
+
+The same all-or-nothing rule applies: if any row names a product that does not
+exist in your store, or has a bad quantity, no purchase order is created at all
+and you get a list of the offending rows by row number.
+
+If two of your products share the same name, a row using product_name is
+rejected as ambiguous rather than guessed at - buying the wrong item costs real
+money. Use sku or product_id in that case.
+
+>>> IMPORTANT: Like product import, this is NOT yet available as a button in
+>>> the mobile app. It must be called directly against the API for now.
+
+
+===============================================================================
+7. HOW A CUSTOMER PURCHASE WORKS, END TO END
+===============================================================================
+
+7.1 THE JOURNEY
+---------------
+1. BROWSE OR CHAT. The customer either searches products directly
+   (GET /api/v1/products/search) or opens a chat and describes what they want.
+   The AI assistant searches the real catalogue and suggests actual products -
+   it reads live prices and stock, it does not invent them.
+
+2. BUILD A CART. Items are added to a cart. At any point the customer can ask
+   for a price quote, which returns the full breakdown: each line, any discount,
+   the delivery fee, and the total.
+
+3. NEGOTIATE (optional). If the shop has set up a discount ladder, the customer
+   can haggle a little in chat. The assistant may only ask to "advance one
+   step" - it can never choose a number itself, never skip steps, and never go
+   past the ceiling the owner set. It gets at most one escalation per product
+   per conversation.
+
+4. PLACE THE ORDER. POST /api/v1/orders with the store, the items, and an
+   idempotency_key (a unique string the app generates for this attempt).
+
+5. THE SERVER DOES EVERYTHING ELSE, in a single all-or-nothing transaction:
+   checks the customer, checks the store is active, locks and checks the
+   products, recalculates every price from scratch, DECREMENTS THE STOCK,
+   claims one use of any discount, writes the order and its lines, and records
+   an audit entry. If any single step fails, the whole thing is rolled back as
+   though it never happened.
+
+6. FULFILMENT. The shop moves the order along:
+   PENDING -> CONFIRMED -> PROCESSING -> OUT_FOR_DELIVERY -> DELIVERED.
+   Cancellation is possible from the earlier states. DELIVERED, CANCELLED and
+   FAILED are final. Invalid jumps are refused.
+
+7.2 THE REAL BUSINESS RULES BEHIND IT
+-------------------------------------
+PRICES ARE ALWAYS THE SERVER'S. The customer's app sends only product ids and
+quantities. It never sends a price, and any total it does send is ignored
+completely. This is why a tampered-with app cannot buy things cheaply.
+
+STOCK HARD-BLOCKS AT ZERO. If a product is tracked and there is not enough
+stock, the order fails outright with an out-of-stock error. It does not go
+through and leave you owing stock you do not have. The decrement is a single
+atomic database operation, so two customers racing for the last unit cannot
+both win. Products marked track_inventory=false skip this check entirely - that
+is the escape hatch for made-to-order goods.
+
+CANCELLING RETURNS THE STOCK. When an order moves to CANCELLED or FAILED, the
+stock it was holding is given back automatically and a RETURN_RESTOCK entry is
+written to the ledger.
+
+ONLY ONE DISCOUNT PER LINE - THEY NEVER STACK. When several discounts could
+apply, the system picks exactly one, deterministically:
+  1. A discount aimed at that specific product always beats a shop-wide one,
+     even if the shop-wide one is bigger. The more specific setting is the more
+     deliberate one.
+  2. Among equally specific ones, the customer gets the biggest saving.
+  3. A negotiated chat discount replaces the standing one ONLY if it is better
+     for the customer. Nobody loses a good discount by haggling.
+  4. A discount can never push a line below zero.
+
+DELIVERY. The fee is zero if delivery is not enabled or not requested. If the
+order value reaches the minimum you set, delivery becomes free; below it, your
+configured fee applies.
+
+ROUNDING. Money is rounded to 2 decimals at each line, then added up, so the
+lines always sum exactly to the total. Money is never stored as a floating
+point number.
+
+RETRYING IS SAFE. That idempotency_key means a customer who taps "buy" twice, or
+whose phone retries on a flaky connection, gets the SAME single order back - not
+two orders, and not a second use of the discount.
+
+
+===============================================================================
+8. HOW THE OWNER AI ASSISTANT WORKS
+===============================================================================
+
+The owner assistant ("Mr.Sales Insights") is a separate chat from the customer
+one, reached with your store-owner login, on the store side of the app.
+
+WHAT IT CAN DO
+It answers questions about your own store by calling the very same reporting
+functions the dashboard buttons call. That is the important design point: the
+number the assistant tells you and the number on your reports screen come from
+one shared source, so they can never disagree.
+
+It can look up:
+  - Sales summaries over any period (orders, revenue, top products).
+  - Units sold for a specific product.
+  - Inventory status: what is out of stock, low, or below its reorder point.
+  - Supplier spend and what is still owed, including overdue purchase orders.
+  - The stock movement history behind any product's current quantity.
+
+You can name things naturally - "the blue mug" - rather than pasting ids.
+
+WHAT IT CANNOT DO - BY DESIGN
+  - It cannot spend money. It cannot create, send, receive, or pay a purchase
+    order.
+  - It cannot change any data: no editing prices, stock, products or orders.
+  - It cannot contact your customers.
+  - It cannot see any other shop's data. It is locked to your store by your
+    login, not by anything it decides.
+  - It must never state a figure it did not fetch from a real report. It is
+    instructed never to estimate, round or recall a number from memory, and it
+    must say so plainly if a lookup returns nothing.
+
+It is read-only and advisory. Anything that changes your business, you do
+yourself from the relevant screen.
+
+EXAMPLE
+  You:  How many ceramic mugs did we sell last month, and are we running low?
+
+  It:   You sold 143 ceramic mugs between 1 and 31 July, worth EGP 13,585.
+        Current stock is 12, which is below your reorder point of 20 - so yes,
+        worth restocking. Your usual supplier for it is Ceramica Masr at EGP
+        42.00 per unit.
+
+Behind that answer it made three separate lookups (units sold, inventory
+status, supplier link) and wrote none of it itself.
+
+
+===============================================================================
+9. CURRENT DATA STRUCTURE OVERVIEW
+===============================================================================
+
+Where does X live? A plain tour of the main pieces and how they connect.
+
+USERS sit underneath everything. A user row is only a login - an email and a
+password. On its own it is nobody in particular. It becomes someone by being
+linked to:
+  - a CUSTOMER record (a shopper: name, phone, address), and/or
+  - one or more STORE_USER records (a membership: "this login is an owner of
+    that store").
+The same human can have both. The system still treats them as separate
+identities, which is the security boundary from section 3.
+
+STORES are the centre of everything a shop owns. A store has:
+  - PRODUCTS (each with its price, unit, stock quantity and thresholds, and
+    optional PRODUCT_IMAGES)
+  - STORE_LOCATIONS (branches)
+  - DISCOUNTS (shop-wide or aimed at one product)
+  - STORE_DELIVERY_SETTINGS (one per store: fee and free-delivery threshold)
+  - SUPPLIERS
+  - PURCHASE_ORDERS
+  - ORDERS
+  - SUBSCRIPTIONS (which plan the shop is on)
+Every one of those rows carries its store id, and every database query filters
+on it. That is what keeps shops invisible to each other.
+
+PRODUCTS AND SUPPLIERS meet in PRODUCT_SUPPLIERS. That link table is where a
+cost price lives - one row per product/supplier pair, so the same product can
+be bought from several suppliers at different costs and compared.
+
+A PURCHASE_ORDER is the money header: supplier, PO number, status, subtotal,
+tax, total, amount paid, remaining, due date. Hanging off it:
+  - PURCHASE_ORDER_ITEMS: one row per line - product, quantity ordered,
+    quantity received so far, and the unit cost frozen at creation time.
+  - PURCHASE_ORDER_PAYMENTS: the payment ledger, one row per payment, so you
+    can answer "when did we pay what", not just "how much in total".
+
+An ORDER is the customer-side mirror: customer, store, status, subtotal,
+discount total, delivery fee, and total. Its ORDER_ITEMS each store a snapshot
+of the product's name, unit price and discount at the moment of sale, so an
+order receipt stays accurate forever even if you rename the product or change
+its price tomorrow.
+
+STOCK lives in exactly one place - stock_quantity on the product. Every change
+to it also writes a STOCK_MOVEMENTS row saying how much, why (purchase
+received, sold, manual correction, or returned), what caused it, and what the
+quantity became afterwards. So the current number is fast to read, and the story
+behind it is always reconstructable.
+
+CHAT is split the same way identities are: CHAT_SESSIONS/CHAT_MESSAGES for
+customers, and separate OWNER_CHAT_SESSIONS/OWNER_CHAT_MESSAGES for owners.
+
+AUDIT_LOGS record every state-changing action across the whole system - who did
+it, to what, when, and from what address.
+
+Two conventions worth knowing: things are almost never truly deleted (products
+are soft-deleted, suppliers and stores are deactivated) because history has to
+keep resolving; and all money is stored as exact decimal numbers, never as
+floating point.
+
+
+===============================================================================
+10. DEMO AND TEST ACCOUNTS
+===============================================================================
+
+A seeding script creates a full set of realistic demo data for trying things
+out:
+
+  Run it with:  ./.venv/Scripts/python.exe scripts/seed_demo_data.py
+
+It creates 5 demo shops. Each one has 5 suppliers, 6 products, 5 purchase
+orders covering every stage of the lifecycle (one draft, one sent, one
+partially received, one fully received and paid, one cancelled), and 5 customer
+orders in various states with stock actually decremented.
+
+LOGIN DETAILS (all demo accounts use the same password)
+
+  Password for every demo account:  DemoPass123!
+
+  Store owners:   demo-store-1@mrsales.demo
+                  demo-store-2@mrsales.demo
+                  demo-store-3@mrsales.demo
+                  demo-store-4@mrsales.demo
+                  demo-store-5@mrsales.demo
+                  (sign in at POST /api/v1/auth/store/login)
+
+  Customers:      demo-customer-1@mrsales.demo
+                  demo-customer-2@mrsales.demo
+                  demo-customer-3@mrsales.demo
+                  demo-customer-4@mrsales.demo
+                  demo-customer-5@mrsales.demo
+                  (sign in at POST /api/v1/auth/customer/login)
+
+SAFE TO RESET. This is throwaway test data. Run the script again any time and it
+wipes the previous demo data and recreates it fresh.
+
+YOUR OWN ACCOUNT IS NEVER TOUCHED. The cleanup only ever looks at two markers:
+email addresses ending in @mrsales.demo, and shop names starting with "[DEMO] ".
+Anything without those markers is never even selected for deletion. This was
+verified by running the script three times in a row with real (non-demo)
+accounts and shops present in the same database - they were still there,
+untouched, every time.
+
+Do NOT run this script against your live production database. It is a
+development tool.
+
+
+===============================================================================
+11. WHAT IS LEFT BEFORE GOING LIVE
+===============================================================================
+
+An honest checklist. Items marked YOUR TASK are outside this codebase and have
+to be done by you (or a server administrator) on the actual server.
+
+11.1 SERVER AND INFRASTRUCTURE - YOUR TASK
+------------------------------------------
+[ ] TLS / HTTPS certificate. NOT BUILT, and not something the code can do for
+    itself. You need a reverse proxy (Nginx or Caddy) in front of the app on
+    the VPS, terminating HTTPS with a certificate (Let's Encrypt is free).
+    Without this, passwords and tokens travel in plain text. This is the single
+    most important item on this list.
+[ ] Reverse proxy configuration to forward traffic to the app on port 8000.
+[ ] DNS. Point your domain at the VPS IP address, and wait for it to propagate
+    before testing.
+[ ] Firewall: allow 80 and 443, and do NOT expose Postgres (5432) or Redis
+    (6379) to the internet.
+[ ] Database backups. There is no automated backup in this codebase. Set up a
+    scheduled dump and, importantly, test restoring one.
+[ ] Decide how the app runs on boot (docker compose with a restart policy, or a
+    systemd unit).
+
+11.2 SECRETS AND CONFIGURATION - YOUR TASK
+------------------------------------------
+[ ] Copy .env.production.example to .env on the server and fill it in. Every
+    value is tagged MUST CHANGE, CHECK, or DEFAULT OK.
+[ ] Generate a brand new JWT_SECRET on the server:
+        python -c "import secrets; print(secrets.token_urlsafe(64))"
+    Never reuse the development one. Anyone with it can forge logins.
+[ ] Set a strong database password (not the development mrsales_dev_pw).
+[ ] Set CORS_ALLOW_ORIGINS to your real domain(s). Not localhost, and never "*".
+[ ] Set APP_ENV=production and DEBUG=false. The app refuses to start in
+    production with a default secret, with debug on, or with weak password
+    hashing - that guard is deliberate, so do not work around it.
+[ ] Put a real LLM_API_KEY in place and confirm LLM_PROVIDER is
+    openai_compatible, not mock. Check the model names are still current -
+    Google retires model ids fairly often and a stale one simply fails.
+[ ] Review the AI rate limits before opening to the public. Every AI message is
+    a paid API call, and the defaults are development-generous.
+[ ] Run the database migrations on the production database (alembic upgrade
+    head) before first use.
+
+11.3 GOOGLE PLAY - YOUR TASK, OUTSIDE THIS CODEBASE
+---------------------------------------------------
+None of the following exists in this repository and none of it can be produced
+by the backend work:
+[ ] Google Play Developer account (one-off fee).
+[ ] App icon and store listing graphics (feature graphic, screenshots at the
+    required sizes).
+[ ] A written PRIVACY POLICY hosted at a public URL. Google requires this, and
+    it is mandatory because the app collects personal data (names, phone
+    numbers, addresses). Not written yet.
+[ ] Data safety form declaring what you collect and why.
+[ ] Content rating questionnaire.
+[ ] Signed release build of the Flutter app, with the API pointed at your real
+    production domain rather than a local address.
+[ ] Test on real devices before submitting.
+
+11.4 GENUINE CODE-LEVEL GAPS I AM AWARE OF
+------------------------------------------
+Things a developer would need to build. Listed honestly, including the ones
+that came out of this round of work:
+
+[ ] BULK IMPORT HAS NO BUTTON IN THE APP. The two import endpoints work and are
+    tested, but nothing in the Flutter store dashboard calls them. Today the
+    only way to use them is directly against the API. Adding a file picker and
+    an upload button is a real, still-outstanding piece of work.
+[ ] WHATSAPP IS A STUB. It accepts calls and does nothing. If customer
+    messaging over WhatsApp matters to the business, this is unbuilt work, not
+    a configuration step.
+[ ] VOICE IS A STUB. No speech-to-text or text-to-speech.
+[ ] PAYMENTS ARE NOT COLLECTED. There is no payment gateway. Orders record what
+    is owed; money changes hands outside the app. If you need in-app card
+    payment, that is a significant piece of unbuilt work, plus the compliance
+    that comes with it.
+[ ] SEMANTIC PRODUCT SEARCH IS A STUB. Search works on keywords only.
+[ ] NO EMAIL SENDING. There is no email service wired in, so password reset
+    and email verification cannot actually deliver a message to a user today,
+    even though the screens exist. Verify this against your expectations before
+    launch - it is easy to assume it works because the UI is there.
+[ ] STOCK IS ONE POOL PER SHOP, not per branch, even though branches exist.
+[ ] NO AUTOMATIC REORDERING. Reports flag what is low; nobody orders it.
+[ ] The Docker build sends a very large context (about 190 MB) because there is
+    no .dockerignore, which makes rebuilds slow. Cosmetic, but worth a fix.
+[ ] Only the store owner can receive a delivery against a purchase order.
+    That was a deliberate decision, but if in practice an employee unloads the
+    van, you may want to loosen it - it is a one-line permissions change.
+
+11.5 BEFORE YOU ANNOUNCE IT
+---------------------------
+[ ] Sign in as a real (non-demo) owner and walk the whole path yourself: add a
+    product, add a supplier, link them, raise a purchase order, receive it,
+    check stock went up, place an order as a customer, check stock went down.
+[ ] Confirm the AI assistant gives real answers, not generic ones. If replies
+    feel canned, LLM_PROVIDER is probably still set to mock.
+[ ] Delete or reset the demo data before real customers arrive.
+[ ] Check the reports screens show believable numbers.
+
+===============================================================================
+End of document.
+===============================================================================
