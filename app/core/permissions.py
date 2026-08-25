@@ -25,6 +25,9 @@ class Permission(StrEnum):
     REPORT_READ = "report:read"
     SUBSCRIPTION_MANAGE = "subscription:manage"
     PLATFORM_MANAGE_STORES = "platform:manage_stores"
+    PURCHASE_ORDER_READ = "purchase_order:read"
+    PURCHASE_ORDER_MANAGE = "purchase_order:manage"
+    INVENTORY_ADJUST = "inventory:adjust"
 
 
 _STORE_EMPLOYEE: frozenset[Permission] = frozenset(
@@ -32,6 +35,7 @@ _STORE_EMPLOYEE: frozenset[Permission] = frozenset(
         Permission.PRODUCT_READ,
         Permission.ORDER_READ,
         Permission.ORDER_UPDATE_STATUS,
+        Permission.PURCHASE_ORDER_READ,
     }
 )
 
@@ -42,6 +46,7 @@ _STORE_MANAGER: frozenset[Permission] = _STORE_EMPLOYEE | frozenset(
         Permission.LOCATION_WRITE,
         Permission.DISCOUNT_WRITE,
         Permission.REPORT_READ,
+        Permission.INVENTORY_ADJUST,
     }
 )
 
@@ -51,6 +56,9 @@ _STORE_OWNER: frozenset[Permission] = _STORE_MANAGER | frozenset(
         Permission.STORE_USER_MANAGE,
         Permission.DELIVERY_WRITE,
         Permission.SUBSCRIPTION_MANAGE,
+        # Purchasing commits real money, so it sits above the product:write
+        # tier: OWNER (+ PLATFORM_ADMIN) only, never MANAGER/EMPLOYEE.
+        Permission.PURCHASE_ORDER_MANAGE,
     }
 )
 
@@ -79,6 +87,8 @@ WRITE_PERMISSIONS: frozenset[Permission] = frozenset(
         Permission.DELIVERY_WRITE,
         Permission.ORDER_UPDATE_STATUS,
         Permission.SUBSCRIPTION_MANAGE,
+        Permission.PURCHASE_ORDER_MANAGE,
+        Permission.INVENTORY_ADJUST,
     }
 )
 

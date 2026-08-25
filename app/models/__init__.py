@@ -17,6 +17,7 @@ from app.models.order_item import OrderItem
 from app.models.product import Product, ProductImage
 from app.models.store import Store
 from app.models.store_user import StoreUser
+from app.models.supplier import ProductSupplier, Supplier
 from app.models.subscription import Subscription, SubscriptionPlan
 from app.models.user import User
 
@@ -31,6 +32,7 @@ __all__ = [
     "OrderItem",
     "Product",
     "ProductImage",
+    "ProductSupplier",
     "SessionDiscountStep",
     "Store",
     "StoreDeliverySettings",
@@ -38,5 +40,6 @@ __all__ = [
     "StoreUser",
     "Subscription",
     "SubscriptionPlan",
+    "Supplier",
     "User",
 ]

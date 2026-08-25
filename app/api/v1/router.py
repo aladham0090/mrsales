@@ -17,6 +17,7 @@ from app.api.v1 import (
     report_routes,
     store_routes,
     subscription_routes,
+    supplier_routes,
 )
 
 api_router = APIRouter()
@@ -32,3 +33,4 @@ api_router.include_router(product_routes.router)
 api_router.include_router(report_routes.router)
 api_router.include_router(store_routes.router)
 api_router.include_router(subscription_routes.router)
+api_router.include_router(supplier_routes.router)

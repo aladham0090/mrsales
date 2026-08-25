@@ -103,6 +103,21 @@ class DiscountNotFoundException(NotFoundException):
     default_message = "Discount was not found"
 
 
+class SupplierNotFoundException(NotFoundException):
+    error_code = "SUPPLIER_NOT_FOUND"
+    default_message = "Supplier was not found"
+
+
+class PurchaseOrderNotFoundException(NotFoundException):
+    error_code = "PURCHASE_ORDER_NOT_FOUND"
+    default_message = "Purchase order was not found"
+
+
+class ProductOutOfStockException(ConflictException):
+    error_code = "PRODUCT_OUT_OF_STOCK"
+    default_message = "A product in this order is out of stock"
+
+
 class SessionNotFoundException(NotFoundException):
     error_code = "CHAT_SESSION_NOT_FOUND"
     default_message = "Chat session was not found"
