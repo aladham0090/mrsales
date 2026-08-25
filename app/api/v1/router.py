@@ -13,6 +13,7 @@ from app.api.v1 import (
     inventory_routes,
     location_routes,
     order_routes,
+    owner_chat_routes,
     pricing_routes,
     product_routes,
     purchase_order_routes,
@@ -31,6 +32,7 @@ api_router.include_router(discount_routes.router)
 api_router.include_router(inventory_routes.router)
 api_router.include_router(location_routes.router)
 api_router.include_router(order_routes.router)
+api_router.include_router(owner_chat_routes.router)
 api_router.include_router(pricing_routes.router)
 api_router.include_router(product_routes.router)
 api_router.include_router(purchase_order_routes.router)

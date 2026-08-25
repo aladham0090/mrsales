@@ -119,6 +119,18 @@ class AuthContext:
             raise UnauthorizedException("A store-user context is required")
         return self.store_id
 
+    def require_store_context(self) -> tuple[uuid.UUID, uuid.UUID]:
+        """The store-side counterpart of `require_customer_id()`.
+
+        Returns `(store_id, store_user_id)` together, for owner-side flows
+        (owner chat) that must attribute a row to both the tenant and the
+        individual staff member acting.
+        """
+        store_id = self.require_store_id()
+        if self.store_user_id is None:
+            raise UnauthorizedException("A store-user context is required")
+        return store_id, self.store_user_id
+
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)

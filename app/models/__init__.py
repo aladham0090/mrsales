@@ -14,6 +14,7 @@ from app.models.discount import Discount, SessionDiscountStep
 from app.models.location import StoreLocation
 from app.models.order import Order
 from app.models.order_item import OrderItem
+from app.models.owner_chat import OwnerChatMessage, OwnerChatSession
 from app.models.product import Product, ProductImage
 from app.models.purchase_order import (
     PurchaseOrder,
@@ -36,6 +37,8 @@ __all__ = [
     "Discount",
     "Order",
     "OrderItem",
+    "OwnerChatMessage",
+    "OwnerChatSession",
     "Product",
     "ProductImage",
     "ProductSupplier",
