@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:provider/provider.dart';
+import 'package:mr_sales/api/purchase_order_api.dart' show ImportFailure;
 import 'package:mr_sales/api/store_product_api.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
 import 'package:mr_sales/state/auth_state.dart';
+import 'package:mr_sales/store/import_result_sheet.dart';
 import 'package:mr_sales/theme.dart';
 
 /// Store Products tab: the caller's own catalog (Section 9/10 store-side
@@ -74,6 +76,24 @@ class _StoreProductsScreenState extends State<StoreProductsScreen> {
     }
   }
 
+  Future<void> _importProducts() async {
+    final picked = await pickImportFile();
+    if (picked == null) return;
+    try {
+      final created = await _api!.importProducts(
+        filename: picked.name,
+        bytes: picked.bytes,
+      );
+      Fluttertoast.showToast(msg: '${created.length} product(s) imported');
+      await _reload();
+    } on ImportFailure catch (failure) {
+      if (!mounted) return;
+      await showImportFailureSheet(context, failure);
+    } catch (e) {
+      Fluttertoast.showToast(msg: "Couldn't import that file.");
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = context.theme.brightness == Brightness.dark;
@@ -119,7 +139,20 @@ class _StoreProductsScreenState extends State<StoreProductsScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 38),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: _importProducts,
+                    child: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: surface,
+                        border: Border.all(color: line),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(Icons.upload_file_outlined, size: 17, color: ink),
+                    ),
+                  ),
                 ],
               ),
             ),
