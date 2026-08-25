@@ -15,6 +15,7 @@ from app.models.location import StoreLocation
 from app.models.order import Order
 from app.models.order_item import OrderItem
 from app.models.product import Product, ProductImage
+from app.models.stock_movement import StockMovement
 from app.models.store import Store
 from app.models.store_user import StoreUser
 from app.models.supplier import ProductSupplier, Supplier
@@ -34,6 +35,7 @@ __all__ = [
     "ProductImage",
     "ProductSupplier",
     "SessionDiscountStep",
+    "StockMovement",
     "Store",
     "StoreDeliverySettings",
     "StoreLocation",

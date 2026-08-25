@@ -68,6 +68,9 @@ class ProductService:
             unit_quantity=payload.unit_quantity,
             unit_name=payload.unit_name,
             is_active=payload.is_active,
+            low_stock_threshold=payload.low_stock_threshold,
+            reorder_point=payload.reorder_point,
+            track_inventory=payload.track_inventory,
         )
         try:
             await self._products.add_and_flush(product)

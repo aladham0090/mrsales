@@ -104,6 +104,44 @@ async def test_customer_token_rejected_on_every_supplier_route(
         assert response.json()["error"]["code"] == "STORE_CONTEXT_REQUIRED"
 
 
+async def test_cross_store_stock_adjustment_is_404(
+    app_client, store_factory, product_factory
+):
+    user_a, store_a, membership_a = await store_factory()
+    _, store_b, _ = await store_factory()
+    foreign_product = await product_factory(store_b.id)
+
+    response = await app_client.post(
+        f"/api/v1/inventory/products/{foreign_product.id}/adjust",
+        headers=store_auth_headers(user_a, store_a, membership_a),
+        json={"new_quantity": "99"},
+    )
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "PRODUCT_NOT_FOUND"
+
+
+async def test_movement_ledger_never_leaks_another_stores_rows(
+    app_client, store_factory, product_factory
+):
+    user_a, store_a, membership_a = await store_factory()
+    user_b, store_b, membership_b = await store_factory()
+    product_b = await product_factory(store_b.id)
+    await app_client.post(
+        f"/api/v1/inventory/products/{product_b.id}/adjust",
+        headers=store_auth_headers(user_b, store_b, membership_b),
+        json={"new_quantity": "50"},
+    )
+
+    response = await app_client.get(
+        "/api/v1/inventory/movements",
+        headers=store_auth_headers(user_a, store_a, membership_a),
+    )
+
+    assert response.status_code == 200
+    assert response.json()["data"]["total"] == 0
+
+
 async def test_employee_cannot_manage_suppliers(app_client, store_factory):
     user, store, membership = await store_factory(role=Role.STORE_EMPLOYEE)
 

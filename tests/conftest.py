@@ -200,13 +200,24 @@ async def product_factory(db_session):
         price: Decimal = Decimal("100.00"),
         is_active: bool = True,
         sku: str | None = None,
+        stock_quantity: Decimal = Decimal("1000"),
+        low_stock_threshold: Decimal | None = None,
+        reorder_point: Decimal | None = None,
+        track_inventory: bool = True,
     ) -> Product:
+        # Stocked by default: stock is hard-blocked at zero, so a product with
+        # no explicit stock would make every unrelated order test fail on
+        # PRODUCT_OUT_OF_STOCK. Tests that care about stock set it explicitly.
         product = Product(
             store_id=store_id,
             name=name,
             price=price,
             sku=sku or f"SKU-{uuid.uuid4().hex[:8]}",
             is_active=is_active,
+            stock_quantity=stock_quantity,
+            low_stock_threshold=low_stock_threshold,
+            reorder_point=reorder_point,
+            track_inventory=track_inventory,
         )
         db_session.add(product)
         await db_session.commit()

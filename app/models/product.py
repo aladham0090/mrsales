@@ -53,6 +53,20 @@ class Product(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         DateTime(timezone=True), nullable=True
     )
 
+    # --- stock. The only place current stock lives; `stock_movements` is the
+    # ledger explaining how it got here.
+    stock_quantity: Mapped[Decimal] = mapped_column(
+        Numeric(12, 3), nullable=False, default=Decimal("0"), server_default="0"
+    )
+    low_stock_threshold: Mapped[Decimal | None] = mapped_column(
+        Numeric(12, 3), nullable=True
+    )
+    reorder_point: Mapped[Decimal | None] = mapped_column(Numeric(12, 3), nullable=True)
+    # Escape hatch for made-to-order items: the order flow skips stock checks.
+    track_inventory: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default="true"
+    )
+
     store: Mapped[Store] = relationship("Store", back_populates="products")
     images: Mapped[list[ProductImage]] = relationship(
         "ProductImage", back_populates="product", order_by="ProductImage.sort_order"
@@ -62,6 +76,17 @@ class Product(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         CheckConstraint("price >= 0", name="ck_products_price_non_negative"),
         CheckConstraint("unit_quantity > 0", name="ck_products_unit_quantity_positive"),
         CheckConstraint("length(currency) = 3", name="ck_products_currency_iso"),
+        # Final line of defense for the atomic decrement, same philosophy as
+        # the discount `current_uses` check.
+        CheckConstraint("stock_quantity >= 0", name="ck_products_stock_non_negative"),
+        CheckConstraint(
+            "low_stock_threshold IS NULL OR low_stock_threshold >= 0",
+            name="ck_products_low_stock_non_negative",
+        ),
+        CheckConstraint(
+            "reorder_point IS NULL OR reorder_point >= 0",
+            name="ck_products_reorder_point_non_negative",
+        ),
         # SKU is unique per store, not globally: two stores may share a SKU.
         UniqueConstraint("store_id", "sku", name="uq_products_store_sku"),
         Index("ix_products_store_id", "store_id"),

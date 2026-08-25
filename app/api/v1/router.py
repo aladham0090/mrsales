@@ -10,6 +10,7 @@ from app.api.v1 import (
     customer_routes,
     delivery_routes,
     discount_routes,
+    inventory_routes,
     location_routes,
     order_routes,
     pricing_routes,
@@ -26,6 +27,7 @@ api_router.include_router(chat_routes.router)
 api_router.include_router(customer_routes.router)
 api_router.include_router(delivery_routes.router)
 api_router.include_router(discount_routes.router)
+api_router.include_router(inventory_routes.router)
 api_router.include_router(location_routes.router)
 api_router.include_router(order_routes.router)
 api_router.include_router(pricing_routes.router)

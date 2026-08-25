@@ -26,6 +26,12 @@ class ProductCreateRequest(_StrictModel):
     unit_quantity: Decimal = Field(default=Decimal("1"), gt=0)
     unit_name: str = Field(default="piece", min_length=1, max_length=32)
     is_active: bool = True
+    # `stock_quantity` is absent by design: stock only moves through
+    # InventoryService (receipts, orders, explicit adjustments), never as a
+    # free-form product field.
+    low_stock_threshold: Decimal | None = Field(default=None, ge=0)
+    reorder_point: Decimal | None = Field(default=None, ge=0)
+    track_inventory: bool = True
 
     @field_validator("currency")
     @classmethod
@@ -41,6 +47,9 @@ class ProductUpdateRequest(_StrictModel):
     unit_quantity: Decimal | None = Field(default=None, gt=0)
     unit_name: str | None = Field(default=None, min_length=1, max_length=32)
     is_active: bool | None = None
+    low_stock_threshold: Decimal | None = Field(default=None, ge=0)
+    reorder_point: Decimal | None = Field(default=None, ge=0)
+    track_inventory: bool | None = None
 
 
 class ProductImageCreateRequest(_StrictModel):
@@ -75,6 +84,10 @@ class ProductResponse(BaseModel):
     unit_quantity: Decimal
     unit_name: str
     is_active: bool
+    stock_quantity: Decimal
+    low_stock_threshold: Decimal | None
+    reorder_point: Decimal | None
+    track_inventory: bool
     deleted_at: datetime | None
     created_at: datetime
     updated_at: datetime

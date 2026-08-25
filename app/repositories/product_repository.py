@@ -183,10 +183,18 @@ class ProductRepository(TenantRepository[Product]):
     async def lock_for_pricing(
         self, product_ids: Sequence[uuid.UUID], store_id: uuid.UUID
     ) -> Sequence[Product]:
-        """Same as `list_for_pricing`, with FOR SHARE row locks.
+        """Same as `list_for_pricing`, with exclusive FOR UPDATE row locks.
 
         Taken inside order creation so a concurrent price edit cannot change the
         price between pricing and insert (Section 32).
+
+        The lock is exclusive, not FOR SHARE, because the same transaction goes
+        on to decrement `stock_quantity` on these exact rows. Two concurrent
+        orders each holding FOR SHARE and then both trying to upgrade to the
+        exclusive lock the UPDATE needs is a lock-upgrade deadlock; taking the
+        exclusive lock up front serializes them instead, which is what stock
+        decrementing requires anyway. Rows are ordered by id so concurrent
+        multi-line carts always take locks in the same sequence.
         """
         if not product_ids:
             return []
@@ -197,7 +205,8 @@ class ProductRepository(TenantRepository[Product]):
                 Product.store_id == store_id,
                 Product.deleted_at.is_(None),
             )
-            .with_for_update(read=True)
+            .order_by(Product.id)
+            .with_for_update()
         )
         return await self._all(stmt)
 

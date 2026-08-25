@@ -21,6 +21,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Sequence
 from datetime import datetime, timezone
+from decimal import Decimal
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -35,10 +36,11 @@ from app.core.security import AuthContext
 from app.models.order import Order
 from app.models.order_item import OrderItem
 from app.repositories.audit_repository import AuditRepository
-from app.repositories.order_repository import OrderRepository
+from app.repositories.order_repository import OrderItemRepository, OrderRepository
 from app.schemas.order import OrderCreateRequest
 from app.services.customer_service import CustomerService
 from app.services.discount_service import DiscountService
+from app.services.inventory_service import InventoryService, StockLine
 from app.services.pricing_service import PricingService
 from app.services.store_service import StoreService
 
@@ -61,17 +63,22 @@ _TERMINAL_STATUSES = frozenset(
 )
 # Statuses a customer may still back out of themselves.
 _CUSTOMER_CANCELLABLE = frozenset({OrderStatus.PENDING, OrderStatus.CONFIRMED})
+# Entering either of these returns the order's stock (section 7.3): a failed
+# order never legitimately held stock either.
+_RESTOCKING_STATUSES = frozenset({OrderStatus.CANCELLED, OrderStatus.FAILED})
 
 
 class OrderService:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
         self._orders = OrderRepository(session)
+        self._order_items = OrderItemRepository(session)
         self._audit = AuditRepository(session)
         self._pricing = PricingService(session)
         self._discounts = DiscountService(session)
         self._stores = StoreService(session)
         self._customers = CustomerService(session)
+        self._inventory = InventoryService(session)
 
     # --- creation (Section 16 / 32 / 47) -------------------------------------
 
@@ -135,6 +142,15 @@ class OrderService:
             delivery_requested=payload.delivery_requested,
             session_id=payload.session_id,
             lock_products=True,
+        )
+
+        # Atomic, conditional claim; raises ProductOutOfStockException on loss.
+        await self._inventory.decrement_for_order(
+            store_id=payload.store_id,
+            lines=[
+                StockLine(product_id=line.product_id, quantity=Decimal(line.quantity))
+                for line in quote.lines
+            ],
         )
 
         # Atomic, conditional claim; raises DiscountExhaustedException on loss.
@@ -266,6 +282,25 @@ class OrderService:
         )
         return order
 
+    async def _restock(self, order: Order, *, actor_user_id: uuid.UUID) -> None:
+        """Give back the stock this order claimed at creation.
+
+        Reads the line items straight from the DB rather than the relationship
+        so the caller's load strategy cannot turn this into a lazy load.
+        """
+        rows = await self._order_items.list_for_order(order.id, order.store_id)
+        if not rows:
+            return
+        await self._inventory.restock_for_cancellation(
+            store_id=order.store_id,
+            lines=[
+                StockLine(product_id=row.product_id, quantity=Decimal(row.quantity))
+                for row in rows
+            ],
+            order_id=order.id,
+            actor_user_id=actor_user_id,
+        )
+
     async def _apply_transition(
         self,
         order: Order,
@@ -293,6 +328,12 @@ class OrderService:
         # `discount_snapshot` (an amount), not which `Discount` row produced
         # it, so there is no way to identify what to release. Flagged for the
         # architect; fixing it needs a `discount_id` column on order_items.
+        #
+        # Stock, unlike discount usage, IS returned: it is a physical count, so
+        # a cancelled order must give it back
+        # (SUPPLIER_INVENTORY_ARCHITECTURE.md section 7.3).
+        if new_status in _RESTOCKING_STATUSES:
+            await self._restock(order, actor_user_id=actor_user_id)
         await self._session.flush()
 
         await self._audit.record(
