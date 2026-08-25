@@ -1,6 +1,6 @@
 # Mr.Sales — Project Memory
 
-Last updated: 2026-08-25
+Last updated: 2026-08-25 (mid-day push toward 48h launch)
 
 ## Current State
 
@@ -22,19 +22,36 @@ search are intentionally stubbed (interfaces only, documented in
 **Supplier & Inventory module** (see `SUPPLIER_INVENTORY_ARCHITECTURE.md` —
 architecture approved 2026-08-24, adds suppliers, real product stock,
 purchase orders with a payment/receiving lifecycle, and Odoo-grade
-inventory/supplier reporting). Build has progressed through backend Steps
-1-6 plus a "How it works" doc pass (see commit log below). Currently staged
-but **not yet committed**: Flutter wiring for suppliers, purchase orders,
-and CSV/Excel bulk-import result UI —
-`mobile_app/lib/api/supplier_api.dart`, `purchase_order_api.dart`,
-`store/import_result_sheet.dart`, plus edits to `api_client.dart` and
-`store_product_api.dart`. Untracked (not yet staged): the architecture doc
-itself, `V1.0.0.1.txt` (the original owner request), and three mobile
-screens — `store_purchase_orders_screen.dart`, `store_suppliers_screen.dart`,
-`store_supplier_report_screen.dart`.
+inventory/supplier reporting). Backend Steps 1-6 done. Step 7 (Flutter
+supplier + purchase-order wiring) completed and committed 2026-08-25
+(commits `6e59a23`, `4841710`) — see Recently Completed. Now working
+through the remaining backend items for the 48-hour launch deadline (see
+Standing Instructions below); scoping that work now.
+
+**Confirmed scope for the 48h push (owner decision, 2026-08-25)**: backend
+is fully built for Supplier & Inventory — all routes exist and the engine
+is live. WhatsApp/voice/payments/semantic search confirmed out of scope (no
+credentials in `.env`).
+
+Closed during this pass: `StoreProductApi.importProducts()` had no UI
+caller. Fixed by adding an Import button to `store_products_screen.dart`
+(commit `0106f02`), reusing `import_result_sheet.dart`'s
+`pickImportFile`/`showImportFailureSheet` already built for PO import.
+
+A scripted cross-check (every `Future<...>` method on `lib/api/*.dart`
+classes vs. every call site in `lib/`) found 5 other unused API methods,
+all pre-existing from earlier build steps, not part of this pass:
+`AuthApi.me`, `ChatApi.endSession`, `ChatApi.selectStore`,
+`OrderApi.cancelOwn`, `OwnerChatApi.endSession`, `ProductApi.getPublic`.
+Left untouched — out of scope for the supplier/PO wiring task — but worth
+asking the owner about before launch, since an unreachable "end session" or
+"cancel my order" action could be a real product gap, not just dead code.
 
 ## Recently Completed
 
+- Step 7: wire suppliers + purchase orders into store drawer navigation,
+  fix a nullable `context.headlineSmall?.copyWith` bug found by
+  `flutter analyze` (commits `6e59a23`, `4841710`)
 - Add "How it works.txt" owner reference document
 - Add bulk product and purchase-order import from CSV/xlsx
 - Add idempotent demo data seed script
@@ -48,16 +65,17 @@ screens — `store_purchase_orders_screen.dart`, `store_suppliers_screen.dart`,
 
 ## Next Steps
 
-1. Finish and commit the in-progress Flutter supplier/PO/import wiring
-   (files listed above are staged/untracked, not committed).
-2. Confirm the three untracked store screens (`store_purchase_orders_screen`,
-   `store_suppliers_screen`, `store_supplier_report_screen`) are wired into
-   app navigation/routing, not just sitting as standalone files.
-3. Run the full backend test suite + `flutter analyze`/build to verify
-   nothing broke before committing the batch.
-4. Decide next priority after Supplier & Inventory lands: candidates are
-   real WhatsApp/voice providers, payment capture, or semantic search —
-   all currently stubbed per `ARCHITECTURE.md` §15.
+1. Supplier/PO/import Flutter wiring is done and committed (`6e59a23`,
+   `0106f02`). `flutter analyze` clean; backend routes confirmed to match.
+2. Backend test suite (362 tests) has NOT been re-run end-to-end since
+   these changes — it needs Docker Postgres, which is now up (confirmed
+   2026-08-25), but per owner instruction testing is deferred to later
+   today, done together with the owner, not continuously during the build.
+3. Ask the owner about the 5 orphaned API methods noted above before
+   launch — may be real gaps, not dead code.
+4. After the current push, re-check ARCHITECTURE.md §15 deferrals
+   (WhatsApp/voice/payments/semantic search) for post-launch priority —
+   still explicitly out of scope for the 48h window.
 
 ## Open Questions / Waiting on Owner
 
