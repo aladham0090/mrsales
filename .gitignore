@@ -1,6 +1,8 @@
 .env
 .env.*
 !.env.example
+# Template only - contains placeholders, never real secrets.
+!.env.production.example
 API_Key_testing.txt
 __pycache__/
 *.py[cod]
