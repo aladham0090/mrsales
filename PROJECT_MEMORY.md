@@ -38,17 +38,43 @@ caller. Fixed by adding an Import button to `store_products_screen.dart`
 (commit `0106f02`), reusing `import_result_sheet.dart`'s
 `pickImportFile`/`showImportFailureSheet` already built for PO import.
 
-A scripted cross-check (every `Future<...>` method on `lib/api/*.dart`
-classes vs. every call site in `lib/`) found 5 other unused API methods,
-all pre-existing from earlier build steps, not part of this pass:
-`AuthApi.me`, `ChatApi.endSession`, `ChatApi.selectStore`,
-`OrderApi.cancelOwn`, `OwnerChatApi.endSession`, `ProductApi.getPublic`.
-Left untouched — out of scope for the supplier/PO wiring task — but worth
-asking the owner about before launch, since an unreachable "end session" or
-"cancel my order" action could be a real product gap, not just dead code.
+**All 5 previously-orphaned API methods investigated and resolved
+(2026-08-25):**
+
+- `OrderApi.cancelOwn` — **real gap, fixed.** Backend allows a customer to
+  cancel their own order while `PENDING`/`CONFIRMED`
+  (`_CUSTOMER_CANCELLABLE` in `order_service.py`), auto-restocks on cancel,
+  but `orders_screen.dart` had no cancel button at all. Added
+  `Order.isCancellableByCustomer` + a confirm-dialog "Cancel order" button
+  that only shows on cancellable orders.
+- `ChatApi.endSession` / `OwnerChatApi.endSession` — **real gap, fixed.**
+  Ending a chat session is terminal server-side (status -> `COMPLETED`,
+  cannot resume), so it must never fire automatically on `dispose()` — it
+  needs a deliberate user action. Added a "new conversation" icon button to
+  both `chat_screen.dart` (customer) and `store_assistant_screen.dart`
+  (owner) that ends the current session, then starts a fresh one.
+- `ChatApi.selectStore` — **not a gap, correctly unused from the UI.** This
+  route is driven by an AI tool (`app/ai/tools/session_tools.py`'s
+  `select_store` tool) that the sales agent calls mid-conversation when a
+  customer says which shop they want ("I want to shop at Joe's Grocery").
+  It was never meant to be a direct Flutter API call. Left as-is.
+- `AuthApi.me` — **not a gap, deliberate design.** `AuthState._restore()`
+  intentionally restores session state from local storage rather than
+  calling `/auth/me`, so a stale/expired token surfaces naturally on the
+  first real request's 401 instead of an extra round-trip on every app
+  launch. Documented in a comment already in `auth_state.dart`. Left as-is.
+- `ProductApi.getPublic` — **not a gap, no caller need.** `ProductDetails`
+  is only ever navigated to from `ProductCard`, which already holds the
+  full `StoreProduct` object from a search result — there's no id-only
+  deep-link entry point anywhere in the app yet. Left as-is; would become
+  relevant if deep links are added later.
 
 ## Recently Completed
 
+- Investigated and resolved all 5 orphaned API methods: fixed customer
+  order cancellation and chat "new conversation" (both real gaps), and
+  confirmed the other 3 (`selectStore`, `me`, `getPublic`) are correctly
+  unused, not bugs (see In Progress for detail)
 - Step 7: wire suppliers + purchase orders into store drawer navigation,
   fix a nullable `context.headlineSmall?.copyWith` bug found by
   `flutter analyze` (commits `6e59a23`, `4841710`)
@@ -71,8 +97,8 @@ asking the owner about before launch, since an unreachable "end session" or
    these changes — it needs Docker Postgres, which is now up (confirmed
    2026-08-25), but per owner instruction testing is deferred to later
    today, done together with the owner, not continuously during the build.
-3. Ask the owner about the 5 orphaned API methods noted above before
-   launch — may be real gaps, not dead code.
+3. All 5 orphaned API methods resolved (2 real gaps fixed, 3 confirmed
+   correctly unused) — see In Progress for the full breakdown.
 4. After the current push, re-check ARCHITECTURE.md §15 deferrals
    (WhatsApp/voice/payments/semantic search) for post-launch priority —
    still explicitly out of scope for the 48h window.
