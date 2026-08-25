@@ -4,6 +4,7 @@ import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
 import 'package:mr_sales/intro_screen.dart';
 import 'package:mr_sales/state/auth_state.dart';
+import 'package:mr_sales/store/store_assistant_screen.dart';
 import 'package:mr_sales/store/store_discounts_screen.dart';
 import 'package:mr_sales/store/store_inventory_report_screen.dart';
 import 'package:mr_sales/store/store_locations_screen.dart';
@@ -112,6 +113,21 @@ class StoreDrawer extends StatelessWidget {
                       Navigator.push(
                         context,
                         MaterialPageRoute(builder: (context) => const StoreSubscriptionScreen()),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  _SectionLabel('Insights', color: inkFaint),
+                  _DrawerTile(
+                    icon: Icons.auto_awesome_outlined,
+                    label: 'Assistant',
+                    ink: ink,
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (context) => const StoreAssistantScreen()),
                       );
                     },
                   ),
