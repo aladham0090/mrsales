@@ -6,7 +6,7 @@ from decimal import Decimal
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, File, Query, UploadFile, status
 
 from app.core.permissions import Permission
 from app.dependencies import ClientIp, DbSession, StoreAuth, require_permission
@@ -19,6 +19,7 @@ from app.schemas.product import (
     ProductUpdateRequest,
     PublicProductResponse,
 )
+from app.services.bulk_import_service import BulkImportService
 from app.services.product_service import ProductService
 
 router = APIRouter(prefix="/products", tags=["products"], responses=ERROR_RESPONSES)
@@ -28,7 +29,14 @@ def get_product_service(session: DbSession) -> ProductService:
     return ProductService(session)
 
 
+def get_bulk_import_service(session: DbSession) -> BulkImportService:
+    return BulkImportService(session)
+
+
 ProductServiceDep = Annotated[ProductService, Depends(get_product_service)]
+BulkImportServiceDep = Annotated[
+    BulkImportService, Depends(get_bulk_import_service)
+]
 
 
 # --- public / customer read path --------------------------------------------
@@ -88,6 +96,45 @@ async def create_product(
 ) -> dict:
     product = await service.create(auth, payload, ip_address=ip)
     return ok(ProductResponse.model_validate(product), message="Product created")
+
+
+@router.post(
+    "/import",
+    status_code=status.HTTP_201_CREATED,
+    response_model=SuccessResponse[list[ProductResponse]],
+    summary="Bulk-create products from a .csv or .xlsx file",
+    description=(
+        "Upload a spreadsheet to create many products at once. Required "
+        "columns: name, price, currency, unit_quantity, unit_name, "
+        "low_stock_threshold, reorder_point, track_inventory, sku, "
+        "description. The header is row 1, so data starts at row 2.\n\n"
+        "**All-or-nothing:** every row is validated before anything is "
+        "written. If any row fails, nothing is imported and the response is a "
+        "422 VALIDATION_ERROR whose `details.rows` lists each bad row by its "
+        "spreadsheet row number. Rows are held to exactly the same rules as a "
+        "single POST /products."
+    ),
+)
+async def import_products(
+    service: BulkImportServiceDep,
+    ip: ClientIp,
+    auth: Annotated[
+        StoreAuth, Depends(require_permission(Permission.PRODUCT_WRITE))
+    ],
+    file: Annotated[UploadFile, File(description="A .csv or .xlsx file")],
+) -> dict:
+    payload = await file.read()
+    products = await service.import_products(
+        auth,
+        filename=file.filename,
+        content_type=file.content_type,
+        payload=payload,
+        ip_address=ip,
+    )
+    return ok(
+        [ProductResponse.model_validate(p) for p in products],
+        message=f"{len(products)} products imported",
+    )
 
 
 @router.get(

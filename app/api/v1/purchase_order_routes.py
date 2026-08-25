@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile, status
 
 from app.core.enums import PurchaseOrderPaymentStatus, PurchaseOrderStatus
 from app.core.permissions import Permission
@@ -24,6 +24,7 @@ from app.schemas.purchase_order import (
     PurchaseOrderReceiveRequest,
     PurchaseOrderResponse,
 )
+from app.services.bulk_import_service import BulkImportService
 from app.services.purchase_order_service import PurchaseOrderService
 
 router = APIRouter(
@@ -35,8 +36,15 @@ def get_purchase_order_service(session: DbSession) -> PurchaseOrderService:
     return PurchaseOrderService(session)
 
 
+def get_bulk_import_service(session: DbSession) -> BulkImportService:
+    return BulkImportService(session)
+
+
 PurchaseOrderServiceDep = Annotated[
     PurchaseOrderService, Depends(get_purchase_order_service)
+]
+BulkImportServiceDep = Annotated[
+    BulkImportService, Depends(get_bulk_import_service)
 ]
 
 
@@ -62,6 +70,48 @@ async def create_purchase_order(
     return ok(
         PurchaseOrderDetailResponse.model_validate(purchase_order),
         message="Purchase order created",
+    )
+
+
+@router.post(
+    "/import",
+    status_code=status.HTTP_201_CREATED,
+    response_model=SuccessResponse[PurchaseOrderDetailResponse],
+    summary="Create one draft purchase order from a .csv or .xlsx of line items",
+    description=(
+        "Send `supplier_id` as a form field alongside the file; the file "
+        "supplies the line items. Required column: quantity. Each row must "
+        "also identify its product by one of `product_id`, `sku`, or "
+        "`product_name`, and may carry an optional `unit_cost` override — "
+        "without one, the cost on file for that product/supplier pairing is "
+        "used. The header is row 1, so data starts at row 2.\n\n"
+        "**All-or-nothing:** every row is validated before the purchase order "
+        "is created. If any row fails, no purchase order is created and the "
+        "response is a 422 VALIDATION_ERROR whose `details.rows` lists each "
+        "bad row by its spreadsheet row number."
+    ),
+)
+async def import_purchase_order(
+    service: BulkImportServiceDep,
+    ip: ClientIp,
+    auth: Annotated[
+        StoreAuth, Depends(require_permission(Permission.PURCHASE_ORDER_MANAGE))
+    ],
+    supplier_id: Annotated[UUID, Form(description="Supplier to order from")],
+    file: Annotated[UploadFile, File(description="A .csv or .xlsx file")],
+) -> dict:
+    payload = await file.read()
+    purchase_order = await service.import_purchase_order(
+        auth,
+        supplier_id=supplier_id,
+        filename=file.filename,
+        content_type=file.content_type,
+        payload=payload,
+        ip_address=ip,
+    )
+    return ok(
+        PurchaseOrderDetailResponse.model_validate(purchase_order),
+        message=f"Purchase order created with {len(purchase_order.items)} line(s)",
     )
 
 

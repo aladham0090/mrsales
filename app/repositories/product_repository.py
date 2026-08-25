@@ -85,6 +85,33 @@ class ProductRepository(TenantRepository[Product]):
             stmt = stmt.where(Product.id != exclude_id)
         return bool(await self._count(stmt))
 
+    async def get_by_sku_for_store(
+        self, store_id: uuid.UUID, sku: str
+    ) -> Product | None:
+        """Resolve a product by its store-unique SKU. Used by bulk import, where
+        a spreadsheet row identifies a product by SKU rather than by UUID."""
+        stmt = select(Product).where(
+            Product.store_id == store_id,
+            Product.sku == sku,
+            Product.deleted_at.is_(None),
+        )
+        return await self._first(stmt)
+
+    async def find_by_exact_name_for_store(
+        self, store_id: uuid.UUID, name: str
+    ) -> Sequence[Product]:
+        """Case-insensitive exact-name matches within one store.
+
+        Returns every match rather than the first: a name is not unique, and the
+        caller must reject an ambiguous match instead of silently picking one.
+        """
+        stmt = select(Product).where(
+            Product.store_id == store_id,
+            func.lower(Product.name) == name.strip().lower(),
+            Product.deleted_at.is_(None),
+        )
+        return await self._all(stmt)
+
     async def soft_delete(self, product_id: uuid.UUID, store_id: uuid.UUID) -> int:
         """Section 49: never a physical delete. Returns rowcount (0 = not yours)."""
         return await self.update_for_store(
