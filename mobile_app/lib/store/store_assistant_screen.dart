@@ -92,6 +92,26 @@ class _StoreAssistantScreenState extends State<StoreAssistantScreen> {
     }
   }
 
+  /// Ending is a deliberate, terminal action (the session moves to
+  /// COMPLETED server-side and cannot be resumed) - it only runs when the
+  /// owner explicitly asks for a fresh conversation, never on navigation.
+  Future<void> _startNewConversation() async {
+    final sessionId = _sessionId;
+    if (sessionId != null) {
+      try {
+        await _api!.endSession(sessionId);
+      } catch (_) {
+        // Best-effort: starting a new session below is what the owner
+        // actually asked for, even if ending the old one failed.
+      }
+    }
+    setState(() {
+      _messages.clear();
+      _sessionId = null;
+    });
+    await _startSession();
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = context.theme.brightness == Brightness.dark;
@@ -102,7 +122,16 @@ class _StoreAssistantScreenState extends State<StoreAssistantScreen> {
         isDark ? ColorConstant.inkOnDarkSoft : ColorConstant.inkFaint;
 
     return Scaffold(
-      appBar: const CustomAppBar(title: 'Assistant'),
+      appBar: CustomAppBar(
+        title: 'Assistant',
+        actions: [
+          IconButton(
+            onPressed: _messages.isEmpty ? null : _startNewConversation,
+            icon: Icon(Icons.add_comment_outlined, size: 20, color: ink),
+            tooltip: 'Start a new conversation',
+          ),
+        ],
+      ),
       body: SafeArea(
         child: Column(
           children: [

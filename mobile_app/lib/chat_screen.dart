@@ -83,6 +83,26 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  /// Ending is a deliberate, terminal action (the session moves to
+  /// COMPLETED server-side and cannot be resumed) - it only runs when the
+  /// customer explicitly asks for a fresh conversation, never on navigation.
+  Future<void> _startNewConversation() async {
+    final sessionId = _sessionId;
+    if (sessionId != null) {
+      try {
+        await _api!.endSession(sessionId);
+      } catch (_) {
+        // Best-effort: starting a new session below is what the customer
+        // actually asked for, even if ending the old one failed.
+      }
+    }
+    setState(() {
+      _messages.clear();
+      _sessionId = null;
+    });
+    await _startSession();
+  }
+
   @override
   void dispose() {
     _inputController.dispose();
@@ -131,16 +151,33 @@ class _ChatScreenState extends State<ChatScreen> {
                     ),
                   ],
                 ),
-                InkWell(
-                  borderRadius: BorderRadius.circular(20),
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (context) => const VoiceConversationScreen()),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(2.0),
-                    child: Icon(Icons.mic_none_rounded, size: 20, color: inkFaint),
-                  ),
+                Row(
+                  children: [
+                    InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: _messages.isEmpty ? null : _startNewConversation,
+                      child: Padding(
+                        padding: const EdgeInsets.all(2.0),
+                        child: Icon(
+                          Icons.add_comment_outlined,
+                          size: 19,
+                          color: _messages.isEmpty ? inkFaint.withValues(alpha: 0.4) : inkFaint,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => const VoiceConversationScreen()),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(2.0),
+                        child: Icon(Icons.mic_none_rounded, size: 20, color: inkFaint),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),

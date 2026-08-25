@@ -74,6 +74,12 @@ class Order {
   final List<OrderItem> items;
 
   String get formattedTotal => '${total.toStringAsFixed(2)} $currency';
+
+  /// Mirrors the backend's `_CUSTOMER_CANCELLABLE` set
+  /// (`app/services/order_service.py`): once an order is being prepared for
+  /// delivery, the customer can no longer back out of it themselves.
+  bool get isCancellableByCustomer =>
+      status == 'PENDING' || status == 'CONFIRMED';
 }
 
 /// Wraps the customer-facing order endpoints (Section 16). Every money
