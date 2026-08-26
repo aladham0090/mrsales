@@ -71,6 +71,25 @@ caller. Fixed by adding an Import button to `store_products_screen.dart`
 
 ## Recently Completed
 
+- **Verified order cancellation and chat "new conversation" end-to-end
+  against the real running app** (2026-08-25): built Flutter web
+  (`flutter build web`), served it on `127.0.0.1:8765` (the port already
+  allow-listed in `.env`'s `CORS_ALLOW_ORIGINS`), logged in as
+  `demo-customer-1@mrsales.demo`. Confirmed via the DB directly, not just
+  the UI: cancelling order `#b904e8a2` set its status to `CANCELLED` and
+  produced two `RETURN_RESTOCK` stock_movements rows; clicking "new
+  conversation" in chat moved the old `chat_sessions` row to `COMPLETED`
+  and created a fresh `ACTIVE` one, matching the intended terminal
+  semantics exactly. One real Gemini message was sent ("Hello") to get a
+  non-empty session for the new-conversation test — kept to the minimum
+  needed, per the standing instruction not to hammer the live API.
+  Demo data was re-seeded afterward to reset to a clean state for the
+  next person to test with. No project run-skill existed yet for this
+  app; none was generated since the manual steps were quick, but if this
+  becomes a recurring need, `/run-skill-generator` would capture it (the
+  key details: `flutter build web`, serve `build/web` on port 8765
+  specifically — not 3000 or a random port — via any static server, since
+  that's the one CORS already allows).
 - Investigated and resolved all 5 orphaned API methods: fixed customer
   order cancellation and chat "new conversation" (both real gaps), and
   confirmed the other 3 (`selectStore`, `me`, `getPublic`) are correctly
@@ -91,15 +110,20 @@ caller. Fixed by adding an Import button to `store_products_screen.dart`
 
 ## Next Steps
 
-1. Supplier/PO/import Flutter wiring is done and committed (`6e59a23`,
-   `0106f02`). `flutter analyze` clean; backend routes confirmed to match.
-2. Backend test suite (362 tests) has NOT been re-run end-to-end since
+1. Order cancellation and chat "new conversation" are done, committed
+   (`0bbce54`), AND verified end-to-end against the real running app + DB
+   (2026-08-25) — no longer just code-reviewed.
+2. Supplier/PO/import Flutter wiring is done and committed (`6e59a23`,
+   `0106f02`). `flutter analyze` clean; backend routes confirmed to match,
+   but NOT yet driven through the running app the way cancellation/chat
+   were — worth the same live-app pass before launch if time allows.
+3. Backend test suite (362 tests) has NOT been re-run end-to-end since
    these changes — it needs Docker Postgres, which is now up (confirmed
    2026-08-25), but per owner instruction testing is deferred to later
    today, done together with the owner, not continuously during the build.
-3. All 5 orphaned API methods resolved (2 real gaps fixed, 3 confirmed
+4. All 5 orphaned API methods resolved (2 real gaps fixed, 3 confirmed
    correctly unused) — see In Progress for the full breakdown.
-4. After the current push, re-check ARCHITECTURE.md §15 deferrals
+5. After the current push, re-check ARCHITECTURE.md §15 deferrals
    (WhatsApp/voice/payments/semantic search) for post-launch priority —
    still explicitly out of scope for the 48h window.
 
