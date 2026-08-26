@@ -117,8 +117,12 @@ class _StorePurchaseOrdersScreenState extends State<StorePurchaseOrdersScreen> {
   String _supplierName(String supplierId) =>
       _supplierNames[supplierId] ?? 'Unknown supplier';
 
+  /// Always reloads on return, regardless of how the detail screen was
+  /// left (an action's confirm dialog, or the back button) - the detail
+  /// screen may have changed the order's status/payments/stock, and a
+  /// cheap extra list fetch is worth never showing stale data.
   Future<void> _openDetail(PurchaseOrder order) async {
-    final changed = await Navigator.push<bool>(
+    await Navigator.push<bool>(
       context,
       MaterialPageRoute(
         builder: (_) => PurchaseOrderDetailScreen(
@@ -128,7 +132,7 @@ class _StorePurchaseOrdersScreenState extends State<StorePurchaseOrdersScreen> {
         ),
       ),
     );
-    if (changed == true) await _reload();
+    await _reload();
   }
 
   Future<void> _openCreate() async {
@@ -387,9 +391,6 @@ class _PurchaseOrderDetailScreenState extends State<PurchaseOrderDetailScreen> {
   Map<String, String> _productNames = const {};
   bool _busy = false;
 
-  /// True when any action succeeded, so the list behind refreshes on pop.
-  bool _changed = false;
-
   @override
   void initState() {
     super.initState();
@@ -432,7 +433,6 @@ class _PurchaseOrderDetailScreenState extends State<PurchaseOrderDetailScreen> {
     setState(() => _busy = true);
     try {
       await action();
-      _changed = true;
       Fluttertoast.showToast(msg: successMessage);
       if (mounted) _refresh();
     } on ApiException catch (e) {
@@ -681,15 +681,6 @@ class _PurchaseOrderDetailScreenState extends State<PurchaseOrderDetailScreen> {
       ),
     );
   }
-
-  @override
-  void dispose() {
-    super.dispose();
-  }
-
-  /// Pops with whether anything changed, so the list refreshes.
-  // ignore: unused_element
-  bool get changed => _changed;
 }
 
 class _MoneyPanel extends StatelessWidget {
