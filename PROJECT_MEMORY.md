@@ -168,6 +168,72 @@ caller. Fixed by adding an Import button to `store_products_screen.dart`
   decisions. Worth double-checking that resolution reads right once
   reviewed.
 
+## V1.0.0.1 UI/UX pass (2026-08-26) — plan confirmed, in progress
+
+`V1.0.0.1.txt` was overwritten by the owner with a new spec (customer-side
+UI/UX polish), superseding the old supplier-tables request the file
+originally held. Full codebase survey done before planning (per the
+spec's own instruction to prompt-engineer plan -> understand -> test ->
+report -> deploy). Ground truth per item:
+
+1. **Orders detail screen** — pure UI wiring, no backend change.
+   `OrderApi.getOwn()` + existing `Order`/`OrderItem` fields already carry
+   everything needed. Reference pattern: `PurchaseOrderDetailScreen` in
+   `store_purchase_orders_screen.dart`. Cancel button reuses the same
+   `cancelOwn()` call already wired in `orders_screen.dart`.
+2. **Dark mode / Appearance toggle** — app-wide `ThemeNotifier` already
+   exists and is wired into `MaterialApp` (`theme.dart`, `main.dart`), but
+   nothing calls it yet (Appearance tile is a dead placeholder) AND there's
+   a real bug: `loadFromPrefs()` maps `'dark'` -> `ThemeMode.light` (copy-paste
+   error, `theme.dart` ~line 155) so a persisted dark preference loads as
+   light on restart. Plan: fix the bug, wire the settings tile to
+   `toggleTheme()`. `voice_conversation_screen.dart` is deliberately
+   always-dark by design (immersive voice UI) and is NOT part of the
+   app-wide theme system — leave it as-is.
+3. **Notifications toggle** — pure UI wiring. Nothing exists beyond a dead
+   label. Plan: local preference only (SharedPreferences, same pattern as
+   ThemeNotifier), matching the spec's own note that real push
+   notifications are a V2 item. No backend change.
+4. **Account/profile screen** — backend already fully built
+   (`GET`/`PATCH /customers/me` in `app/api/v1/customer_routes.py`), but no
+   Dart `CustomerApi` wrapper exists yet and no screen exists. Plan: add a
+   thin new `CustomerApi` client class + a new screen — no backend change
+   needed for view/edit. **Change password is explicitly OUT of scope for
+   this pass** (owner decision, 2026-08-26) — no endpoint exists on either
+   auth surface (`app/api/v1/auth_routes.py` has no change-password route,
+   `app/schemas/auth.py` has no matching schema); would need real new
+   backend work, deferred.
+5. **Help & Support** — explicitly OUT of scope for this pass (owner
+   decision, 2026-08-26). The spec's ask implies a THIRD AI assistant
+   (support-persona, its own RAG/MCP setup) distinct from the existing
+   customer sales agent and owner reporting agent — real new backend work,
+   not UI wiring, so flagged and deferred rather than built silently.
+6. **Chat product cards + working Show discounts/Add to cart** — the one
+   item needing real backend work. Today `/chat/sessions/{id}/ask` returns
+   a bare `{reply: string}` (`app/schemas/chat.py` `AskAgentResponse`); the
+   AI's tool-calling loop DOES produce structured product data internally
+   (`SearchProductsTool`/`GetProductDetailsTool` in
+   `app/ai/tools/product_tools.py`) but it's discarded before reaching the
+   client — `AIGateway.handle_customer_message` only returns the final
+   text. Products DO have a real image relationship in the data model
+   (`ProductImage` in `app/models/product.py`), it's just not selected by
+   the product tools yet — a small addition, not a new feature area. Plan:
+   add an optional `products` field to `AskAgentResponse`, surface the last
+   tool call's product results through the gateway, parse them client-side,
+   render up to 4 as cards (per spec: "top 4 recommendations... with their
+   original price"), wire `_QuickChip`'s Show discounts/Add to cart to real
+   actions (`_QuickChip` currently has no `onTap` at all — not even dead,
+   literally not tappable). Cart wiring reuses the existing `CartState`
+   already used by `product_details.dart`/`cart_screen.dart`.
+
+**Approved order of work**: (1) Orders detail, (2) Dark mode fix+wiring,
+(3) Notifications toggle, (4) Account/profile screen, (5) Chat product
+cards (the one needing the backend reply-shape change). Change password
+and Help & Support excluded from this pass per owner decision. Test each
+step live before moving to the next, staying within the 10-25 total live
+API request budget set in `V1.0.0.1.txt` — prefer DB-level verification
+over repeated UI round-trips, as established earlier this session.
+
 ## Outstanding: run-skill-generator not yet created
 
 Owner asked for a `/run-skill-generator`-produced project skill so the app
@@ -196,3 +262,17 @@ login path via "Create An Account" -> "Register as a provider").
   the real API, not mocks, using what's already configured there.
 - When something is ambiguous, ask — the owner explicitly said "ask
   whenever you want" rather than guessing silently on business decisions.
+
+## Standing Instructions (2026-08-26) — API request budget
+
+`V1.0.0.1.txt` was overwritten by the owner (uncommitted local edit,
+2026-08-26) with a new UI/UX task list superseding the old supplier-tables
+request it originally held. That task list sets an explicit hard budget:
+**only 10-25 live API requests total for this pass** (chat/AI calls
+especially, since those cost money) — ask for permission before exceeding
+it. This is tighter than the earlier "don't hammer the API" guidance and
+should be treated as the current operative limit. Plan test/verification
+steps economically: prefer checking the database directly (already an
+established pattern this session) over repeated UI round-trips through
+the live AI chat, and batch what manual clicking is needed rather than
+re-testing the same flow multiple times.
