@@ -1,6 +1,6 @@
 # Mr.Sales — Project Memory
 
-Last updated: 2026-08-25 (mid-day push toward 48h launch)
+Last updated: 2026-08-25 (evening — supplier/PO screens live-tested)
 
 ## Current State
 
@@ -71,6 +71,35 @@ caller. Fixed by adding an Import button to `store_products_screen.dart`
 
 ## Recently Completed
 
+- **Live-tested supplier and purchase-order screens end-to-end, found and
+  fixed a real stale-data bug** (2026-08-25): logged in as
+  `demo-store-1@mrsales.demo` (store login is reachable via "Create An
+  Account" -> "Register as a provider" -> store sign-in, not obvious from
+  the main flow). Verified against the real DB: supplier list/edit form
+  pre-fill, the supplier spend report's aggregates (`85000 EGP` total
+  spend, per-supplier breakdown), a **partial PO receive** (30 of 60 units
+  — produced a `PURCHASE_RECEIVED` stock_movements row, status ->
+  `PARTIALLY_RECEIVED`, Cancel button correctly hidden once any stock
+  arrived), and a **partial PO payment** (2000 of 6000 — produced a real
+  `purchase_order_payments` row, status -> `PARTIALLY_PAID`).
+  While testing, found that the purchase-order list never refreshed after
+  returning from the detail screen via the back button — only the
+  confirm-dialog-driven pop path reloaded it, so a cancelled/sent/received
+  order kept showing its old status until a manual pull-to-refresh. **A
+  first fix attempt (routing the change through `PopScope` +
+  `Navigator.pop(context, _changed)`) passed `flutter analyze` clean but,
+  when rebuilt and re-tested live, did NOT actually fix the bug** — three
+  separate live retest attempts still showed stale data. Replaced with a
+  simpler fix that was then verified working live: `_openDetail` in
+  `store_purchase_orders_screen.dart` now unconditionally reloads the list
+  on return, regardless of how the detail screen was left (commit
+  `f622c13`). Lesson for next time: for this app, `flutter analyze` passing
+  is necessary but not sufficient proof a UI fix works — a live rebuild +
+  re-test caught a real regression the analyzer couldn't see.
+  Also learned: Flutter web served via a plain static server does not
+  reliably hard-reload on a same-tab `navigate`/query-string cache-bust
+  even with no service worker registered — closing the tab and opening a
+  fresh one was what reliably picked up a new build during this session.
 - **Verified order cancellation and chat "new conversation" end-to-end
   against the real running app** (2026-08-25): built Flutter web
   (`flutter build web`), served it on `127.0.0.1:8765` (the port already
@@ -113,10 +142,14 @@ caller. Fixed by adding an Import button to `store_products_screen.dart`
 1. Order cancellation and chat "new conversation" are done, committed
    (`0bbce54`), AND verified end-to-end against the real running app + DB
    (2026-08-25) — no longer just code-reviewed.
-2. Supplier/PO/import Flutter wiring is done and committed (`6e59a23`,
-   `0106f02`). `flutter analyze` clean; backend routes confirmed to match,
-   but NOT yet driven through the running app the way cancellation/chat
-   were — worth the same live-app pass before launch if time allows.
+2. Supplier/PO/import Flutter wiring is done, committed (`6e59a23`,
+   `0106f02`), AND now live-tested end-to-end (2026-08-25) — supplier
+   CRUD, spend report, PO create/send/receive(partial)/pay(partial)/cancel
+   all verified against the real DB. One real bug found this way (stale
+   list on back-navigation) and fixed (`f622c13`). Not yet click-tested:
+   the "New purchase order" creation form and the CSV/xlsx PO import
+   sheet's upload flow itself (only their surrounding screens were
+   exercised) — worth a pass if time allows before launch.
 3. Backend test suite (362 tests) has NOT been re-run end-to-end since
    these changes — it needs Docker Postgres, which is now up (confirmed
    2026-08-25), but per owner instruction testing is deferred to later
@@ -134,6 +167,20 @@ caller. Fixed by adding an Import button to `store_products_screen.dart`
   input, per standing instruction to only interrupt for real business
   decisions. Worth double-checking that resolution reads right once
   reviewed.
+
+## Outstanding: run-skill-generator not yet created
+
+Owner asked for a `/run-skill-generator`-produced project skill so the app
+launch process is repeatable and ready for live testing together. This is
+a slash command reserved for direct user invocation — it cannot be called
+by the assistant on the user's behalf, and the assistant was told not to
+replicate its workflow manually either. **Owner needs to type
+`/run-skill-generator` themselves** when ready; the assistant can supply
+the key launch facts gathered this session (see the live-test log entries
+above: `flutter build web`, serve `build/web` on port `8765` specifically
+because that's what `.env`'s `CORS_ALLOW_ORIGINS` allows, docker-compose
+for the backend, `scripts/seed_demo_data.py` for test data, and the store
+login path via "Create An Account" -> "Register as a provider").
 
 ## Standing Instructions (2026-08-25)
 
