@@ -59,6 +59,9 @@ async def test_ask_agent_can_trigger_a_tool_search_via_default_router(
         json={"content": "I'm looking for a backpack"},
     )
     assert asked.status_code == 200
+    products = asked.json()["data"]["products"]
+    assert products is not None
+    assert any(p["name"] == "Trail Backpack" for p in products)
 
 
 async def test_ask_agent_without_token_is_401(app_client):

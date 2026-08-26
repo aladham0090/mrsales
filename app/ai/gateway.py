@@ -10,6 +10,7 @@ and persisting both the customer's message and the agent's reply through
 from __future__ import annotations
 
 import uuid
+from dataclasses import dataclass, field
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,11 +23,22 @@ from app.ai.sales_agent import SalesAgent
 from app.ai.tools.base import ToolContext
 from app.core.config import settings
 from app.core.enums import AuditAction
-from app.core.exceptions import AIUnavailableException
+from app.core.exceptions import AIUnavailableException, ProductNotFoundException
 from app.core.security import AuthContext
 from app.repositories.audit_repository import AuditRepository
 from app.repositories.chat_repository import ChatMessageRepository, ChatSessionRepository
+from app.schemas.chat import ProductCard
 from app.services.chat_service import ChatService
+from app.services.pricing_service import PricingService
+from app.services.product_service import ProductService
+
+_MAX_PRODUCT_CARDS = 4
+
+
+@dataclass(frozen=True, slots=True)
+class ChatReply:
+    text: str
+    products: list[ProductCard] = field(default_factory=list)
 
 _MESSAGE_HISTORY_WINDOW = 20
 
@@ -61,7 +73,7 @@ class AIGateway:
         *,
         content: str,
         ip_address: str | None = None,
-    ) -> str:
+    ) -> ChatReply:
         """Persist the customer's message, run the agent, persist and return
         the reply. Every guard (expiry, rate limits, circuit breaker) runs
         before any LLM call is made."""
@@ -83,7 +95,7 @@ class AIGateway:
             session=self._session, auth=auth, chat_session_id=chat_session_id
         )
         try:
-            reply_text = await self._agent.respond(
+            agent_reply = await self._agent.respond(
                 ctx, history=history, new_message=content
             )
         except AIUnavailableException:
@@ -96,7 +108,9 @@ class AIGateway:
             ) from exc
 
         await self._rate_limiter.record_call(customer_id)
-        reply = await self._chat.post_agent_message(chat_session_id, content=reply_text)
+        reply = await self._chat.post_agent_message(
+            chat_session_id, content=agent_reply.text
+        )
         await self._sessions.increment_ai_message_count(chat_session_id)
         await self._audit.record(
             action=AuditAction.AI_MESSAGE_HANDLED,
@@ -106,5 +120,39 @@ class AIGateway:
             metadata={"message_id": str(reply.id)},
             ip_address=ip_address,
         )
+        cards = await self._build_product_cards(agent_reply.products)
         await self._session.commit()
-        return reply_text
+        return ChatReply(text=agent_reply.text, products=cards)
+
+    async def _build_product_cards(
+        self, raw_products: list[dict]
+    ) -> list[ProductCard]:
+        """Turns the tool's raw product dicts into cards, attaching a
+        best-discount preview per product (Section 24: never invented or
+        recomputed by the model - `PricingService` is the only place that
+        computes a discount, same as checkout). Capped to the top 4 the spec
+        asks for; a lookup failure for one product just drops that card
+        rather than failing the whole reply.
+        """
+        cards: list[ProductCard] = []
+        products_service = ProductService(self._session)
+        pricing = PricingService(self._session)
+        for raw in raw_products[:_MAX_PRODUCT_CARDS]:
+            try:
+                product_id = uuid.UUID(str(raw["id"]))
+                product = await products_service.get_public(product_id)
+            except (KeyError, ValueError, ProductNotFoundException):
+                continue
+            preview = await pricing.preview_best_discount(product)
+            discounted_price = str(preview[1]) if preview else None
+            cards.append(
+                ProductCard(
+                    id=product.id,
+                    store_id=product.store_id,
+                    name=product.name,
+                    price=str(product.price),
+                    discounted_price=discounted_price,
+                    currency=product.currency,
+                )
+            )
+        return cards

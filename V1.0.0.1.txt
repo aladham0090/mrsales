@@ -1,8 +1,37 @@
-your task now is to create the perfect prompt out of what you know below and reply back to me to review it befdre you go. 
+Orders Page: Orders themselves shall be accessable when I click on them , and when I click on it it shall take me inside the order details (quantity, product, total) a simple view I mean with only one button to go back in case it's processing or delivered or cancelled, but in case of conifrmed, the customer will also find the same cancel button (call the same function again inside the order details page)
 
- make your efforts high for the moment, and lets do the below:
-create the supplier tables and make it as proffesional as needed.
-build your archticture first before deploying into the code. 
-supplier for sure shall have theri own tabe and at least they must have 
-spplier id, name, products, PO, total cost per PO, amount paid, remoaing amount, due dates, price per quantity, total quantity, etc,..
-reporting system for inventory and supplier shall be as professional as oddo.
+Accounts Page: Account shall be accessiable to show customer name, email address, phone number, address. 
+password shall pop up a small window/open a page to change it with the normal process (enter current password, add new one, confirm the new one)
+
+
+Notification shall have an on/off button , when it's on, all notification we will make shall send a notification to the customer(notifications will be added in V2 - add this to your memory and plan)
+
+Appearance: if I am correct, you showed me a dark-mode before for our voice page, if we have this design available and the same colors can be added to the whole pages, then make the appearance on/off button also to switch modes)
+but if there is no dark-mode or implementing it is so hard for now - tell me and will guide you on what to do.
+
+help & support shall take you to our chat as well (same model but will have its own MCPs and Rag for our company persona and details)
+
+Chat Page: 
+there is nothing returning back as a product that I can touch or click on to add it to the cart - yet , you have added a button for (add to cart)
+and what will "show discounts" button do if there is no slides will appear on the screen to grap the customer attention?
+so we will need to create couple of small boxes with photos(no actual photos for now just create the speace<div>)
+the idea of having these small boxses is that I'm going to make the show discount button now works with all customers, but after a while (business decession) I'll make the show-discounts button with a subscriptions for the customer to pay
+but this is later not now, for now, return the outputs as a text as it is for now plus 4 small boxses for the top 4 recommendations to the customer. 
+check my testing with the chat, it retuned 6 times when I asked for clothes, make the top 4 appear in the boxes with their original price, and when the customer press on show discounts it will show the discount (if there is available discount)
+
+
+Make the change plan and do not over think of it, the functions are already there, use what you build, and ask me if you want to build something new (anything other than the UI build because it is a must)
+
+promt engineer it for yourself to:
+plan
+understand the task 
+testing
+report
+deploy on local host for human review
+
+
+Do not forget not to hummer the API, just 10-25 requests is all what you need for nowask for permission before calling the api more than that.
+
+
+
+

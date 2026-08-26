@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
+from dataclasses import dataclass, field
+from typing import Any
 
 from app.ai.prompts.sales_agent import SALES_AGENT_SYSTEM_PROMPT
 from app.ai.providers.base import LLMMessage, LLMProvider, LLMRole, ModelRole
@@ -19,6 +21,17 @@ from app.ai.tools.base import ToolContext
 from app.core.config import settings
 from app.core.enums import SenderType
 from app.models.chat_message import ChatMessage
+
+_PRODUCT_LISTING_TOOLS = frozenset({"search_products"})
+
+
+@dataclass(frozen=True, slots=True)
+class AgentReply:
+    text: str
+    #: Raw product dicts from the last successful product-listing tool call
+    #: this turn (search_products), for the client's product cards - never
+    #: computed by the model, only relayed from a real tool result.
+    products: list[dict[str, Any]] = field(default_factory=list)
 
 
 class SalesAgent:
@@ -32,23 +45,25 @@ class SalesAgent:
         *,
         history: Sequence[ChatMessage],
         new_message: str,
-    ) -> str:
-        """Run the agent loop for one customer turn and return the reply text.
+    ) -> AgentReply:
+        """Run the agent loop for one customer turn and return the reply.
 
         `history` is prior persisted messages (oldest first); `new_message`
         is the just-received customer message, not yet in `history`.
         """
         messages = self._build_messages(history, new_message)
         tools = self._registry.specs()
+        last_products: list[dict[str, Any]] = []
 
         for _ in range(settings.llm_max_tool_iterations):
             response = await self._provider.generate(
                 messages, tools=tools, model_role=ModelRole.REASONING
             )
             if not response.tool_calls:
-                return response.content or (
+                text = response.content or (
                     "Sorry, I didn't quite catch that — could you rephrase?"
                 )
+                return AgentReply(text=text, products=last_products)
 
             messages.append(
                 LLMMessage(
@@ -59,6 +74,10 @@ class SalesAgent:
             )
             for call in response.tool_calls:
                 result = await self._registry.dispatch(ctx, call.name, call.arguments)
+                if result.ok and call.name in _PRODUCT_LISTING_TOOLS:
+                    products = result.data.get("products")
+                    if isinstance(products, list):
+                        last_products = products
                 messages.append(
                     LLMMessage(
                         role=LLMRole.TOOL,
@@ -69,9 +88,12 @@ class SalesAgent:
                 )
 
         # Iteration budget exhausted without a plain-content reply: fail soft.
-        return (
-            "I'm having trouble finishing that request right now — could you "
-            "try again, or ask me something a little more specific?"
+        return AgentReply(
+            text=(
+                "I'm having trouble finishing that request right now — could you "
+                "try again, or ask me something a little more specific?"
+            ),
+            products=last_products,
         )
 
     @staticmethod

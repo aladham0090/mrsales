@@ -152,7 +152,7 @@ class ThemeNotifier extends ChangeNotifier {
       case 'light':
         _themeMode = ThemeMode.light;
       case 'dark':
-        _themeMode = ThemeMode.light;
+        _themeMode = ThemeMode.dark;
       default:
         _themeMode = ThemeMode.system;
     }

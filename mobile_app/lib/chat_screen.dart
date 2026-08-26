@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:fluttertoast/fluttertoast.dart';
 import 'package:mr_sales/api/api_exception.dart';
 import 'package:mr_sales/api/chat_api.dart';
+import 'package:mr_sales/api/product_api.dart';
 import 'package:mr_sales/components/assistant_avatar.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
 import 'package:mr_sales/state/auth_state.dart';
+import 'package:mr_sales/state/cart_state.dart';
 import 'package:mr_sales/voice_conversation_screen.dart';
 import 'package:mr_sales/voice_entry_screen.dart';
 import 'package:provider/provider.dart';
@@ -36,6 +39,11 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _isReplying = false;
   bool _isLoadingSession = true;
   String? _loadError;
+
+  /// Off by default: cards show the plain price until the customer asks to
+  /// see discounts (Section 24 - the AI never invents a discount; this only
+  /// toggles whether the already-computed `discountedPrice` is displayed).
+  bool _showDiscounts = false;
 
   @override
   void didChangeDependencies() {
@@ -213,11 +221,22 @@ class _ChatScreenState extends State<ChatScreen> {
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: [
-                      _QuickChip(label: 'Show discounts', surface: surface, line: line, textColor: context.theme.colorScheme.onSurface),
+                      _QuickChip(
+                        label: _showDiscounts ? 'Hide discounts' : 'Show discounts',
+                        surface: surface,
+                        line: line,
+                        textColor: context.theme.colorScheme.onSurface,
+                        active: _showDiscounts,
+                        onTap: () => setState(() => _showDiscounts = !_showDiscounts),
+                      ),
                       const SizedBox(width: 8),
-                      _QuickChip(label: 'Add to cart', surface: surface, line: line, textColor: context.theme.colorScheme.onSurface),
-                      const SizedBox(width: 8),
-                      _QuickChip(label: 'More options', surface: surface, line: line, textColor: context.theme.colorScheme.onSurface),
+                      _QuickChip(
+                        label: 'More options',
+                        surface: surface,
+                        line: line,
+                        textColor: context.theme.colorScheme.onSurface,
+                        onTap: () {},
+                      ),
                     ],
                   ),
                 ),
@@ -324,6 +343,8 @@ class _ChatScreenState extends State<ChatScreen> {
         surface: surface,
         line: line,
         ink: ink,
+        showDiscounts: _showDiscounts,
+        onAddToCart: _addToCart,
       ),
     );
   }
@@ -349,7 +370,7 @@ class _ChatScreenState extends State<ChatScreen> {
     _scrollToBottom();
 
     try {
-      final reply = await _api!.ask(sessionId, text);
+      final (reply, products) = await _api!.ask(sessionId, text);
       if (!mounted) return;
       setState(() {
         _messages.add(
@@ -359,6 +380,7 @@ class _ChatScreenState extends State<ChatScreen> {
             sender: ChatSender.agent,
             content: reply,
             createdAt: DateTime.now(),
+            products: products,
           ),
         );
         _isReplying = false;
@@ -395,6 +417,21 @@ class _ChatScreenState extends State<ChatScreen> {
     _scrollToBottom();
   }
 
+  /// Re-fetches the full product (chat cards only carry the fields needed to
+  /// render them) so [CartState.addProduct] gets the same shape it expects
+  /// from the shop/search flow - no separate "chat cart" code path.
+  Future<void> _addToCart(ChatProductCard card) async {
+    try {
+      final client = context.read<AuthState>().client;
+      final product = await ProductApi(client).getPublic(card.id);
+      if (!mounted) return;
+      context.read<CartState>().addProduct(product);
+      Fluttertoast.showToast(msg: '${product.name} added to cart');
+    } catch (e) {
+      Fluttertoast.showToast(msg: "Couldn't add that to your cart.");
+    }
+  }
+
   void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scrollController.hasClients) return;
@@ -413,12 +450,16 @@ class _MessageBubble extends StatelessWidget {
     required this.surface,
     required this.line,
     required this.ink,
+    required this.showDiscounts,
+    required this.onAddToCart,
   });
 
   final ChatMessage message;
   final Color surface;
   final Color line;
   final Color ink;
+  final bool showDiscounts;
+  final void Function(ChatProductCard card) onAddToCart;
 
   @override
   Widget build(BuildContext context) {
@@ -427,27 +468,185 @@ class _MessageBubble extends StatelessWidget {
       alignment: isCustomer ? Alignment.centerRight : Alignment.centerLeft,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.78),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
-          decoration: BoxDecoration(
-            color: isCustomer ? ColorConstant.accent : surface,
-            border: isCustomer ? null : Border.all(color: line),
-            borderRadius: BorderRadius.only(
-              topLeft: const Radius.circular(18),
-              topRight: const Radius.circular(18),
-              bottomLeft: Radius.circular(isCustomer ? 18 : 4),
-              bottomRight: Radius.circular(isCustomer ? 4 : 18),
+        child: Column(
+          crossAxisAlignment: isCustomer ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+              decoration: BoxDecoration(
+                color: isCustomer ? ColorConstant.accent : surface,
+                border: isCustomer ? null : Border.all(color: line),
+                borderRadius: BorderRadius.only(
+                  topLeft: const Radius.circular(18),
+                  topRight: const Radius.circular(18),
+                  bottomLeft: Radius.circular(isCustomer ? 18 : 4),
+                  bottomRight: Radius.circular(isCustomer ? 4 : 18),
+                ),
+              ),
+              child: Text(
+                message.content,
+                style: TextStyle(
+                  fontSize: 14,
+                  height: 1.5,
+                  color: isCustomer ? Colors.white : ink,
+                ),
+              ),
             ),
-          ),
-          child: Text(
-            message.content,
-            style: TextStyle(
-              fontSize: 14,
-              height: 1.5,
-              color: isCustomer ? Colors.white : ink,
-            ),
-          ),
+            if (!isCustomer && message.products.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              _ProductCardGrid(
+                products: message.products,
+                surface: surface,
+                line: line,
+                ink: ink,
+                showDiscounts: showDiscounts,
+                onAddToCart: onAddToCart,
+              ),
+            ],
+          ],
         ),
+      ),
+    );
+  }
+}
+
+/// Up to 4 recommendation boxes for the products this turn's search found.
+/// No real photos yet (per the spec: "just create the space") - each box
+/// reserves an image slot so photos can be dropped in later without a
+/// layout change.
+class _ProductCardGrid extends StatelessWidget {
+  const _ProductCardGrid({
+    required this.products,
+    required this.surface,
+    required this.line,
+    required this.ink,
+    required this.showDiscounts,
+    required this.onAddToCart,
+  });
+
+  final List<ChatProductCard> products;
+  final Color surface;
+  final Color line;
+  final Color ink;
+  final bool showDiscounts;
+  final void Function(ChatProductCard card) onAddToCart;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: MediaQuery.of(context).size.width * 0.78,
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final product in products)
+            SizedBox(
+              width: (MediaQuery.of(context).size.width * 0.78 - 8) / 2,
+              child: _ProductCard(
+                product: product,
+                surface: surface,
+                line: line,
+                ink: ink,
+                showDiscount: showDiscounts && product.hasDiscount,
+                onAddToCart: () => onAddToCart(product),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ProductCard extends StatelessWidget {
+  const _ProductCard({
+    required this.product,
+    required this.surface,
+    required this.line,
+    required this.ink,
+    required this.showDiscount,
+    required this.onAddToCart,
+  });
+
+  final ChatProductCard product;
+  final Color surface;
+  final Color line;
+  final Color ink;
+  final bool showDiscount;
+  final VoidCallback onAddToCart;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: surface,
+        border: Border.all(color: line),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Placeholder for a product photo - reserved space only, per spec.
+          AspectRatio(
+            aspectRatio: 1.4,
+            child: Container(
+              color: ColorConstant.surface2.withValues(alpha: 0.5),
+              alignment: Alignment.center,
+              child: Icon(Icons.image_outlined, size: 22, color: ink.withValues(alpha: 0.25)),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  product.name,
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: ink),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 4),
+                if (showDiscount) ...[
+                  Row(
+                    children: [
+                      Text(
+                        '${product.price.toStringAsFixed(2)} ${product.currency}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: ink.withValues(alpha: 0.5),
+                          decoration: TextDecoration.lineThrough,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    '${product.discountedPrice!.toStringAsFixed(2)} ${product.currency}',
+                    style: const TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w700, color: ColorConstant.good),
+                  ),
+                ] else
+                  Text(
+                    '${product.price.toStringAsFixed(2)} ${product.currency}',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: ink),
+                  ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  height: 30,
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      textStyle: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                    ),
+                    onPressed: onAddToCart,
+                    child: const Text('Add to cart'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -459,25 +658,40 @@ class _QuickChip extends StatelessWidget {
     required this.surface,
     required this.line,
     required this.textColor,
+    required this.onTap,
+    this.active = false,
   });
 
   final String label;
   final Color surface;
   final Color line;
   final Color textColor;
+  final VoidCallback onTap;
+  final bool active;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
-      decoration: BoxDecoration(
-        color: surface,
-        border: Border.all(color: line),
+    return Material(
+      color: active ? ColorConstant.accentSoft : surface,
+      borderRadius: BorderRadius.circular(100),
+      child: InkWell(
         borderRadius: BorderRadius.circular(100),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: textColor),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+          decoration: BoxDecoration(
+            border: Border.all(color: active ? ColorConstant.accent : line),
+            borderRadius: BorderRadius.circular(100),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: active ? ColorConstant.accent : textColor,
+            ),
+          ),
+        ),
       ),
     );
   }

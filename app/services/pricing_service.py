@@ -150,6 +150,29 @@ class PricingService:
             lines=lines,
         )
 
+    async def preview_best_discount(
+        self, product: Product, *, now: datetime | None = None
+    ) -> tuple[Decimal, Decimal] | None:
+        """Best discount for one unit of `product`, for *display only* (e.g.
+        the chat product cards) - never for checkout, which always goes
+        through `quote_cart` so client and server can't drift.
+
+        No ladder/session applies here (Section 7 step 4's negotiated
+        override only exists within a chat session's cart flow), so this is
+        exactly the store-wide/product-specific base-discount selection,
+        applied to a single unit. Returns `None` when nothing applies.
+        """
+        reference = now or datetime.now(timezone.utc)
+        candidates = await self._discounts.list_applicable(
+            product.store_id, [product.id], now=reference
+        )
+        unit_price = money(product.price)
+        choice = self._select_base_discount(product, candidates, unit_price)
+        if choice.discount is None or choice.amount <= _ZERO:
+            return None
+        discounted_price = money(unit_price - choice.amount)
+        return unit_price, discounted_price
+
     def ladder_step_value(self, discount: Discount, step_index: int) -> Decimal:
         """The store-configured value at a ladder index.
 

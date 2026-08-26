@@ -56,5 +56,22 @@ class AskAgentRequest(BaseModel):
     content: str = Field(min_length=1, max_length=4000)
 
 
+class ProductCard(BaseModel):
+    """One product surfaced in a chat reply, for the client's product cards
+    (Section 24's "may summarise this data in words but must never invent or
+    recompute it" — every field here comes straight from a real tool result
+    or `PricingService.preview_best_discount`, never from the model)."""
+
+    id: uuid.UUID
+    store_id: uuid.UUID
+    name: str
+    price: str
+    discounted_price: str | None = None
+    currency: str
+
+
 class AskAgentResponse(BaseModel):
     reply: str
+    #: Up to 4 product cards from this turn's product search, only present
+    #: when the agent actually looked products up.
+    products: list[ProductCard] | None = None

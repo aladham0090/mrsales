@@ -157,6 +157,18 @@ class AuthState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Same purpose as [updateStoreDisplayName] but for the customer identity.
+  Future<void> updateCustomerDisplayName(String firstName) async {
+    _customerFirstName = firstName;
+    await _storage.saveSession(
+      accessToken: (await _storage.accessToken)!,
+      refreshToken: (await _storage.refreshToken)!,
+      context: AuthContext.customer,
+      displayName: firstName,
+    );
+    notifyListeners();
+  }
+
   Future<void> signOut() async {
     final refreshToken = await _storage.refreshToken;
     try {

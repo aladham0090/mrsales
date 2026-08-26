@@ -45,7 +45,8 @@ async def test_agent_returns_plain_reply_with_no_tool_calls(
     agent = SalesAgent(provider, ToolRegistry())
 
     reply = await agent.respond(ctx, history=[], new_message="hello")
-    assert reply == "Hi! How can I help you shop today?"
+    assert reply.text == "Hi! How can I help you shop today?"
+    assert reply.products == []
     assert len(provider.calls) == 1
 
 
@@ -76,7 +77,9 @@ async def test_agent_executes_a_tool_call_then_returns_final_reply(
     reply = await agent.respond(
         ctx, history=[], new_message="Do you have running shoes?"
     )
-    assert "Running Shoes" in reply
+    assert "Running Shoes" in reply.text
+    assert len(reply.products) == 1
+    assert reply.products[0]["name"] == "Running Shoes"
     assert len(provider.calls) == 2
     # Second call's message history includes a TOOL-role message with the result.
     second_call_messages = provider.calls[1]["messages"]
@@ -103,7 +106,7 @@ async def test_agent_stops_after_max_iterations_without_crashing(
     agent = SalesAgent(provider, ToolRegistry())
 
     reply = await agent.respond(ctx, history=[], new_message="anything")
-    assert isinstance(reply, str) and len(reply) > 0
+    assert isinstance(reply.text, str) and len(reply.text) > 0
 
 
 async def test_agent_includes_prior_history_in_the_prompt(
@@ -146,7 +149,8 @@ async def test_gateway_persists_customer_and_agent_messages(
     reply = await gateway.handle_customer_message(
         auth, chat_session.id, content="Hi there"
     )
-    assert reply == "Sure, happy to help!"
+    assert reply.text == "Sure, happy to help!"
+    assert reply.products == []
 
     chat_service = ChatService(db_session)
     messages = await chat_service.list_messages(auth, chat_session.id)

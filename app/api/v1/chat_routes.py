@@ -184,4 +184,9 @@ async def ask_agent(
     reply = await gateway.handle_customer_message(
         auth, session_id, content=payload.content, ip_address=ip
     )
-    return ok(AskAgentResponse(reply=reply))
+    return ok(
+        AskAgentResponse(
+            reply=reply.text,
+            products=reply.products or None,
+        )
+    )
