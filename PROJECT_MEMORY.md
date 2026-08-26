@@ -1,6 +1,6 @@
 # Mr.Sales — Project Memory
 
-Last updated: 2026-08-25 (evening — supplier/PO screens live-tested)
+Last updated: 2026-08-26 (V1.0.0.1 UI/UX pass shipped and live-verified)
 
 ## Current State
 
@@ -70,6 +70,58 @@ caller. Fixed by adding an Import button to `store_products_screen.dart`
   relevant if deep links are added later.
 
 ## Recently Completed
+
+- **Shipped and live-verified the full V1.0.0.1 UI/UX pass** (2026-08-26,
+  commit `b9bcded`): Orders detail screen, Account/profile screen, Dark
+  mode (with a real bug fix), Notifications toggle, and chat product cards
+  with working discounts/add-to-cart. Change password and Help & Support
+  deliberately excluded (owner decision) — both imply new backend surfaces
+  (a password endpoint that doesn't exist; a third support-persona AI
+  assistant with its own RAG), not UI wiring.
+  - **Orders**: new `OrderDetailScreen` — quantity/product/total per line,
+    single back button, cancel only while PENDING/CONFIRMED (same
+    `cancelOwn` call the list used to have). List cards are now tappable
+    instead of carrying their own cancel button.
+  - **Account**: new `AccountScreen` + `CustomerApi` wrapping the
+    already-built `GET`/`PATCH /customers/me`. Verified an edit
+    (`last_name` -> "Customer One") actually persisted by checking the DB
+    directly, not just the UI.
+  - **Dark mode**: found and fixed a real bug — `ThemeNotifier.loadFromPrefs()`
+    mapped a persisted `'dark'` string to `ThemeMode.light` (copy-paste
+    error in `theme.dart`), so dark mode never survived an app restart even
+    though the switching mechanism itself was already fully wired into
+    `MaterialApp`. Wired the previously-dead "Appearance" settings tile to
+    a Light/Dark/System picker. Verified live: switched to dark (whole app
+    flipped instantly), did a full page reload, and the intro screen loaded
+    dark — confirming the persisted preference now survives a restart.
+  - **Notifications**: new local-only `NotificationPrefs` (on/off,
+    `SharedPreferences`-backed like `ThemeNotifier`) — no delivery
+    mechanism exists yet, matching the spec's own note that real push
+    notifications are a V2 item.
+  - **Chat product cards** (the one item needing real backend work):
+    `SalesAgent.respond()` now returns an `AgentReply` carrying the last
+    `search_products` tool result instead of discarding it;
+    `AIGateway._build_product_cards` enriches up to 4 with a best-discount
+    preview via a new `PricingService.preview_best_discount` (reuses the
+    existing deterministic discount-selection logic for *display only* —
+    checkout still goes exclusively through `quote_cart`, untouched);
+    `AskAgentResponse` gained an optional `products` field. Client renders
+    up to 4 boxes (image slot reserved, no real photos per spec) under the
+    agent's reply, each with its own Add-to-cart button; "Show discounts"
+    toggles revealing the precomputed discounted price rather than
+    sending a second chat message (a real design decision made with the
+    owner, not assumed). Verified live: a real chat turn ("Do you have any
+    clothes?") produced two real product cards (Cotton T-Shirt 320 EGP,
+    Hooded Sweatshirt 750 EGP) from the live database; tapping "Add to
+    cart" added the item and the cart badge incremented to 1.
+  - Backend: 362 existing tests still pass, plus one new assertion in
+    `test_sales_agent_and_gateway.py` and one strengthened assertion in
+    `test_chat_ask_route.py` (asserts `products` actually round-trips over
+    real HTTP with a real DB row) — both pass.
+  - One real transient issue hit during live testing, not a bug: a Gemini
+    API `ReadTimeout` on the first chat attempt (confirmed via
+    `docker logs mrsales-api-1` — genuine network timeout, not application
+    code). A retry succeeded normally.
 
 - **Live-tested supplier and purchase-order screens end-to-end, found and
   fixed a real stale-data bug** (2026-08-25): logged in as
@@ -156,7 +208,16 @@ caller. Fixed by adding an Import button to `store_products_screen.dart`
    today, done together with the owner, not continuously during the build.
 4. All 5 orphaned API methods resolved (2 real gaps fixed, 3 confirmed
    correctly unused) — see In Progress for the full breakdown.
-5. After the current push, re-check ARCHITECTURE.md §15 deferrals
+5. **V1.0.0.1 UI/UX pass (Orders detail, Account, Dark mode, Notifications,
+   chat product cards) is done, committed (`b9bcded`), and live-verified**
+   (2026-08-26) — see Recently Completed for the full breakdown. Change
+   password and Help & Support explicitly deferred (owner decision) since
+   both need new backend surfaces.
+6. Not yet done: real change-password endpoint (no schema/route exists on
+   either auth surface) and Help & Support's implied third
+   support-persona AI assistant (own RAG/MCP) — both flagged, neither
+   started, waiting on the owner to prioritize.
+7. After the current push, re-check ARCHITECTURE.md §15 deferrals
    (WhatsApp/voice/payments/semantic search) for post-launch priority —
    still explicitly out of scope for the 48h window.
 
@@ -168,7 +229,7 @@ caller. Fixed by adding an Import button to `store_products_screen.dart`
   decisions. Worth double-checking that resolution reads right once
   reviewed.
 
-## V1.0.0.1 UI/UX pass (2026-08-26) — plan confirmed, in progress
+## V1.0.0.1 UI/UX pass (2026-08-26) — shipped, live-verified (commit `b9bcded`)
 
 `V1.0.0.1.txt` was overwritten by the owner with a new spec (customer-side
 UI/UX polish), superseding the old supplier-tables request the file
