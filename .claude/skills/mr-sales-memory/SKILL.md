@@ -14,13 +14,22 @@ technical decisions; this file just tracks *where we are*.
 ## When invoked at the start of a session
 
 1. Read `PROJECT_MEMORY.md` in full.
-2. Cross-check its "Current State" section against reality before trusting it:
+2. Check near the top for any "Owner instruction: tomorrow's first reply" or
+   similarly-named section — that's a standing instruction for exactly how
+   to open the *next* session, left by the owner at the end of a prior one.
+   If the owner's opening message matches what that section describes
+   (e.g. asking for a "morning report"), follow it precisely — including
+   any exact wording specified — before doing anything else. Once acted on,
+   fold that instruction into "Recently Completed" and remove the
+   standalone section so it isn't re-triggered on a later session that
+   doesn't call for it.
+3. Cross-check its "Current State" section against reality before trusting it:
    - `git log --oneline -15` to confirm the last recorded commit is still the
      tip (or see what landed since).
    - `git status` to see if there's uncommitted/staged work the memory file
      doesn't mention yet.
    - If the memory file and reality disagree, reality wins — update the file.
-3. Summarize the current state and the next planned step back to the user
+4. Summarize the current state and the next planned step back to the user
    before doing new work, so they can redirect if priorities changed.
 
 ## When invoked at the end of a step

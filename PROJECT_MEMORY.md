@@ -1,6 +1,28 @@
 # Mr.Sales — Project Memory
 
-Last updated: 2026-08-26 (V1.0.0.1 UI/UX pass shipped and live-verified)
+Last updated: 2026-08-26 (V1 wrapped for the day — see morning-report note below)
+
+## Owner instruction: tomorrow's first reply (2026-08-26)
+
+The owner (Dr. Adham) said this session is done for the day and he'll ask
+for a "morning report" next time. **The very first reply in the next
+session, when he asks for the morning report, must be exactly:**
+
+"V1 Completed" — followed by a best-shot proposal for V2.
+
+Read `## Current State`, `## Recently Completed`, and the "Not yet done"
+items in `## Next Steps` below to build that V2 proposal — the obvious
+candidates already flagged in this file are: change-password endpoint,
+Help & Support's implied third support-persona AI assistant (own RAG/MCP),
+and the ARCHITECTURE.md §15 deferrals (real WhatsApp/voice providers,
+payment capture, semantic search). Weigh these against whatever the owner
+says he wants for V2 when he opens the conversation — don't just recite
+this list verbatim if he's given new direction by then.
+
+He also asked, at the end of this session, to close out the working
+session and confirm memory was saved with a single word. That word was
+already sent as this session's final reply — this file is the artifact
+proving it was actually done, not just claimed.
 
 ## Current State
 
