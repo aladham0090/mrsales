@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Release builds need this explicitly; the debug/profile manifests
+         declare it only for those variants. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+
     <application
         android:label="Mr.Sales"
         android:name="${applicationName}"

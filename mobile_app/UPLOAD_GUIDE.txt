@@ -1,0 +1,432 @@
+===============================================================================
+ Mr.Sales - UPLOAD GUIDE  (Hostinger VPS + Google Play Console)
+ Written 2026-09-01. Keep this file next to the mobile_app project.
+===============================================================================
+
+This guide has TWO parts:
+  PART A - Publish the Android app to Google Play Console (the .aab)
+  PART B - Deploy the backend + admin/web to the Hostinger VPS
+
+Read PART A section 0 first - there are decisions that are PERMANENT once the
+first upload happens.
+
+
+===============================================================================
+ PART A -- GOOGLE PLAY CONSOLE (Android app)
+===============================================================================
+
+-------------------------------------------------------------------------------
+ 0. THINGS THAT ARE PERMANENT / MUST BE DECIDED FIRST
+-------------------------------------------------------------------------------
+
+ 0.1  applicationId  =  com.laza.laza
+      - This is the package name. It is LOCKED FOREVER the moment the first
+        .aab is uploaded to a Play Console app. It cannot be renamed later;
+        the only way to change it is to create a brand-new Play listing and
+        lose all installs/reviews/history.
+      - It is currently the template leftover "com.laza.laza". The owner
+        chose to keep it for now and revisit on the VPS. If you want a real
+        id (e.g. com.mrsales.app) you MUST change it in
+        android/app/build.gradle.kts  (both `namespace` and `applicationId`)
+        and rebuild BEFORE the first upload. After the first upload it is
+        too late.
+      - Nothing user-visible says "laza" - only this internal id. The home
+        screen brand mark was changed to the text "Mr.Sales".
+
+ 0.2  Upload keystore  (android/upload-keystore.jks)
+      - Generated in this session. Details:
+          file      : mobile_app/android/upload-keystore.jks
+          alias     : upload
+          passwords : stored in mobile_app/android/key.properties
+                      (store password == key password ==
+                       os8kLaRn7cvRkUDtSBlerWsU930pIIuH )
+          SHA-1     : 88:28:B4:A5:30:34:83:17:19:05:AE:D1:78:3F:3B:0A:EC:3E:31:92
+          validity  : until 2054-01-17
+      - key.properties has  storeFile=upload-keystore.jks  and the gradle
+        config resolves that against the android/ dir (rootProject), so the
+        .jks must sit at  android/upload-keystore.jks  (NOT android/app/).
+      - !!! BACK THIS UP NOW, OFFLINE, IN AT LEAST TWO PLACES. !!!
+        If you lose upload-keystore.jks or its password and you have NOT
+        enrolled in Play App Signing with a key-reset option, you can never
+        publish an update to this app again. Ever.
+      - key.properties and *.jks are gitignored - they are NOT in the repo.
+      - Recommended: change the password to something you choose, then
+        re-generate (see section 6) before the first real upload, OR at
+        least store the current password in a password manager.
+
+ 0.3  Backend URL for the RELEASE build
+      - lib/api/api_config.dart currently ships a PLACEHOLDER:
+            https://api.CHANGEME.com/api/v1
+      - The release app CANNOT talk to any backend until this is a real
+        HTTPS URL pointing at the Hostinger VPS (see PART B). Android blocks
+        plain http:// by default, and Play requires TLS.
+      - Two ways to set it:
+          (a) edit `_prodBaseUrl` in lib/api/api_config.dart, or
+          (b) pass it at build time (preferred, no code edit):
+              flutter build appbundle --release ^
+                --dart-define=API_BASE_URL=https://api.YOURDOMAIN.com/api/v1
+      - Do NOT do the first PRODUCTION rollout with the placeholder. It is
+        fine for an internal-testing upload while the VPS is being set up.
+
+ 0.4  Version numbers
+      - Controlled by  mobile_app/pubspec.yaml  ->  version: 1.0.0+1
+        Format is  <versionName>+<versionCode>.
+      - Play REJECTS an upload whose versionCode (the number after +) is not
+        strictly higher than the last one you uploaded.
+      - Every new upload: bump at least the +N. e.g. 1.0.0+2, 1.0.1+3, ...
+
+
+-------------------------------------------------------------------------------
+ 1. ONE-TIME: GOOGLE PLAY DEVELOPER ACCOUNT
+-------------------------------------------------------------------------------
+ 1.1  Go to  https://play.google.com/console  and sign in with the Google
+      account that will own the app.
+ 1.2  Pay the one-time USD 25 registration fee if you have not already.
+ 1.3  Complete identity verification (Google may ask for ID; can take a few
+      days). You cannot publish until the account is verified.
+ 1.4  Under "Account" > set up: developer name, contact email, website.
+
+
+-------------------------------------------------------------------------------
+ 2. ONE-TIME: CREATE THE APP IN PLAY CONSOLE
+-------------------------------------------------------------------------------
+ 2.1  Play Console home  >  "Create app".
+ 2.2  Fill:
+        - App name:            Mr.Sales
+        - Default language:    English (or Arabic - your choice)
+        - App or game:         App
+        - Free or paid:        Free  (change later if needed - a paid app
+                               cannot become free again cleanly)
+        - Declarations:        tick the developer-program-policies and
+                               US-export-law checkboxes.
+ 2.3  Click "Create app".
+
+
+-------------------------------------------------------------------------------
+ 3. ONE-TIME: PLAY APP SIGNING  (do this, it protects you)
+-------------------------------------------------------------------------------
+ When you upload your first .aab, Play Console will offer "Play App Signing".
+ ACCEPT IT. What happens:
+   - Google holds the real "app signing key" that end users' devices trust.
+   - You keep the "upload key" (your upload-keystore.jks). You sign every
+     .aab with the upload key; Google re-signs with the app signing key.
+   - If you ever lose the upload key, Google Support can reset it. If Google
+     held nothing and you lost your only key, the app would be dead.
+ Path in Console:  Release > Setup > App signing  (or the prompt on first
+ upload). Choose "Use Play App Signing" and let Google generate the signing
+ key ("Use a Google-generated key"). Nothing to download.
+
+
+-------------------------------------------------------------------------------
+ 4. ONE-TIME: STORE LISTING + POLICY FORMS  (Console left menu)
+-------------------------------------------------------------------------------
+ These must all be green before you can send a release to review.
+
+ 4.1  "Store listing"  (Grow > Store presence > Main store listing)
+        - Short description (<= 80 chars)
+        - Full description (<= 4000 chars)
+        - App icon:            512 x 512 PNG, 32-bit, < 1 MB
+        - Feature graphic:     1024 x 500 PNG/JPG
+        - Phone screenshots:   at least 2, 16:9 or 9:16, min 320 px,
+                               max 3840 px (take these from the running app)
+        - (optional) 7-inch and 10-inch tablet screenshots
+        - Category:            Business  (or Shopping)
+        - Contact email + (optional) phone + website
+
+ 4.2  "Privacy policy"  URL
+        - REQUIRED. Host a privacy-policy page (can be on the Hostinger VPS,
+          e.g. https://YOURDOMAIN.com/privacy). Paste the URL here.
+
+ 4.3  "App content"  (Policy > App content) - fill EVERY card:
+        - Privacy policy (URL again)
+        - Ads:                 declare whether the app shows ads (currently
+                               no -> "No")
+        - App access:          the app needs a login. Provide TEST
+                               CREDENTIALS for Google's reviewers, e.g.
+                                 store login:  v104-paid@mrsales.demo
+                                 password:     TestPass2026
+                               plus a note: "Sign in as a provider:
+                               Create An Account > Register as a provider >
+                               store sign-in."
+        - Content rating:      fill the questionnaire -> get an IARC rating.
+        - Target audience:     choose age groups (18+ is simplest for a B2B
+                               tool). If any group is under 13 you trigger
+                               Families policy - avoid unless intended.
+        - Data safety:         declare what data the app collects/【sends.
+                               At minimum you collect: email + password
+                               (account), and business data the user types.
+                               Transmitted over HTTPS, not sold, can be
+                               deleted on request. Fill honestly - Google
+                               cross-checks against app behaviour.
+        - Government apps / financial features / health: answer as "No"
+          unless it applies.
+        - Data deletion:       provide a URL or email where users can
+                               request account deletion.
+
+ 4.4  "Countries / regions"  (Release > Production > Countries) - pick where
+      the app is available (e.g. Egypt only to start, or worldwide).
+
+
+-------------------------------------------------------------------------------
+ 5. BUILD THE .aab  (release Android App Bundle)
+-------------------------------------------------------------------------------
+ Prereqs on the build machine:
+   - Flutter SDK (this project builds with the one at D:\flutter)
+   - A JDK 17 or 21 on PATH / JAVA_HOME
+     (this session used D:\Android\jdk-extract\jdk-21.0.12.1+1)
+   - Android SDK + platform + build-tools (Android Studio installs these)
+   - mobile_app/android/key.properties present and pointing at
+     upload-keystore.jks  (already set up)
+
+ Commands (run from  mobile_app/ ):
+
+   # 1. clean + refetch deps
+   flutter clean
+   flutter pub get
+
+   # 2. bump the version in pubspec.yaml first (e.g. 1.0.0+2)
+
+   # 3. build the bundle, pointing at the real backend
+   flutter build appbundle --release ^
+     --dart-define=API_BASE_URL=https://api.YOURDOMAIN.com/api/v1
+
+ Output:
+   mobile_app/build/app/outputs/bundle/release/app-release.aab
+
+ A first build was produced in this session:
+   - app-release.aab, 58.6 MB, versionName 1.0.0 / versionCode 1
+   - signed with the upload key (verified: cert CN=Mr.Sales,
+     SHA-1 88:28:B4:A5:30:34:83:17:19:05:AE:D1:78:3F:3B:0A:EC:3E:31:92)
+   - built against the PLACEHOLDER API url. Fine for Internal testing;
+     rebuild with the real --dart-define=API_BASE_URL before Production.
+   - toolchain used: Flutter 3.47.1 / Dart 3.13.1, JDK 21, Gradle 8.14.3,
+     AGP 8.11.1, Kotlin 2.2.20, NDK 28.2.13676358. Flutter prints
+     "support will soon be dropped" warnings for the Gradle/AGP/Kotlin
+     versions - they are warnings only; the build succeeds. Bump them when
+     you next upgrade Flutter.
+
+ Notes:
+   - The FIRST build is slow (Gradle downloads ~all deps). Later builds are
+     minutes.
+   - If Gradle complains about its version, the wrapper is pinned in
+     android/gradle/wrapper/gradle-wrapper.properties (currently 8.14.3).
+   - Do NOT upload an .apk. Play wants the .aab; Google generates
+     per-device .apk splits from it.
+   - To sanity-check the bundle locally, install it on a device with
+     bundletool:
+        bundletool build-apks --bundle=app-release.aab --output=out.apks ^
+          --ks=android/upload-keystore.jks --ks-key-alias=upload ^
+          --ks-pass=pass:os8kLaRn7cvRkUDtSBlerWsU930pIIuH ^
+          --ks-key-pass=pass:os8kLaRn7cvRkUDtSBlerWsU930pIIuH
+        bundletool install-apks --apks=out.apks
+
+
+-------------------------------------------------------------------------------
+ 6. (OPTIONAL) REGENERATE THE KEYSTORE WITH YOUR OWN PASSWORD
+-------------------------------------------------------------------------------
+ Only do this BEFORE the first upload. After the first upload the upload key
+ is registered with Play and changing it needs a key-reset request.
+
+   cd mobile_app/android
+   del upload-keystore.jks
+   keytool -genkeypair -v -keystore upload-keystore.jks -storetype JKS ^
+     -keyalg RSA -keysize 2048 -validity 10000 -alias upload ^
+     -dname "CN=Mr.Sales, OU=Mobile, O=Mr.Sales, L=Cairo, ST=Cairo, C=EG"
+   (it will PROMPT for a store password and a key password - choose strong
+    ones, write them down)
+
+ Then edit  mobile_app/android/key.properties :
+   storePassword=<the store password you chose>
+   keyPassword=<the key password you chose>
+   keyAlias=upload
+   storeFile=upload-keystore.jks
+
+
+-------------------------------------------------------------------------------
+ 7. UPLOAD + RELEASE
+-------------------------------------------------------------------------------
+ Start with INTERNAL TESTING (fastest, no review wait), then promote to
+ Production once the VPS backend is live.
+
+ 7.1  Play Console > your app > Release > Testing > "Internal testing".
+ 7.2  "Create new release".
+ 7.3  If prompted about Play App Signing -> "Use Play App Signing" >
+      "Use a Google-generated key" > Continue (section 3).
+ 7.4  "App bundles" > Upload > choose
+        build/app/outputs/bundle/release/app-release.aab
+      Wait for it to process (a minute or two). Fix any red errors it flags
+      (usually a missing "App content" form from section 4.3).
+ 7.5  Release name: auto-fills as the versionName+code. Leave it.
+ 7.6  Release notes: one line, e.g.
+        <en-US>First internal build.</en-US>
+ 7.7  "Next" > "Save" > "Review release" > "Start rollout to Internal
+      testing".
+ 7.8  Under "Testers" add an email list (your own Google account). Copy the
+      opt-in link, open it on an Android phone signed in with that account,
+      "Become a tester", then install from Play.
+
+ Promote to Production:
+ 7.9  When ready: Release > Production > "Create new release" > you can
+      "Add from library" the same bundle (or upload a fresh one built
+      against the production API URL) > fill release notes > "Review
+      release" > "Start rollout to Production".
+      First production submission goes to Google review - can take a few
+      hours to a few days.
+
+
+-------------------------------------------------------------------------------
+ 8. FILES TO HAND TO / KEEP FOR GOOGLE PLAY CONSOLE
+-------------------------------------------------------------------------------
+ UPLOADED into Play Console:
+   [ ] app-release.aab
+         mobile_app/build/app/outputs/bundle/release/app-release.aab
+         (the ONLY binary you upload)
+
+ ASSETS you must prepare and upload in the Store listing (section 4.1):
+   [ ] App icon            512 x 512 PNG
+   [ ] Feature graphic     1024 x 500 PNG/JPG
+   [ ] Phone screenshots   >= 2  (screenshot the running app)
+   [ ] (optional) tablet screenshots
+   [ ] Short description    text, <= 80 chars
+   [ ] Full description     text, <= 4000 chars
+
+ FORMS / TEXT you must supply (sections 2 & 4):
+   [ ] Privacy policy URL         (host on the VPS, e.g. /privacy)
+   [ ] Account-deletion URL/email
+   [ ] Reviewer test credentials  (v104-paid@mrsales.demo / TestPass2026)
+   [ ] Data safety answers
+   [ ] Content rating questionnaire answers
+   [ ] Target audience / countries
+
+ KEEP SAFE, OFFLINE - never upload these anywhere, never commit them:
+   [ ] mobile_app/android/upload-keystore.jks      <-- back up x2
+   [ ] mobile_app/android/key.properties  (its passwords)
+   [ ] the SHA-1 above (handy for Google API console / Firebase later)
+
+ DO **NOT** upload to Play Console:
+   - source code, .apk files, the keystore, key.properties, .env files,
+     the FastAPI backend - none of that goes to Google. Play only ever
+     receives the .aab + the listing assets/forms above.
+
+
+===============================================================================
+ PART B -- HOSTINGER VPS  (FastAPI backend + Postgres + Redis)
+===============================================================================
+
+The Android app is just a client. It needs the backend reachable at a real
+HTTPS domain. High-level steps - adapt to how you have the VPS set up.
+
+-------------------------------------------------------------------------------
+ B.1  DNS
+-------------------------------------------------------------------------------
+   - In your domain registrar (or Hostinger's DNS panel) point a record at
+     the VPS IP:
+         api.YOURDOMAIN.com     A     <VPS_IP>
+     (and optionally  YOURDOMAIN.com / www  for a landing + privacy page)
+   - Wait for propagation (dig api.YOURDOMAIN.com).
+
+-------------------------------------------------------------------------------
+ B.2  Get the code onto the VPS
+-------------------------------------------------------------------------------
+   ssh root@<VPS_IP>
+   apt update && apt install -y git docker.io docker-compose-plugin nginx \
+       certbot python3-certbot-nginx
+   git clone <your repo>  /opt/mrsales      # or scp the project up
+   cd /opt/mrsales
+
+-------------------------------------------------------------------------------
+ B.3  Environment file
+-------------------------------------------------------------------------------
+   - Copy .env.example (or the existing .env) and set REAL values:
+       * a strong POSTGRES_PASSWORD
+       * SECRET_KEY / JWT secret - a fresh random 64-char string
+       * CORS_ALLOW_ORIGINS - include the app's web origin if you serve a
+         web build, otherwise the mobile app does not need CORS
+       * LLM_PROVIDER / API keys as needed
+       * DATABASE_URL / REDIS_URL - keep the in-compose hostnames (db, redis)
+   - NEVER commit this file. chmod 600 .env
+
+-------------------------------------------------------------------------------
+ B.4  Bring up the stack
+-------------------------------------------------------------------------------
+   docker compose -p mrsales up -d db redis
+   # wait for db healthy, then run migrations:
+   docker compose -p mrsales run --rm api alembic upgrade head
+   docker compose -p mrsales up -d api
+   docker compose -p mrsales ps        # all healthy?
+   curl http://127.0.0.1:8000/docs     # FastAPI up locally on the VPS
+
+   NOTE: the repo's docker-compose.yml has a local dev port remap for redis
+   (63790) added on the Windows dev machine. On the VPS you can leave it or
+   set it back to the default - it only matters if something else uses the
+   port.
+
+-------------------------------------------------------------------------------
+ B.5  Nginx reverse proxy + HTTPS
+-------------------------------------------------------------------------------
+   /etc/nginx/sites-available/mrsales-api :
+
+     server {
+         listen 80;
+         server_name api.YOURDOMAIN.com;
+         location / {
+             proxy_pass         http://127.0.0.1:8000;
+             proxy_set_header   Host              $host;
+             proxy_set_header   X-Real-IP         $remote_addr;
+             proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
+             proxy_set_header   X-Forwarded-Proto $scheme;
+         }
+     }
+
+   ln -s /etc/nginx/sites-available/mrsales-api /etc/nginx/sites-enabled/
+   nginx -t && systemctl reload nginx
+   certbot --nginx -d api.YOURDOMAIN.com      # issues + auto-renews TLS
+
+   Now  https://api.YOURDOMAIN.com/api/v1/...  is live.
+
+-------------------------------------------------------------------------------
+ B.6  Point the app at it
+-------------------------------------------------------------------------------
+   - Rebuild the .aab (PART A section 5) with:
+       --dart-define=API_BASE_URL=https://api.YOURDOMAIN.com/api/v1
+     OR edit _prodBaseUrl in lib/api/api_config.dart.
+   - Upload the new .aab (bump versionCode).
+
+-------------------------------------------------------------------------------
+ B.7  Hardening (do before real users)
+-------------------------------------------------------------------------------
+   [ ] ufw: allow 22, 80, 443 only; deny the raw 8000/5432/6379 from outside
+   [ ] disable postgres/redis host port publishing in docker-compose on the
+       VPS (keep them on the internal compose network only)
+   [ ] set up automated Postgres backups (pg_dump cron -> off-box storage)
+   [ ] set container restart: unless-stopped
+   [ ] fail2ban on ssh; ssh key auth only, no root password login
+   [ ] keep .env, keystore, and DB dumps OFF the repo and OFF any public dir
+
+
+===============================================================================
+ QUICK CHECKLIST
+===============================================================================
+ Play Console (Android):
+   [ ] Developer account created + verified (USD 25 paid)
+   [ ] App created in Console (name: Mr.Sales)
+   [ ] Play App Signing accepted
+   [ ] Store listing assets uploaded (icon, feature graphic, screenshots,
+       descriptions)
+   [ ] App content forms all green (privacy, data safety, content rating,
+       target audience, app access with test login)
+   [ ] pubspec version bumped
+   [ ] api_config.dart / --dart-define points at the real HTTPS VPS URL
+   [ ] app-release.aab built and uploaded to Internal testing
+   [ ] promoted to Production after the VPS backend is confirmed live
+   [ ] upload-keystore.jks + key.properties backed up offline x2
+
+ Hostinger VPS (backend):
+   [ ] DNS A record  api.YOURDOMAIN.com -> VPS IP
+   [ ] .env filled with real secrets
+   [ ] docker compose up + alembic upgrade head
+   [ ] nginx reverse proxy + certbot HTTPS
+   [ ] firewall: only 22/80/443 open; db/redis not publicly exposed
+   [ ] backups + restart policy
+
+===============================================================================

@@ -212,12 +212,21 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               // Customer nav has no slide-bar drawer (store-only, see
-              // StoreDashboard) - this spot now just shows the brand mark.
+              // StoreDashboard) - this spot just shows the brand wordmark.
               Container(
-                width: 45,
                 height: 45,
-                alignment: Alignment.center,
-                child: const Icon(LazaIcons.laza_logo, size: 20),
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Mr.Sales',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
+                    color: context.theme.brightness == Brightness.dark
+                        ? Colors.white
+                        : Colors.black,
+                  ),
+                ),
               ),
               Consumer<CartState>(
                 builder: (context, cart, _) => InkWell(
