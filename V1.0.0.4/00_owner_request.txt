@@ -1,0 +1,32 @@
+updates needed on the current version: 
+
+1- voice is not working at any part of the app, make it all working you have my api in your .env files, use the same api, and the return the output as a voice as well. 
+
+2- we need to add a button in the sidebar of the stors, we need to add a button named (compaigns) and all what it will have is a form 
+this form shall have below questions: 
+   1- which prodcuts you want to make the add for? (store can choose his own prodcuts)
+   2- what is your daily budget?
+   3- what is your targeted audiance? add a place holder
+   4- how many days this add shall be running. 
+   5- your api key of business meta.
+   6- Facebook page name or URL
+   7- instagram page name or URL
+   8- tiktok page name or URL
+   9- what's app business number
+
+
+3- also we will need to make a change in the slidebar - we want the customer of the free tier to have visability only on Products - discounts - locations - subscriptions
+while all paid tier will have access to the rest of features. 
+
+4- we want to add a button names ( create orders): this button will allow the store to create their own orders, a reference photo in the same directory with the name "create order"
+when you click on this tab, it shall take you to the reference image.
+also when the employee click create the order and clicks on (go to payment button) it shall take the employee to a page where we will have all 3 options available, pay cash, pay via Card, pay via local wallets (insta, voda)
+ if employee chose (cash) the order is done, a receipt is created, the order amount will be added to the store amount pool, and the order itself will be deducted from the store current inventory.
+so that stores will always have an updated inventory for the weekly check, also so that we can notify them when an item is critically low or about to finish, or when we need to make an order for a certain item from a certain supplier. 
+
+keep the whole version 2 paused for now. 
+remember (updat your memory files to know where are we standing right now, update your config file with the needed permissions. 
+and finally prompt engineer the input for yourself and change this folder structure if needed to orgnaize your steps.
+take a look at the project files first to know what is needed before moving a head with the code. 
+
+

@@ -26,7 +26,9 @@ from app.schemas.store import (
     StoreUserResponse,
     StoreUserRoleChangeRequest,
 )
+from app.schemas.subscription import EntitlementsResponse
 from app.services.store_service import StoreService
+from app.services.subscription_service import SubscriptionService
 
 router = APIRouter(prefix="/stores", tags=["stores"], responses=ERROR_RESPONSES)
 
@@ -35,7 +37,14 @@ def get_store_service(session: DbSession) -> StoreService:
     return StoreService(session)
 
 
+def get_subscription_service(session: DbSession) -> SubscriptionService:
+    return SubscriptionService(session)
+
+
 StoreServiceDep = Annotated[StoreService, Depends(get_store_service)]
+SubscriptionServiceDep = Annotated[
+    SubscriptionService, Depends(get_subscription_service)
+]
 
 
 # --- public read path --------------------------------------------------
@@ -76,6 +85,29 @@ async def get_public_store(store_id: UUID, service: StoreServiceDep) -> dict:
 async def get_own_store(service: StoreServiceDep, auth: StoreAuth) -> dict:
     store = await service.get_own_store(auth)
     return ok(StoreResponse.model_validate(store))
+
+
+@router.get(
+    "/me/entitlements",
+    response_model=SuccessResponse[EntitlementsResponse],
+    summary="Get the caller's store's subscription tier and unlocked features",
+    description=(
+        "`tier` is derived, never stored: PAID when the store has a live "
+        "subscription, FREE otherwise. `features` is the allow-list of "
+        "store-drawer feature keys the client uses to hide tiles; paid "
+        "endpoints enforce the same list server-side."
+    ),
+)
+async def get_own_store_entitlements(
+    subscriptions: SubscriptionServiceDep, auth: StoreAuth
+) -> dict:
+    tier, features = await subscriptions.get_entitlements(auth)
+    return ok(
+        EntitlementsResponse(
+            tier=tier,
+            features=sorted(f.value for f in features),
+        )
+    )
 
 
 @router.patch(

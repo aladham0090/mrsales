@@ -44,6 +44,25 @@ class TopProductEntry(BaseModel):
     revenue: Decimal
 
 
+class PosSalesSummary(BaseModel):
+    """In-store point-of-sale totals for the same window (V1.0.0.5).
+
+    A separate block from `summary` (customer online orders) so a store owner
+    sees both channels without either number contaminating the other.
+    `revenue` counts COMPLETED POS orders only; `voided_count` /
+    `voided_total` are the reversed sales in the window. `cash_pool_balance`
+    is the all-time SUM of the store cash-movement ledger (a running balance,
+    not a period figure).
+    """
+
+    order_count: int
+    revenue: Decimal
+    voided_count: int
+    voided_total: Decimal
+    cash_pool_balance: Decimal
+    currency: str
+
+
 class SalesDashboardResponse(BaseModel):
     """One call, everything a store owner's dashboard needs (Section 50)."""
 
@@ -51,6 +70,8 @@ class SalesDashboardResponse(BaseModel):
     status_breakdown: list[StatusBreakdownEntry]
     top_products: list[TopProductEntry]
     distinct_customers: int
+    #: In-store POS sales for the same window (V1.0.0.5).
+    pos: PosSalesSummary
 
 
 class RevenuePoint(BaseModel):

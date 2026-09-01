@@ -6,6 +6,7 @@ autogeneration and for test-time table creation.
 
 from app.database.base import Base
 from app.models.audit_log import AuditLog
+from app.models.campaign import Campaign, CampaignProduct
 from app.models.chat_message import ChatMessage
 from app.models.chat_session import ChatSession
 from app.models.customer import Customer
@@ -13,9 +14,13 @@ from app.models.delivery import StoreDeliverySettings
 from app.models.discount import Discount, SessionDiscountStep
 from app.models.location import StoreLocation
 from app.models.order import Order
+from app.models.order_dispatch import OrderDispatch
 from app.models.order_item import OrderItem
 from app.models.owner_chat import OwnerChatMessage, OwnerChatSession
+from app.models.pos_order import PosOrder, PosOrderItem
+from app.models.pos_shift import PosShift
 from app.models.product import Product, ProductImage
+from app.models.store_cash_movement import StoreCashMovement
 from app.models.purchase_order import (
     PurchaseOrder,
     PurchaseOrderItem,
@@ -31,14 +36,20 @@ from app.models.user import User
 __all__ = [
     "Base",
     "AuditLog",
+    "Campaign",
+    "CampaignProduct",
     "ChatMessage",
     "ChatSession",
     "Customer",
     "Discount",
     "Order",
+    "OrderDispatch",
     "OrderItem",
     "OwnerChatMessage",
     "OwnerChatSession",
+    "PosOrder",
+    "PosOrderItem",
+    "PosShift",
     "Product",
     "ProductImage",
     "ProductSupplier",
@@ -48,6 +59,7 @@ __all__ = [
     "SessionDiscountStep",
     "StockMovement",
     "Store",
+    "StoreCashMovement",
     "StoreDeliverySettings",
     "StoreLocation",
     "StoreUser",

@@ -3,6 +3,7 @@ import 'package:mr_sales/api/api_client.dart';
 import 'package:mr_sales/api/api_exception.dart';
 import 'package:mr_sales/api/auth_api.dart';
 import 'package:mr_sales/api/auth_storage.dart';
+import 'package:mr_sales/api/entitlements_api.dart';
 
 enum AuthStatus { unknown, signedOut, customer, store }
 
@@ -23,8 +24,19 @@ class AuthState extends ChangeNotifier {
   final ApiClient _client = ApiClient();
   final AuthStorage _storage = AuthStorage();
   late final AuthApi authApi = AuthApi(_client);
+  late final EntitlementsApi _entitlementsApi = EntitlementsApi(_client);
 
   ApiClient get client => _client;
+
+  /// The signed-in store's subscription tier + unlocked drawer features.
+  /// Free-tier fallback until [refreshStoreEntitlements] first succeeds, so
+  /// paid tiles stay hidden rather than flashing in. Only meaningful while
+  /// [status] is [AuthStatus.store].
+  StoreEntitlements _storeEntitlements = StoreEntitlements.freeFallback();
+  StoreEntitlements get storeEntitlements => _storeEntitlements;
+
+  /// Convenience for widgets: does the current store tier unlock [feature]?
+  bool storeCan(String feature) => _storeEntitlements.can(feature);
 
   AuthStatus _status = AuthStatus.unknown;
   AuthStatus get status => _status;
@@ -58,6 +70,22 @@ class AuthState extends ChangeNotifier {
     } else {
       _storeName = displayName;
       _status = AuthStatus.store;
+    }
+    notifyListeners();
+    if (_status == AuthStatus.store) {
+      await refreshStoreEntitlements();
+    }
+  }
+
+  /// Fetches the store's tier + feature entitlements. Called after any store
+  /// sign-in/registration and on restore. A failure keeps the free-tier
+  /// fallback rather than throwing — the drawer just shows fewer tiles.
+  Future<void> refreshStoreEntitlements() async {
+    if (_status != AuthStatus.store) return;
+    try {
+      _storeEntitlements = await _entitlementsApi.fetch();
+    } catch (_) {
+      _storeEntitlements = StoreEntitlements.freeFallback();
     }
     notifyListeners();
   }
@@ -121,6 +149,7 @@ class AuthState extends ChangeNotifier {
     );
     _storeName = result.storeName;
     _status = AuthStatus.store;
+    await refreshStoreEntitlements();
   });
 
   Future<bool> loginStore({
@@ -141,6 +170,7 @@ class AuthState extends ChangeNotifier {
     );
     _storeName = result.storeName;
     _status = AuthStatus.store;
+    await refreshStoreEntitlements();
   });
 
   /// Keeps the drawer/dashboard header in sync after the store renames
@@ -179,6 +209,7 @@ class AuthState extends ChangeNotifier {
     await _storage.clear();
     _customerFirstName = null;
     _storeName = null;
+    _storeEntitlements = StoreEntitlements.freeFallback();
     _status = AuthStatus.signedOut;
     notifyListeners();
   }

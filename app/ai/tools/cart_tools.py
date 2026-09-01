@@ -127,6 +127,9 @@ class PlaceOrderTool(Tool):
             status=order.status.value,
             total=str(order.total),
             currency=order.currency,
+            # V1.0.0.5: a delivery order is sent straight to the store's
+            # delivery agents, so the agent can tell the customer that.
+            sent_to_delivery=bool(args.delivery_requested),
         )
 
 

@@ -41,6 +41,7 @@ from app.schemas.order import OrderCreateRequest
 from app.services.customer_service import CustomerService
 from app.services.discount_service import DiscountService
 from app.services.inventory_service import InventoryService, StockLine
+from app.services.order_dispatch_service import OrderDispatchService
 from app.services.pricing_service import PricingService
 from app.services.store_service import StoreService
 
@@ -79,6 +80,7 @@ class OrderService:
         self._stores = StoreService(session)
         self._customers = CustomerService(session)
         self._inventory = InventoryService(session)
+        self._dispatch = OrderDispatchService(session)
 
     # --- creation (Section 16 / 32 / 47) -------------------------------------
 
@@ -198,6 +200,14 @@ class OrderService:
             },
             ip_address=ip_address,
         )
+
+        # V1.0.0.5: a delivery order is handed straight to the store's
+        # delivery agents as a PENDING dispatch, in this same transaction.
+        if payload.delivery_requested:
+            await self._dispatch.create_for_order(
+                order, actor_user_id=auth.user_id, ip_address=ip_address
+            )
+
         await self._session.commit()
         return order
 

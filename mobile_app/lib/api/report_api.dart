@@ -61,12 +61,43 @@ class TopProductEntry {
   final double revenue;
 }
 
+/// In-store point-of-sale totals for the same window (V1.0.0.5). Mirrors
+/// `PosSalesSummary` in `app/schemas/report.py`. Kept separate from
+/// [SalesSummary] (online orders) so the two channels never mix.
+class PosSalesSummary {
+  PosSalesSummary({
+    required this.orderCount,
+    required this.revenue,
+    required this.voidedCount,
+    required this.voidedTotal,
+    required this.cashPoolBalance,
+    required this.currency,
+  });
+
+  factory PosSalesSummary.fromJson(Map<String, dynamic> json) => PosSalesSummary(
+        orderCount: json['order_count'] as int,
+        revenue: double.parse(json['revenue'].toString()),
+        voidedCount: json['voided_count'] as int,
+        voidedTotal: double.parse(json['voided_total'].toString()),
+        cashPoolBalance: double.parse(json['cash_pool_balance'].toString()),
+        currency: json['currency'] as String,
+      );
+
+  final int orderCount;
+  final double revenue;
+  final int voidedCount;
+  final double voidedTotal;
+  final double cashPoolBalance;
+  final String currency;
+}
+
 class SalesDashboard {
   SalesDashboard({
     required this.summary,
     required this.statusBreakdown,
     required this.topProducts,
     required this.distinctCustomers,
+    required this.pos,
   });
 
   factory SalesDashboard.fromJson(Map<String, dynamic> json) => SalesDashboard(
@@ -78,12 +109,14 @@ class SalesDashboard {
         .map((e) => TopProductEntry.fromJson(e as Map<String, dynamic>))
         .toList(),
     distinctCustomers: json['distinct_customers'] as int,
+    pos: PosSalesSummary.fromJson(json['pos'] as Map<String, dynamic>),
   );
 
   final SalesSummary summary;
   final List<StatusBreakdownEntry> statusBreakdown;
   final List<TopProductEntry> topProducts;
   final int distinctCustomers;
+  final PosSalesSummary pos;
 }
 
 class RevenuePoint {

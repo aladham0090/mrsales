@@ -13,7 +13,8 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.enums import AuditAction, SubscriptionStatus
+from app.core.entitlements import StoreFeature, features_for_tier
+from app.core.enums import AuditAction, StoreTier, SubscriptionStatus
 from app.core.exceptions import BusinessRuleException, NotFoundException
 from app.core.security import AuthContext
 from app.models.subscription import Subscription, SubscriptionPlan
@@ -52,6 +53,24 @@ class SubscriptionService:
         self, auth: AuthContext
     ) -> Subscription | None:
         return await self._subscriptions.get_current(auth.require_store_id())
+
+    # --- tier / entitlements (V1.0.0.4) ------------------------------------
+
+    async def get_effective_tier(self, auth: AuthContext) -> StoreTier:
+        """PAID when the store has a live (ACTIVE/TRIALING, in-window)
+        subscription; FREE otherwise. This is the single definition of
+        "free" — there is no `tier` column on the plan."""
+        current = await self._subscriptions.get_current(auth.require_store_id())
+        return StoreTier.PAID if current is not None else StoreTier.FREE
+
+    async def get_entitlements(
+        self, auth: AuthContext
+    ) -> tuple[StoreTier, frozenset[StoreFeature]]:
+        """The tier plus the set of store-drawer features it unlocks — what
+        `GET /stores/me/entitlements` returns and what the paid-feature guard
+        checks against."""
+        tier = await self.get_effective_tier(auth)
+        return tier, features_for_tier(tier)
 
     async def list_for_own_store(
         self, auth: AuthContext, *, limit: int = 50, offset: int = 0

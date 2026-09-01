@@ -17,7 +17,12 @@ from app.core.config import settings
 from app.core.enums import OrderStatus
 from app.core.security import AuthContext
 from app.repositories.order_repository import OrderRepository
+from app.repositories.pos_order_repository import (
+    PosOrderRepository,
+    StoreCashMovementRepository,
+)
 from app.schemas.report import (
+    PosSalesSummary,
     RevenuePoint,
     RevenueTimeseriesResponse,
     SalesDashboardResponse,
@@ -40,6 +45,8 @@ class ReportService:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
         self._orders = OrderRepository(session)
+        self._pos = PosOrderRepository(session)
+        self._cash = StoreCashMovementRepository(session)
 
     async def sales_dashboard(
         self,
@@ -62,6 +69,12 @@ class ReportService:
         distinct_customers = await self._orders.distinct_customer_count(
             store_id, start=start, end=end
         )
+
+        # V1.0.0.5: in-store POS sales for the same window, plus the running
+        # cash-pool balance. A separate block so the online-order numbers
+        # above are unchanged.
+        pos_row = await self._pos.window_summary(store_id, start=start, end=end)
+        pos_pool = await self._cash.pool_balance(store_id)
 
         return SalesDashboardResponse(
             summary=SalesSummaryResponse(
@@ -86,6 +99,14 @@ class ReportService:
                 for row in top_product_rows
             ],
             distinct_customers=distinct_customers,
+            pos=PosSalesSummary(
+                order_count=pos_row["order_count"],
+                revenue=pos_row["revenue"],
+                voided_count=pos_row["voided_count"],
+                voided_total=pos_row["voided_total"],
+                cash_pool_balance=pos_pool or 0,
+                currency=pos_row["currency"] or settings.default_currency,
+            ),
         )
 
     async def revenue_timeseries(

@@ -6,14 +6,18 @@ from fastapi import APIRouter
 
 from app.api.v1 import (
     auth_routes,
+    campaign_routes,
     chat_routes,
     customer_routes,
     delivery_routes,
     discount_routes,
     inventory_routes,
     location_routes,
+    order_dispatch_routes,
     order_routes,
     owner_chat_routes,
+    pos_order_routes,
+    pos_shift_routes,
     pricing_routes,
     product_routes,
     purchase_order_routes,
@@ -25,14 +29,18 @@ from app.api.v1 import (
 
 api_router = APIRouter()
 api_router.include_router(auth_routes.router)
+api_router.include_router(campaign_routes.router)
 api_router.include_router(chat_routes.router)
 api_router.include_router(customer_routes.router)
 api_router.include_router(delivery_routes.router)
 api_router.include_router(discount_routes.router)
 api_router.include_router(inventory_routes.router)
 api_router.include_router(location_routes.router)
+api_router.include_router(order_dispatch_routes.router)
 api_router.include_router(order_routes.router)
 api_router.include_router(owner_chat_routes.router)
+api_router.include_router(pos_order_routes.router)
+api_router.include_router(pos_shift_routes.router)
 api_router.include_router(pricing_routes.router)
 api_router.include_router(product_routes.router)
 api_router.include_router(purchase_order_routes.router)

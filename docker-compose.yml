@@ -18,7 +18,10 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-      - "56379:6379"
+      # Host mapping only. 56379 is inside a Windows reserved-port range
+      # (56304-56403, WSL/Hyper-V), so Docker can't bind it on this host.
+      # The api container still reaches redis internally on redis:6379.
+      - "63790:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 3s

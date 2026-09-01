@@ -8,7 +8,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.core.enums import SubscriptionStatus
+from app.core.enums import StoreTier, SubscriptionStatus
 
 
 class SubscribeRequest(BaseModel):
@@ -45,3 +45,16 @@ class SubscriptionResponse(BaseModel):
     start_at: datetime
     end_at: datetime | None
     renewal_at: datetime | None
+
+
+class EntitlementsResponse(BaseModel):
+    """What `GET /stores/me/entitlements` returns (V1.0.0.4).
+
+    `tier` is derived, never stored: PAID when the store has a live
+    subscription, FREE otherwise. `features` is the allow-list of
+    store-drawer feature keys the client uses to hide tiles; the server also
+    enforces it on the endpoints themselves.
+    """
+
+    tier: StoreTier
+    features: list[str]

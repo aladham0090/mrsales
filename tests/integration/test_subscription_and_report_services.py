@@ -137,6 +137,55 @@ async def test_sales_dashboard_currency_falls_back_when_no_orders(
 
     assert dashboard.summary.order_count == 0
     assert dashboard.summary.currency == "EGP"
+    # V1.0.0.5: the POS block is always present, zeroed when there are no
+    # in-store sales.
+    assert dashboard.pos.order_count == 0
+    assert dashboard.pos.revenue == Decimal("0")
+    assert dashboard.pos.cash_pool_balance == Decimal("0")
+
+
+async def test_sales_dashboard_includes_pos_sales_separately(
+    db_session, store_factory, product_factory
+):
+    """A cash POS sale shows in `dashboard.pos`, never in `dashboard.summary`
+    (customer online orders only); a void reverses it."""
+    import uuid as _uuid
+
+    from app.core.enums import PaymentMethod
+    from app.schemas.pos_order import PosOrderCreateRequest
+    from app.services.pos_order_service import PosOrderService
+
+    user, store, membership = await store_factory()
+    auth = make_store_auth(user, store, membership)
+    p = await product_factory(
+        store.id, name="Till item", price=Decimal("60.00"),
+        stock_quantity=Decimal("50"),
+    )
+    pos = PosOrderService(db_session)
+
+    def _req(*lines):
+        return PosOrderCreateRequest(
+            items=[CartLineInput(product_id=pid, quantity=q) for pid, q in lines],
+            payment_method=PaymentMethod.CASH,
+            idempotency_key=str(_uuid.uuid4()),
+        )
+
+    o1, _ = await pos.create(auth, _req((p.id, 2)))   # 120
+    o2, _ = await pos.create(auth, _req((p.id, 1)))   # 60
+    await pos.void(auth, o2.id)
+
+    dashboard = await ReportService(db_session).sales_dashboard(auth)
+
+    # Online-order summary is untouched by POS activity.
+    assert dashboard.summary.order_count == 0
+    assert dashboard.summary.revenue == Decimal("0")
+    # POS block: one completed sale (o1), one void (o2).
+    assert dashboard.pos.order_count == 1
+    assert dashboard.pos.revenue == Decimal("120.00")
+    assert dashboard.pos.voided_count == 1
+    assert dashboard.pos.voided_total == Decimal("60.00")
+    # Cash pool = 120 in (o1) + 60 in (o2) - 60 out (void) = 120.
+    assert dashboard.pos.cash_pool_balance == Decimal("120.00")
 
 
 async def test_sales_dashboard_excludes_cancelled_orders_from_revenue(

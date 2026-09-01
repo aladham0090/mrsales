@@ -277,6 +277,67 @@ class _StoreReportsScreenState extends State<StoreReportsScreen> {
                         ],
                       ),
                       const SizedBox(height: 22),
+                      Text('In-store sales (POS)',
+                          style: AppTheme.headlineSmall.copyWith(color: ink, fontSize: 16)),
+                      const SizedBox(height: 4),
+                      Text('Walk-in orders rung up on the Create Order screen.',
+                          style: TextStyle(fontSize: 12, color: inkFaint)),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _KpiCard(
+                              label: 'POS revenue',
+                              value:
+                                  '${dashboard.pos.revenue.toStringAsFixed(2)} ${dashboard.pos.currency}',
+                              surface: surface,
+                              line: line,
+                              ink: ink,
+                              inkFaint: inkFaint,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _KpiCard(
+                              label: 'POS orders',
+                              value: '${dashboard.pos.orderCount}',
+                              surface: surface,
+                              line: line,
+                              ink: ink,
+                              inkFaint: inkFaint,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _KpiCard(
+                              label: 'Cash pool (all-time)',
+                              value:
+                                  '${dashboard.pos.cashPoolBalance.toStringAsFixed(2)} ${dashboard.pos.currency}',
+                              surface: surface,
+                              line: line,
+                              ink: ink,
+                              inkFaint: inkFaint,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _KpiCard(
+                              label: 'Voided (this range)',
+                              value:
+                                  '${dashboard.pos.voidedCount} · ${dashboard.pos.voidedTotal.toStringAsFixed(2)} ${dashboard.pos.currency}',
+                              surface: surface,
+                              line: line,
+                              ink: ink,
+                              inkFaint: inkFaint,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 22),
                       Text('Revenue', style: AppTheme.headlineSmall.copyWith(color: ink, fontSize: 16)),
                       const SizedBox(height: 12),
                       Container(

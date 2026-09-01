@@ -309,6 +309,41 @@ async def subscription_plan_factory(db_session):
 
 
 @pytest_asyncio.fixture
+async def paid_subscription_factory(db_session):
+    """Give a store a live (TRIALING, in-window) subscription so it counts as
+    the PAID tier for entitlement checks (V1.0.0.4)."""
+    from datetime import timedelta
+
+    from app.core.enums import SubscriptionStatus
+    from app.models.subscription import Subscription
+
+    async def _make(store_id: uuid.UUID, *, plan_code: str | None = None):
+        plan = SubscriptionPlan(
+            code=plan_code or f"paid-{uuid.uuid4().hex[:8]}",
+            name="Paid",
+            price=Decimal("499.00"),
+            billing_period_days=30,
+            is_active=True,
+        )
+        db_session.add(plan)
+        await db_session.flush()
+        now = datetime.now(timezone.utc)
+        subscription = Subscription(
+            store_id=store_id,
+            plan_id=plan.id,
+            status=SubscriptionStatus.TRIALING,
+            start_at=now - timedelta(days=1),
+            end_at=now + timedelta(days=29),
+            renewal_at=now + timedelta(days=29),
+        )
+        db_session.add(subscription)
+        await db_session.commit()
+        return subscription
+
+    return _make
+
+
+@pytest_asyncio.fixture
 async def chat_session_factory(db_session):
     async def _make(customer_id: uuid.UUID) -> ChatSession:
         now = datetime.now(timezone.utc)

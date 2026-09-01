@@ -22,11 +22,17 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import ForbiddenException, UnauthorizedException
+from app.core.entitlements import StoreFeature, tier_allows
+from app.core.exceptions import (
+    ForbiddenException,
+    SubscriptionRequiredException,
+    UnauthorizedException,
+)
 from app.core.permissions import WRITE_PERMISSIONS, Permission
 from app.core.security import AuthContext, auth_context_from_token
 from app.database.session import get_db_session
 from app.repositories.store_repository import StoreRepository
+from app.services.subscription_service import SubscriptionService
 from app.services.token_service import TokenRevocationService
 
 # auto_error=False so a missing header raises our own enveloped 401 rather than
@@ -144,6 +150,59 @@ def require_permission(
             )
         if permission in WRITE_PERMISSIONS:
             await _assert_store_active(session, auth.require_store_id())
+        return auth
+
+    return _dependency
+
+
+def require_paid_feature(
+    feature: StoreFeature,
+) -> Callable[..., Awaitable[AuthContext]]:
+    """Dependency factory: the caller's store must be on a tier that unlocks
+    `feature` (V1.0.0.4). A FREE-tier store hitting a paid endpoint gets a
+    403 with code `SUBSCRIPTION_REQUIRED`.
+
+    This only checks the tier. Pair it with `require_permission` on the same
+    route (as a separate dependency) so the role is verified too.
+    """
+
+    async def _dependency(auth: StoreAuth, session: DbSession) -> AuthContext:
+        tier = await SubscriptionService(session).get_effective_tier(auth)
+        if not tier_allows(tier, feature):
+            raise SubscriptionRequiredException(
+                "This feature is only available on a paid plan",
+                details={"feature": feature.value, "tier": tier.value},
+            )
+        return auth
+
+    return _dependency
+
+
+def require_permission_and_paid_feature(
+    permission: Permission, feature: StoreFeature
+) -> Callable[..., Awaitable[AuthContext]]:
+    """One dependency that enforces the role first, then the paid tier.
+
+    Order matters for the error the caller sees: a store employee gets 403
+    `PERMISSION_DENIED` (their role is the problem, not the plan); an
+    owner/manager on the free tier gets 403 `SUBSCRIPTION_REQUIRED`.
+    """
+
+    async def _dependency(auth: StoreAuth, session: DbSession) -> AuthContext:
+        if not auth.has_permission(permission):
+            raise ForbiddenException(
+                "Your role does not allow this action",
+                error_code="PERMISSION_DENIED",
+                details={"required_permission": permission.value},
+            )
+        if permission in WRITE_PERMISSIONS:
+            await _assert_store_active(session, auth.require_store_id())
+        tier = await SubscriptionService(session).get_effective_tier(auth)
+        if not tier_allows(tier, feature):
+            raise SubscriptionRequiredException(
+                "This feature is only available on a paid plan",
+                details={"feature": feature.value, "tier": tier.value},
+            )
         return auth
 
     return _dependency

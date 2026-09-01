@@ -10,6 +10,10 @@ class Role(StrEnum):
     STORE_OWNER = "STORE_OWNER"
     STORE_MANAGER = "STORE_MANAGER"
     STORE_EMPLOYEE = "STORE_EMPLOYEE"
+    # V1.0.0.5: a courier attached to one store. Lowest store-side tier — it
+    # is deliberately NOT a superset of STORE_EMPLOYEE (no product/POS access);
+    # it only sees and works the store's delivery dispatch queue.
+    STORE_DELIVERY_AGENT = "STORE_DELIVERY_AGENT"
     CUSTOMER = "CUSTOMER"
 
 
@@ -66,6 +70,101 @@ class OrderStatus(StrEnum):
     DELIVERED = "DELIVERED"
     CANCELLED = "CANCELLED"
     FAILED = "FAILED"
+
+
+class StoreTier(StrEnum):
+    """Effective subscription tier of a store (V1.0.0.4).
+
+    Not a stored column: derived by ``SubscriptionService.get_effective_tier``
+    — a store with no live (ACTIVE/TRIALING, in-window) subscription is FREE,
+    otherwise PAID. Gates which store-drawer features are visible and which
+    store endpoints are callable.
+    """
+
+    FREE = "FREE"
+    PAID = "PAID"
+
+
+class CampaignStatus(StrEnum):
+    """Lifecycle of a store advertising campaign (V1.0.0.4).
+
+    DRAFT      — created, ad creative generated, not yet launched.
+    SCHEDULED  — a start date is set but it has not begun.
+    RUNNING    — currently within its run window.
+    ENDED      — run window has elapsed.
+    CANCELLED  — stopped by the store before its natural end.
+    """
+
+    DRAFT = "DRAFT"
+    SCHEDULED = "SCHEDULED"
+    RUNNING = "RUNNING"
+    ENDED = "ENDED"
+    CANCELLED = "CANCELLED"
+
+
+class PosOrderStatus(StrEnum):
+    """In-store point-of-sale order lifecycle (V1.0.0.4).
+
+    Distinct from `OrderStatus` — a POS sale never enters the delivery state
+    machine. PENDING covers a card order sitting on the (stub) payment page;
+    a cash or wallet order goes straight to COMPLETED on confirm. VOIDED is a
+    completed sale reversed by the store (compensating cash movement + restock).
+    """
+
+    PENDING = "PENDING"
+    COMPLETED = "COMPLETED"
+    VOIDED = "VOIDED"
+
+
+class PaymentMethod(StrEnum):
+    """How an in-store POS order was (or will be) paid (V1.0.0.4)."""
+
+    CASH = "CASH"
+    CARD = "CARD"
+    WALLET_INSTAPAY = "WALLET_INSTAPAY"
+    WALLET_VODAFONE = "WALLET_VODAFONE"
+
+
+class CashMovementDirection(StrEnum):
+    IN = "IN"
+    OUT = "OUT"
+
+
+class CashMovementSource(StrEnum):
+    """What produced a `store_cash_movements` row (V1.0.0.4)."""
+
+    POS_SALE = "POS_SALE"
+    POS_VOID = "POS_VOID"
+
+
+class ShiftStatus(StrEnum):
+    """An employee point-of-sale shift (V1.0.0.5).
+
+    RUNNING — opened from the Create Order screen, still counting.
+    ENDED   — closed by the employee; the report snapshot is frozen.
+    """
+
+    RUNNING = "RUNNING"
+    ENDED = "ENDED"
+
+
+class DispatchStatus(StrEnum):
+    """Lifecycle of a delivery dispatch handed to a store's couriers
+    (V1.0.0.5). A dispatch is created automatically when a customer places a
+    delivery order.
+
+    PENDING    — created, on the store's queue, unclaimed.
+    CLAIMED    — a delivery agent has taken it.
+    PICKED_UP  — the agent has the goods and is en route.
+    DELIVERED  — handed to the customer.
+    CANCELLED  — the order was cancelled before delivery.
+    """
+
+    PENDING = "PENDING"
+    CLAIMED = "CLAIMED"
+    PICKED_UP = "PICKED_UP"
+    DELIVERED = "DELIVERED"
+    CANCELLED = "CANCELLED"
 
 
 class SubscriptionStatus(StrEnum):
@@ -136,6 +235,18 @@ class AuditAction(StrEnum):
     OWNER_CHAT_SESSION_STARTED = "OWNER_CHAT_SESSION_STARTED"
     OWNER_CHAT_SESSION_ENDED = "OWNER_CHAT_SESSION_ENDED"
     OWNER_AI_MESSAGE_HANDLED = "OWNER_AI_MESSAGE_HANDLED"
+    CAMPAIGN_CREATED = "CAMPAIGN_CREATED"
+    CAMPAIGN_UPDATED = "CAMPAIGN_UPDATED"
+    CAMPAIGN_CANCELLED = "CAMPAIGN_CANCELLED"
+    CAMPAIGN_CREATIVE_REGENERATED = "CAMPAIGN_CREATIVE_REGENERATED"
+    POS_ORDER_CREATED = "POS_ORDER_CREATED"
+    POS_ORDER_COMPLETED = "POS_ORDER_COMPLETED"
+    POS_ORDER_VOIDED = "POS_ORDER_VOIDED"
+    POS_SHIFT_OPENED = "POS_SHIFT_OPENED"
+    POS_SHIFT_CLOSED = "POS_SHIFT_CLOSED"
+    ORDER_DISPATCH_CREATED = "ORDER_DISPATCH_CREATED"
+    ORDER_DISPATCH_CLAIMED = "ORDER_DISPATCH_CLAIMED"
+    ORDER_DISPATCH_STATUS_CHANGED = "ORDER_DISPATCH_STATUS_CHANGED"
 
 
 class LLMModelRole(StrEnum):

@@ -28,7 +28,30 @@ class Permission(StrEnum):
     PURCHASE_ORDER_READ = "purchase_order:read"
     PURCHASE_ORDER_MANAGE = "purchase_order:manage"
     INVENTORY_ADJUST = "inventory:adjust"
+    # V1.0.0.4: advertising campaigns. A campaign spends the store's ad
+    # budget and carries the store's Meta credentials, so it sits with the
+    # management tier (OWNER + MANAGER), never the employee tier.
+    CAMPAIGN_MANAGE = "campaign:manage"
+    # V1.0.0.4: in-store point-of-sale order creation + cash handling. A
+    # cashier action, so it is granted from the employee tier upward.
+    POS_ORDER_CREATE = "pos_order:create"
+    # V1.0.0.5: open / close your own POS shift and read its report. Same
+    # cashier tier as POS_ORDER_CREATE.
+    POS_SHIFT_MANAGE = "pos_shift:manage"
+    # V1.0.0.5: work the store's delivery dispatch queue — see it, claim a
+    # dispatch, advance it to picked-up / delivered. Held by the dedicated
+    # delivery-agent role and by managers (who watch the board).
+    DELIVERY_DISPATCH_HANDLE = "delivery_dispatch:handle"
 
+
+# V1.0.0.5: a courier bound to one store. Deliberately NOT a superset of
+# _STORE_EMPLOYEE — it grants only what a delivery agent needs.
+_STORE_DELIVERY_AGENT: frozenset[Permission] = frozenset(
+    {
+        Permission.ORDER_READ,
+        Permission.DELIVERY_DISPATCH_HANDLE,
+    }
+)
 
 _STORE_EMPLOYEE: frozenset[Permission] = frozenset(
     {
@@ -36,6 +59,8 @@ _STORE_EMPLOYEE: frozenset[Permission] = frozenset(
         Permission.ORDER_READ,
         Permission.ORDER_UPDATE_STATUS,
         Permission.PURCHASE_ORDER_READ,
+        Permission.POS_ORDER_CREATE,
+        Permission.POS_SHIFT_MANAGE,
     }
 )
 
@@ -47,6 +72,8 @@ _STORE_MANAGER: frozenset[Permission] = _STORE_EMPLOYEE | frozenset(
         Permission.DISCOUNT_WRITE,
         Permission.REPORT_READ,
         Permission.INVENTORY_ADJUST,
+        Permission.CAMPAIGN_MANAGE,
+        Permission.DELIVERY_DISPATCH_HANDLE,
     }
 )
 
@@ -71,6 +98,7 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.STORE_OWNER: _STORE_OWNER,
     Role.STORE_MANAGER: _STORE_MANAGER,
     Role.STORE_EMPLOYEE: _STORE_EMPLOYEE,
+    Role.STORE_DELIVERY_AGENT: _STORE_DELIVERY_AGENT,
     Role.CUSTOMER: frozenset(),  # customers own no store-side permission
 }
 
@@ -89,6 +117,10 @@ WRITE_PERMISSIONS: frozenset[Permission] = frozenset(
         Permission.SUBSCRIPTION_MANAGE,
         Permission.PURCHASE_ORDER_MANAGE,
         Permission.INVENTORY_ADJUST,
+        Permission.CAMPAIGN_MANAGE,
+        Permission.POS_ORDER_CREATE,
+        Permission.POS_SHIFT_MANAGE,
+        Permission.DELIVERY_DISPATCH_HANDLE,
     }
 )
 

@@ -149,6 +149,18 @@ class AIUnavailableException(AppException):
     default_message = "The assistant is temporarily unavailable. Please try again shortly."
 
 
+class SubscriptionRequiredException(ForbiddenException):
+    """A free-tier store called a paid-plan-only endpoint (V1.0.0.4).
+
+    403 rather than 402 so the client handles it with its existing
+    permission-denied path; the distinct code lets the UI show an upgrade
+    prompt when it wants to.
+    """
+
+    error_code = "SUBSCRIPTION_REQUIRED"
+    default_message = "This feature is only available on a paid plan"
+
+
 def _error_body(code: str, message: str, details: dict[str, Any] | None = None) -> dict:
     error: dict[str, Any] = {"code": code, "message": message}
     if details:
