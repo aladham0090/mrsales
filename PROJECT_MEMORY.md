@@ -48,15 +48,22 @@ end-to-end re-run is still pending.
 ## In Progress
 
 - **Web deployment — Option 2 (same-origin API proxy, no CORS).** `mrsales.store`
-  will serve the Flutter web bundle *and* reverse-proxy `/api/` to the backend,
+  serves the Flutter web bundle *and* reverse-proxies `/api/` to the backend,
   so the web app calls its own origin and CORS never applies. Android is
-  unchanged. The app-side code change is **committed**:
-  `mobile_app/lib/api/api_config.dart` — web release builds return
-  `Uri.base.resolve('/api/v1')` (same-origin, absolute); native keeps
-  `https://api.mrsales.store/api/v1`. Remaining work is the build + upload +
-  nginx/certbot — full runbook in **`WEB_DEPLOYMENT.md`**. No web build exists
-  on the VPS and Flutter is not installed there, so the bundle is built on the
-  laptop.
+  unchanged. App-side change is committed (`api_config.dart` web release builds
+  return `Uri.base.resolve('/api/v1')`; native keeps
+  `https://api.mrsales.store/api/v1`).
+  **Web bundle is now built and committed** (`b89ba8c`): `flutter build web
+  --release` output lives in `web-dist/` (verbatim via `web-dist/.gitattributes`,
+  `.js.symbols` stripped). Verified: no `api.mrsales.store`/`CHANGEME` strings
+  in `main.dart.js`; `<title>Mr.Sales</title>`; `manifest.json`/`favicon`/
+  `icons/`/`assets/` all present (first build attempt was truncated — 24 files,
+  no `assets/`; the clean rebuild has 60). **Remaining work is VPS-only** and is
+  in **`web-dist/README.md`** (GitHub-pull variant: `git pull` + rsync into
+  `/var/www/mrsales-web`, `mrsales-web` nginx vhost, `certbot -d mrsales.store
+  -d www.mrsales.store`, split `www` → apex 301). `WEB_DEPLOYMENT.md` is the
+  scp-based companion. Flutter is not on the VPS, so future rebuilds are on the
+  laptop then re-committed to `web-dist/`.
 - **Mobile rebrand tail** (committed this session): removed the custom
   `LazaIcons` font, replaced with Material `Icons.*` across
   `drawer.dart` / `home_screen.dart` / `product_details.dart` /
@@ -65,6 +72,11 @@ end-to-end re-run is still pending.
 
 ## Recently Completed
 
+- `b89ba8c` — built the Flutter web release bundle on the laptop and committed
+  it to `web-dist/` for the VPS to `git pull`; added `web-dist/README.md`
+  (GitHub-pull deploy runbook) and `web-dist/.gitattributes` (verbatim);
+  renamed web app "mr_sales" → "Mr.Sales" in `web/index.html` + `manifest.json`.
+  No API/DB changes.
 - Refreshed `PROJECT_MEMORY.md` + added `WEB_DEPLOYMENT.md`; fixed the stale
   Windows path in the `mr-sales-memory` skill (2026-09-03).
 - Seeded the production DB with a minimal demo set; added
@@ -81,13 +93,12 @@ end-to-end re-run is still pending.
 
 ## Next Steps
 
-1. **Laptop:** `flutter build web --release`, upload `build/web/*` to the VPS
-   `/var/www/mrsales-web/` (`WEB_DEPLOYMENT.md` §1). Optionally set
-   `<title>Mr.Sales</title>` in `mobile_app/web/index.html` first.
-2. **VPS:** create the `mrsales-web` nginx vhost + `certbot -d mrsales.store -d
-   www.mrsales.store`, `www` → apex 301 (`WEB_DEPLOYMENT.md` §2).
+1. ~~Laptop: build the web bundle~~ **DONE** (`b89ba8c`, in `web-dist/`).
+2. **VPS:** follow `web-dist/README.md` — `git pull`, rsync `web-dist/` →
+   `/var/www/mrsales-web/`, create the `mrsales-web` nginx vhost, `certbot -d
+   mrsales.store -d www.mrsales.store`, split `www` → apex 301.
 3. **Verify** web and Android both work against the one backend
-   (`WEB_DEPLOYMENT.md` §3).
+   (`web-dist/README.md` "Verify" section / `WEB_DEPLOYMENT.md` §3).
 4. **Android first upload:** build the `.aab` from the current tree
    (`store.mrsales.app`, real API URL), bump `pubspec.yaml` to `1.0.0+2`,
    upload to Play **Internal testing**, then Production. Reviewer login =
