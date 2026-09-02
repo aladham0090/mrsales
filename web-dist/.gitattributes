@@ -1,0 +1,5 @@
+# The compiled web bundle must reach the VPS byte-for-byte. Never let git
+# rewrite line endings or apply text filters to anything in here.
+* -text -diff
+README.md text
+.gitattributes text
