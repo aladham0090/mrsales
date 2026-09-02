@@ -1,4 +1,4 @@
-package com.laza.laza
+package store.mrsales.app
 
 import io.flutter.embedding.android.FlutterActivity
 

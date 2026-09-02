@@ -20,7 +20,7 @@ if (hasReleaseSigning) {
 }
 
 android {
-    namespace = "com.laza.laza"
+    namespace = "store.mrsales.app"
     compileSdk = flutter.compileSdkVersion
     // Highest NDK required by any plugin (the `jni` plugin needs 28.2+).
     ndkVersion = "28.2.13676358"
@@ -36,10 +36,8 @@ android {
 
     defaultConfig {
         // NOTE: applicationId is the permanent Play Store package name and
-        // cannot be changed after the first upload. Left as-is for now per
-        // the owner; revisit before the first production upload if a real
-        // reverse-domain id is wanted.
-        applicationId = "com.laza.laza"
+        // cannot be changed after the first upload.
+        applicationId = "store.mrsales.app"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
