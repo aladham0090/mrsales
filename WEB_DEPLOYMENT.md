@@ -67,6 +67,12 @@ untouched. The Android path does not change at all.
 
  2.2  nginx vhost  /etc/nginx/sites-available/mrsales-web
 
+      NOTE (2026-09-03): this is now LIVE. The deployed config is tracked at
+      deploy/nginx/mrsales-web.conf — copy that rather than hand-retyping the
+      block below. It differs: it is post-certbot (listen 443 + TLS lines) and
+      www / plain-HTTP are split into their own 301->apex server blocks. The
+      block below is kept only as the pre-TLS starting point.
+
       server {
           server_name mrsales.store www.mrsales.store;
           root /var/www/mrsales-web;

@@ -32,6 +32,15 @@ uvicorn on `127.0.0.1:8000`, stack from `docker-compose.prod.yml` (compose
 project `mrsales`), TLS via certbot, ufw allows only 22/80/443, db/redis not
 publicly exposed, `DEBUG=false`, `/health` reports `environment=production`.
 
+**Web app is deployed and LIVE** at `https://mrsales.store` (since 2026-09-03)
+— the Flutter web bundle from `web-dist/` rsynced to `/var/www/mrsales-web`,
+served by nginx which also reverse-proxies `/api/` to `127.0.0.1:8000`
+same-origin (no CORS). `www` and all plain HTTP `301`-redirect to the apex.
+One `mrsales.store` + `www.mrsales.store` SAN cert via certbot. Android's
+`api.mrsales.store` path is untouched. The live vhosts are tracked in
+`deploy/nginx/` (`mrsales-web.conf`, `mrsales-api.conf`,
+`websocket_upgrade.conf`) — edit there, copy to the box, `nginx -t && reload`.
+
 **Production DB seeded** (2026-09-03, `scripts/seed_prod_demo.py`): 2 customers,
 1 FREE store + 1 PAID store, 5 products each, 100 units opening stock per
 product. Credentials in `WEB_DEPLOYMENT.md` §5 (all `DemoPass123!`).
@@ -47,23 +56,6 @@ end-to-end re-run is still pending.
 
 ## In Progress
 
-- **Web deployment — Option 2 (same-origin API proxy, no CORS).** `mrsales.store`
-  serves the Flutter web bundle *and* reverse-proxies `/api/` to the backend,
-  so the web app calls its own origin and CORS never applies. Android is
-  unchanged. App-side change is committed (`api_config.dart` web release builds
-  return `Uri.base.resolve('/api/v1')`; native keeps
-  `https://api.mrsales.store/api/v1`).
-  **Web bundle is now built and committed** (`b89ba8c`): `flutter build web
-  --release` output lives in `web-dist/` (verbatim via `web-dist/.gitattributes`,
-  `.js.symbols` stripped). Verified: no `api.mrsales.store`/`CHANGEME` strings
-  in `main.dart.js`; `<title>Mr.Sales</title>`; `manifest.json`/`favicon`/
-  `icons/`/`assets/` all present (first build attempt was truncated — 24 files,
-  no `assets/`; the clean rebuild has 60). **Remaining work is VPS-only** and is
-  in **`web-dist/README.md`** (GitHub-pull variant: `git pull` + rsync into
-  `/var/www/mrsales-web`, `mrsales-web` nginx vhost, `certbot -d mrsales.store
-  -d www.mrsales.store`, split `www` → apex 301). `WEB_DEPLOYMENT.md` is the
-  scp-based companion. Flutter is not on the VPS, so future rebuilds are on the
-  laptop then re-committed to `web-dist/`.
 - **Mobile rebrand tail** (committed this session): removed the custom
   `LazaIcons` font, replaced with Material `Icons.*` across
   `drawer.dart` / `home_screen.dart` / `product_details.dart` /
@@ -72,6 +64,17 @@ end-to-end re-run is still pending.
 
 ## Recently Completed
 
+- **Web go-live (2026-09-03, VPS session).** Pulled the `web-dist/` bundle to
+  the VPS, rsynced it to `/var/www/mrsales-web`, wrote the `mrsales-web` nginx
+  vhost (static root + SPA fallback + same-origin `/api/` proxy), ran `certbot
+  --nginx -d mrsales.store -d www.mrsales.store --redirect`, then split the
+  certbot block into three: apex serves the app (443), `www` gets its own 443
+  block that `301`s to the apex, and port 80 sends apex + `www` to the HTTPS
+  apex in one hop. Verified end-to-end with curl from the box (app loads,
+  redirects, demo login through the proxy returns 200 + tokens, no CORS
+  headers, `api.mrsales.store/health` still 200, deep-link fallback works).
+  Committed the live edge config to `deploy/nginx/` and refreshed
+  `web-dist/README.md`.
 - `b89ba8c` — built the Flutter web release bundle on the laptop and committed
   it to `web-dist/` for the VPS to `git pull`; added `web-dist/README.md`
   (GitHub-pull deploy runbook) and `web-dist/.gitattributes` (verbatim);
@@ -93,12 +96,12 @@ end-to-end re-run is still pending.
 
 ## Next Steps
 
-1. ~~Laptop: build the web bundle~~ **DONE** (`b89ba8c`, in `web-dist/`).
-2. **VPS:** follow `web-dist/README.md` — `git pull`, rsync `web-dist/` →
-   `/var/www/mrsales-web/`, create the `mrsales-web` nginx vhost, `certbot -d
-   mrsales.store -d www.mrsales.store`, split `www` → apex 301.
-3. **Verify** web and Android both work against the one backend
-   (`web-dist/README.md` "Verify" section / `WEB_DEPLOYMENT.md` §3).
+1. ~~Laptop: build the web bundle~~ **DONE** (`b89ba8c`).
+2. ~~VPS: serve the bundle, nginx vhost, TLS, `www` → apex 301~~ **DONE**
+   (2026-09-03 — see "Recently Completed"; `https://mrsales.store` is live).
+3. **Web — remaining check:** a real browser DevTools pass on first use
+   (curl covered everything else). On the next `web-dist/` rebuild: `git pull`
+   on the VPS + re-run the rsync in `web-dist/README.md` step 2.
 4. **Android first upload:** build the `.aab` from the current tree
    (`store.mrsales.app`, real API URL), bump `pubspec.yaml` to `1.0.0+2`,
    upload to Play **Internal testing**, then Production. Reviewer login =
