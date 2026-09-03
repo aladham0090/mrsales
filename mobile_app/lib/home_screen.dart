@@ -8,7 +8,6 @@ import 'package:mr_sales/search_screen.dart';
 import 'package:mr_sales/state/auth_state.dart';
 import 'package:mr_sales/state/cart_state.dart';
 
-import 'components/laza_icons.dart';
 import 'components/product_card.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -87,7 +86,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 focusedBorder: inputBorder,
                                 hintStyle: TextStyle(color: ColorConstant.manatee),
                                 fillColor: context.theme.cardColor,
-                                prefixIcon: Icon(LazaIcons.search, color: ColorConstant.manatee)),
+                                prefixIcon: Icon(Icons.search, color: ColorConstant.manatee)),
                           ),
                         ),
                       ),
@@ -105,7 +104,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             height: 45,
                             decoration: BoxDecoration(
                                 color: ColorConstant.primary, borderRadius: const BorderRadius.all(Radius.circular(10.0))),
-                            child: const Icon(LazaIcons.voice, color: Colors.white, size: 22),
+                            child: const Icon(Icons.mic, color: Colors.white, size: 22),
                           ),
                         ),
                       ),
@@ -244,7 +243,7 @@ class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
                     child: Stack(
                       alignment: Alignment.center,
                       children: [
-                        const Icon(LazaIcons.bag),
+                        const Icon(Icons.shopping_bag_outlined),
                         if (cart.itemCount > 0)
                           Positioned(
                             top: 8,

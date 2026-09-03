@@ -9,7 +9,6 @@ import 'package:mr_sales/state/cart_state.dart';
 import 'package:mr_sales/theme.dart';
 
 import 'cart_screen.dart';
-import 'components/laza_icons.dart';
 import 'components/product_card.dart';
 
 class ProductDetailsScreen extends StatefulWidget {
@@ -109,7 +108,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                       shape: const CircleBorder(),
                     ),
                     child: const Icon(
-                      LazaIcons.bag,
+                      Icons.shopping_bag_outlined,
                     ),
                   ),
                 ),

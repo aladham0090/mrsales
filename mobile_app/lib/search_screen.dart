@@ -8,7 +8,6 @@ import 'package:mr_sales/extensions/context_extension.dart';
 import 'package:mr_sales/state/auth_state.dart';
 
 import 'components/colors.dart';
-import 'components/laza_icons.dart';
 import 'components/product_card.dart';
 
 class SearchScreen extends StatefulWidget {
@@ -148,7 +147,7 @@ class SearchAppBar extends StatelessWidget implements PreferredSizeWidget {
                           focusedBorder: inputBorder,
                           hintStyle: TextStyle(color: ColorConstant.manatee),
                           fillColor: context.theme.cardColor,
-                          prefixIcon: Icon(LazaIcons.search, color: ColorConstant.manatee)),
+                          prefixIcon: Icon(Icons.search, color: ColorConstant.manatee)),
                     ),
                   ),
                 ),
