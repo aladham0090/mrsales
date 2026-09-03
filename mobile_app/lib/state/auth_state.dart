@@ -173,6 +173,36 @@ class AuthState extends ChangeNotifier {
     await refreshStoreEntitlements();
   });
 
+  /// Signs in with a verified Google ID token as a customer. The backend
+  /// logs in an existing account or silently registers a new one - either
+  /// way this looks exactly like [loginCustomer] from here on.
+  Future<bool> loginCustomerWithGoogle(String idToken) => _run(() async {
+    final result = await authApi.authCustomerGoogle(idToken);
+    await _storage.saveSession(
+      accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
+      context: AuthContext.customer,
+      displayName: result.firstName,
+    );
+    _customerFirstName = result.firstName;
+    _status = AuthStatus.customer;
+  });
+
+  /// Signs in with a verified Google ID token as a store owner. [storeName]
+  /// is only used if this Google account has no store yet.
+  Future<bool> loginStoreWithGoogle(String idToken, {String? storeName}) => _run(() async {
+    final result = await authApi.authStoreGoogle(idToken, storeName: storeName);
+    await _storage.saveSession(
+      accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
+      context: AuthContext.storeUser,
+      displayName: result.storeName,
+    );
+    _storeName = result.storeName;
+    _status = AuthStatus.store;
+    await refreshStoreEntitlements();
+  });
+
   /// Keeps the drawer/dashboard header in sync after the store renames
   /// itself via the profile screen - GET /auth/me has no display name to
   /// re-fetch from, so the caller passes the new name through directly.

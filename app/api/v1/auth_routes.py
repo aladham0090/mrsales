@@ -16,10 +16,12 @@ from app.schemas.auth import (
     AccessTokenOnly,
     CustomerAuthResult,
     CustomerRegisterRequest,
+    GoogleAuthRequest,
     LoginRequest,
     LogoutRequest,
     RefreshRequest,
     StoreAuthResult,
+    StoreGoogleAuthRequest,
     StoreLoginRequest,
     StoreRegisterRequest,
 )
@@ -105,6 +107,45 @@ async def login_store_user(
 ) -> dict:
     result = await service.login_store_user(
         payload.email, payload.password, store_id=payload.store_id, ip_address=ip
+    )
+    return ok(result)
+
+
+@router.post(
+    "/customer/google",
+    response_model=SuccessResponse[CustomerAuthResult],
+    summary="Sign in (or sign up) as a customer with Google",
+    description=(
+        "Verifies the Google ID token from the app's `google_sign_in` flow. "
+        "If the email matches an existing customer, logs them in; otherwise "
+        "creates a new customer account, already verified (Google confirmed "
+        "the email). Issues a token with `ctx=customer`, same as email/password "
+        "login."
+    ),
+)
+async def auth_customer_google(
+    payload: GoogleAuthRequest, service: AuthServiceDep, ip: ClientIp
+) -> dict:
+    result = await service.auth_customer_google(payload.id_token, ip_address=ip)
+    return ok(result)
+
+
+@router.post(
+    "/store/google",
+    response_model=SuccessResponse[StoreAuthResult],
+    summary="Sign in (or sign up) as a store owner with Google",
+    description=(
+        "Verifies the Google ID token from the app's `google_sign_in` flow. "
+        "If the email matches an existing store user, logs them in; otherwise "
+        "creates a new store with the caller as STORE_OWNER. `store_name` is "
+        "used only when creating a new store."
+    ),
+)
+async def auth_store_google(
+    payload: StoreGoogleAuthRequest, service: AuthServiceDep, ip: ClientIp
+) -> dict:
+    result = await service.auth_store_google(
+        payload.id_token, store_name=payload.store_name, ip_address=ip
     )
     return ok(result)
 

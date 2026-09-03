@@ -106,6 +106,7 @@ class _SignInWithEmailState extends State<SignInWithEmail> {
                         CustomTextField(
                             controller: passwordCtrl,
                             labelText: 'Password',
+                            obscureText: true,
                             validator: (val) {
                               if (val == null || val.isEmpty) {
                                 return 'Field is required';

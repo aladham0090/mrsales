@@ -67,6 +67,7 @@ class StoreReportsScreen extends StatefulWidget {
 class _StoreReportsScreenState extends State<StoreReportsScreen> {
   ReportApi? _api;
   _RangePreset _range = _RangePreset.last30;
+  DateTimeRange? _customRange;
   Future<(SalesDashboard, List<RevenuePoint>)>? _future;
   bool _exporting = false;
 
@@ -78,6 +79,13 @@ class _StoreReportsScreenState extends State<StoreReportsScreen> {
   }
 
   (DateTime, DateTime) _window() {
+    final custom = _customRange;
+    if (custom != null) {
+      // Include the whole end day (the picker gives midnight of that day).
+      final end = DateTime(custom.end.year, custom.end.month, custom.end.day, 23, 59, 59).toUtc();
+      final start = DateTime(custom.start.year, custom.start.month, custom.start.day).toUtc();
+      return (start, end);
+    }
     final end = DateTime.now().toUtc();
     final start = end.subtract(Duration(days: _range.days));
     return (start, end);
@@ -99,8 +107,26 @@ class _StoreReportsScreenState extends State<StoreReportsScreen> {
   }
 
   void _selectRange(_RangePreset preset) {
-    if (preset == _range) return;
-    setState(() => _range = preset);
+    if (preset == _range && _customRange == null) return;
+    setState(() {
+      _range = preset;
+      _customRange = null;
+    });
+    _reload();
+  }
+
+  Future<void> _pickCustomRange() async {
+    final now = DateTime.now();
+    final initial = _customRange ??
+        DateTimeRange(start: now.subtract(Duration(days: _range.days)), end: now);
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(now.year - 3),
+      lastDate: now,
+      initialDateRange: initial,
+    );
+    if (picked == null) return;
+    setState(() => _customRange = picked);
     _reload();
   }
 
@@ -173,25 +199,46 @@ class _StoreReportsScreenState extends State<StoreReportsScreen> {
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20.0),
-            child: Row(
-              children: [
-                for (final preset in _RangePreset.values) ...[
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final preset in _RangePreset.values) ...[
+                    ChoiceChip(
+                      label: Text(preset.label),
+                      selected: _customRange == null && _range == preset,
+                      onSelected: (_) => _selectRange(preset),
+                      selectedColor: ColorConstant.accentSoft,
+                      labelStyle: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: _customRange == null && _range == preset ? ColorConstant.accent : inkFaint,
+                      ),
+                      side: BorderSide(color: line),
+                      backgroundColor: surface,
+                    ),
+                    const SizedBox(width: 8),
+                  ],
                   ChoiceChip(
-                    label: Text(preset.label),
-                    selected: _range == preset,
-                    onSelected: (_) => _selectRange(preset),
+                    avatar: Icon(Icons.calendar_month_outlined,
+                        size: 15, color: _customRange != null ? ColorConstant.accent : inkFaint),
+                    label: Text(_customRange == null
+                        ? 'Custom range'
+                        : '${_customRange!.start.toString().substring(0, 10)} → '
+                            '${_customRange!.end.toString().substring(0, 10)}'),
+                    selected: _customRange != null,
+                    onSelected: (_) => _pickCustomRange(),
                     selectedColor: ColorConstant.accentSoft,
                     labelStyle: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
-                      color: _range == preset ? ColorConstant.accent : inkFaint,
+                      color: _customRange != null ? ColorConstant.accent : inkFaint,
                     ),
                     side: BorderSide(color: line),
                     backgroundColor: surface,
                   ),
-                  const SizedBox(width: 8),
                 ],
-              ],
+              ),
             ),
           ),
           const SizedBox(height: 8),

@@ -9,6 +9,10 @@ alembic==1.14.0
 passlib[bcrypt]==1.7.4
 bcrypt==4.3.0
 PyJWT==2.10.1
+google-auth==2.36.0
+# google-auth's HTTP transport (fetching Google's public signing keys) needs
+# requests specifically; the rest of the app uses httpx.
+requests==2.32.3
 redis==5.2.1
 httpx==0.28.1
 # Bulk import: .xlsx parsing, and multipart/form-data file uploads (FastAPI

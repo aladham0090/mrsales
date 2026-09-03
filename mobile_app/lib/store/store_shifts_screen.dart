@@ -4,6 +4,7 @@ import 'package:mr_sales/api/api_exception.dart';
 import 'package:mr_sales/api/pos_shift_api.dart';
 import 'package:mr_sales/components/custom_appbar.dart';
 import 'package:mr_sales/state/auth_state.dart';
+import 'package:mr_sales/store/store_shift_detail_screen.dart';
 
 /// Lists the store's employee POS shifts (open + closed) and drills into one
 /// shift's report. Needs `report:read` server-side (owner / manager) to list;
@@ -151,6 +152,16 @@ class _StoreShiftsScreenState extends State<StoreShiftsScreen> {
           },
         ),
         actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => StoreShiftDetailScreen(shiftId: s.id)),
+              );
+            },
+            child: const Text('Shift details'),
+          ),
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: const Text('Close'),

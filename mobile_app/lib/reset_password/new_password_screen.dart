@@ -47,8 +47,12 @@ class NewPasswordScreen extends StatelessWidget {
                       padding: EdgeInsets.symmetric(horizontal: 20.0),
                       child: Column(
                         children: [
-                          CustomTextField(labelText: 'Password'),
-                          CustomTextField(labelText: 'Confirm Password', textInputAction: TextInputAction.done),
+                          CustomTextField(labelText: 'Password', obscureText: true),
+                          CustomTextField(
+                            labelText: 'Confirm Password',
+                            obscureText: true,
+                            textInputAction: TextInputAction.done,
+                          ),
                         ],
                       ),
                     ),

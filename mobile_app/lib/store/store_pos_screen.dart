@@ -301,12 +301,13 @@ class _StorePosScreenState extends State<StorePosScreen> {
     });
   }
 
-  void _keyClear() {
-    final id = _selectedProductId;
-    if (id == null || _cart[id] == null) return;
+  /// Clears the whole order (every line), not just the selected line's
+  /// quantity — triggered by the keypad's X button.
+  void _clearCart() {
     setState(() {
+      _cart.clear();
+      _selectedProductId = null;
       _keypadBuffer = '';
-      _cart[id]!.quantity = 1;
     });
   }
 
@@ -413,10 +414,10 @@ class _StorePosScreenState extends State<StorePosScreen> {
             selectedProductId: _selectedProductId,
             onSelect: (id) => setState(() => _selectLine(id)),
             onQty: _setQty,
-            onPay: _cart.isEmpty ? null : _goToPayment,
             onDigit: _keyDigit,
             onBackspace: _keyBackspace,
-            onClear: _keyClear,
+            onCheckout: _cart.isEmpty ? null : _goToPayment,
+            onClearCart: _clearCart,
             onPlusMinus: _keyPlusMinus,
           );
           final grid = _ProductGrid(
@@ -682,10 +683,10 @@ class _OrderPanel extends StatelessWidget {
     required this.selectedProductId,
     required this.onSelect,
     required this.onQty,
-    required this.onPay,
     required this.onDigit,
     required this.onBackspace,
-    required this.onClear,
+    required this.onCheckout,
+    required this.onClearCart,
     required this.onPlusMinus,
   });
 
@@ -696,10 +697,10 @@ class _OrderPanel extends StatelessWidget {
   final String? selectedProductId;
   final void Function(String productId) onSelect;
   final void Function(String productId, int qty) onQty;
-  final VoidCallback? onPay;
   final void Function(String digit) onDigit;
   final VoidCallback onBackspace;
-  final VoidCallback onClear;
+  final VoidCallback? onCheckout;
+  final VoidCallback onClearCart;
   final VoidCallback onPlusMinus;
 
   @override
@@ -786,28 +787,11 @@ class _OrderPanel extends StatelessWidget {
           enabled: selected != null,
           onDigit: onDigit,
           onBackspace: onBackspace,
-          onClear: onClear,
+          onCheckout: onCheckout,
+          onClearCart: onClearCart,
           onPlusMinus: onPlusMinus,
           ink: ink,
           inkFaint: inkFaint,
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-          child: SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: onPay,
-              style: FilledButton.styleFrom(
-                backgroundColor: ColorConstant.accent,
-                padding: const EdgeInsets.symmetric(vertical: 13),
-              ),
-              icon: const Icon(Icons.payments_outlined,
-                  size: 18, color: Colors.white),
-              label: const Text('Go to payment',
-                  style: TextStyle(
-                      fontWeight: FontWeight.w700, color: Colors.white)),
-            ),
-          ),
         ),
       ],
     );
@@ -820,7 +804,8 @@ class _Keypad extends StatelessWidget {
     required this.enabled,
     required this.onDigit,
     required this.onBackspace,
-    required this.onClear,
+    required this.onCheckout,
+    required this.onClearCart,
     required this.onPlusMinus,
     required this.ink,
     required this.inkFaint,
@@ -830,14 +815,27 @@ class _Keypad extends StatelessWidget {
   final bool enabled;
   final void Function(String digit) onDigit;
   final VoidCallback onBackspace;
-  final VoidCallback onClear;
+
+  /// Bottom-row "Checkout" key — goes to the payment screen (was "Clear",
+  /// which used to reset the selected line's quantity).
+  final VoidCallback? onCheckout;
+
+  /// Bottom-row "X" key — clears the entire order, not just one line.
+  final VoidCallback onClearCart;
   final VoidCallback onPlusMinus;
   final Color ink;
   final Color inkFaint;
 
   @override
   Widget build(BuildContext context) {
-    Widget key(String label, {VoidCallback? onTap, IconData? icon, bool wide = false}) {
+    Widget key(String label,
+        {VoidCallback? onTap,
+        IconData? icon,
+        bool wide = false,
+        bool gateOnSelection = true,
+        Color? accentColor}) {
+      final active = gateOnSelection ? enabled : onTap != null;
+      final color = accentColor ?? ink;
       return Expanded(
         flex: wide ? 2 : 1,
         child: Padding(
@@ -847,20 +845,20 @@ class _Keypad extends StatelessWidget {
             borderRadius: BorderRadius.circular(10),
             child: InkWell(
               borderRadius: BorderRadius.circular(10),
-              onTap: enabled ? onTap : null,
+              onTap: active ? onTap : null,
               child: Container(
                 height: 44,
                 alignment: Alignment.center,
                 child: icon != null
                     ? Icon(icon,
                         size: 18,
-                        color: enabled ? ink : inkFaint.withValues(alpha: 0.5))
+                        color: active ? color : inkFaint.withValues(alpha: 0.5))
                     : Text(label,
                         style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w700,
-                            color: enabled
-                                ? ink
+                            color: active
+                                ? color
                                 : inkFaint.withValues(alpha: 0.5))),
               ),
             ),
@@ -892,7 +890,14 @@ class _Keypad extends StatelessWidget {
             key('0', onTap: () => onDigit('0')),
             key('', icon: Icons.backspace_outlined, onTap: onBackspace),
           ]),
-          Row(children: [key('Clear', onTap: onClear, wide: true), key('', icon: Icons.close, onTap: onClear)]),
+          Row(children: [
+            key('Checkout',
+                onTap: onCheckout,
+                wide: true,
+                gateOnSelection: false,
+                accentColor: ColorConstant.accent),
+            key('', icon: Icons.close, onTap: onClearCart, gateOnSelection: false),
+          ]),
         ],
       ),
     );

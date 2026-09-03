@@ -28,12 +28,20 @@ class StoreProductsScreen extends StatefulWidget {
 class _StoreProductsScreenState extends State<StoreProductsScreen> {
   StoreProductApi? _api;
   Future<List<StoreOwnedProduct>>? _future;
+  final _searchCtrl = TextEditingController();
+  String _search = '';
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _api ??= StoreProductApi(context.read<AuthState>().client);
     _future ??= _api!.list();
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _reload() {
@@ -156,6 +164,38 @@ class _StoreProductsScreenState extends State<StoreProductsScreen> {
                 ],
               ),
             ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: TextField(
+                controller: _searchCtrl,
+                onChanged: (v) => setState(() => _search = v),
+                decoration: InputDecoration(
+                  hintText: 'Search your products',
+                  hintStyle: TextStyle(color: inkFaint, fontSize: 13),
+                  prefixIcon: Icon(Icons.search_rounded, size: 19, color: inkFaint),
+                  suffixIcon: _search.isEmpty
+                      ? null
+                      : IconButton(
+                          icon: Icon(Icons.close_rounded, size: 18, color: inkFaint),
+                          onPressed: () => setState(() {
+                            _searchCtrl.clear();
+                            _search = '';
+                          }),
+                        ),
+                  filled: true,
+                  fillColor: surface,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: line),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: line),
+                  ),
+                ),
+              ),
+            ),
             Expanded(
               child: RefreshIndicator(
                 onRefresh: _reload,
@@ -181,14 +221,34 @@ class _StoreProductsScreenState extends State<StoreProductsScreen> {
                         ],
                       );
                     }
-                    final products = snapshot.data ?? const [];
-                    if (products.isEmpty) {
+                    final allProducts = snapshot.data ?? const [];
+                    final query = _search.trim().toLowerCase();
+                    final products = query.isEmpty
+                        ? allProducts
+                        : allProducts
+                            .where((p) => p.name.toLowerCase().contains(query))
+                            .toList();
+                    if (allProducts.isEmpty) {
                       return ListView(
                         children: [
                           const SizedBox(height: 60),
                           Center(
                             child: Text(
                               'No products yet. Tap + to add one.',
+                              style: TextStyle(color: inkFaint),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ],
+                      );
+                    }
+                    if (products.isEmpty) {
+                      return ListView(
+                        children: [
+                          const SizedBox(height: 60),
+                          Center(
+                            child: Text(
+                              'No products match "$_search".',
                               style: TextStyle(color: inkFaint),
                               textAlign: TextAlign.center,
                             ),

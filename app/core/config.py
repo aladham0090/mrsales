@@ -75,6 +75,12 @@ class Settings(BaseSettings):
     cors_allow_origins: str = "http://localhost:3000"
     max_request_body_bytes: int = 2 * 1024 * 1024
 
+    # Google Sign-In (Section: OAuth). The mobile app's OAuth client ID -
+    # every Google ID token we accept must have been issued for this audience.
+    google_oauth_client_id: str = (
+        "767966947644-cp28arn9lhv2imcii0s9jf482s03v0s6.apps.googleusercontent.com"
+    )
+
     @field_validator("jwt_secret")
     @classmethod
     def _reject_default_secret_in_production(cls, value: str, info) -> str:

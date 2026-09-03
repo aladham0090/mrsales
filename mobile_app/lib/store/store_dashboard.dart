@@ -34,12 +34,21 @@ class _StoreDashboardState extends State<StoreDashboard> {
 
   void _openDrawer() => _scaffoldKey.currentState?.openDrawer();
 
+  /// Jumps the bottom-nav PageView to [index] and syncs the nav bar's
+  /// selected icon. Passed down to StoreDrawer so tiles that mirror a
+  /// bottom-nav tab (e.g. "Products") can jump there instead of pushing a
+  /// second, disconnected copy of that screen.
+  void _jumpToTab(int index) {
+    setState(() => _selectedIndex = index);
+    _pageController.jumpToPage(index);
+  }
+
   @override
   Widget build(BuildContext context) {
     final storeName = context.watch<AuthState>().storeName ?? 'Your store';
     return Scaffold(
       key: _scaffoldKey,
-      drawer: StoreDrawer(storeName: storeName),
+      drawer: StoreDrawer(storeName: storeName, onJumpToTab: _jumpToTab),
       body: PageView(
         physics: const NeverScrollableScrollPhysics(),
         controller: _pageController,
