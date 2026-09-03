@@ -1,0 +1,55 @@
+# Production stack for the Hostinger VPS (domain: api.mrsales.store).
+#
+# Differences from docker-compose.yml (the dev file):
+#   * db / redis expose NO host ports — only the compose network reaches them.
+#   * api binds to 127.0.0.1:8000 only; nginx terminates TLS in front of it.
+#   * no source bind-mount and no --reload; the image built from ./Dockerfile
+#     is the artifact that runs.
+#   * restart: unless-stopped on every service.
+#
+# All application settings come from .env (see .env.production.example).
+# .env must define POSTGRES_PASSWORD; DATABASE_URL/REDIS_URL in .env already
+# point at the in-network hostnames `db` and `redis`.
+#
+#   docker compose -f docker-compose.prod.yml -p mrsales up -d
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mrsales
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: mrsales
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mrsales -d mrsales"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    ports:
+      - "127.0.0.1:8000:8000"
+
+volumes:
+  db_data:
