@@ -23,7 +23,11 @@ from app.ai.sales_agent import SalesAgent
 from app.ai.tools.base import ToolContext
 from app.core.config import settings
 from app.core.enums import AuditAction
-from app.core.exceptions import AIUnavailableException, ProductNotFoundException
+from app.core.exceptions import (
+    AIUnavailableException,
+    ProductNotFoundException,
+    RateLimitException,
+)
 from app.core.security import AuthContext
 from app.repositories.audit_repository import AuditRepository
 from app.repositories.chat_repository import ChatMessageRepository, ChatSessionRepository
@@ -98,7 +102,14 @@ class AIGateway:
             agent_reply = await self._agent.respond(
                 ctx, history=history, new_message=content
             )
-        except AIUnavailableException:
+        except (AIUnavailableException, RateLimitException):
+            # RateLimitException here is the upstream provider's 429
+            # (AI_PROVIDER_RATE_LIMITED from OpenAICompatibleProvider), not
+            # one of our own pre-call limits — those raise before this try
+            # block. Re-raised as-is so the client sees the specific
+            # rate-limit error code and retry_after instead of a generic
+            # "unavailable" message, while still counting toward the
+            # circuit breaker like any other upstream failure.
             await self._rate_limiter.record_error()
             raise
         except Exception as exc:  # noqa: BLE001 - the gateway must not crash the chat

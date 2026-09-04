@@ -24,7 +24,7 @@ from app.ai.rate_limiter import AIRateLimiter
 from app.ai.tools.owner_base import OwnerToolContext
 from app.core.config import settings
 from app.core.enums import AuditAction
-from app.core.exceptions import AIUnavailableException
+from app.core.exceptions import AIUnavailableException, RateLimitException
 from app.core.security import AuthContext
 from app.repositories.audit_repository import AuditRepository
 from app.repositories.owner_chat_repository import (
@@ -89,7 +89,7 @@ class OwnerAIGateway:
             reply_text = await self._agent.respond(
                 ctx, history=history, new_message=content
             )
-        except AIUnavailableException:
+        except (AIUnavailableException, RateLimitException):
             await self._rate_limiter.record_error()
             raise
         except Exception as exc:  # noqa: BLE001 - the gateway must not crash the chat

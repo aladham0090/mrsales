@@ -2,10 +2,11 @@
 
 Creates exactly:
 
-  * 2 customer accounts
-  * 1 FREE store  (no subscription) with 5 products
-  * 1 PAID store  (live "pro" subscription -> StoreTier.PAID) with 5 products
-  * an opening stock of 100 units on every product, via InventoryService
+  * 1 customer account
+  * 5 stores, each with 5 products and an opening stock of 100 units/product
+    (via InventoryService):
+      - 1 FREE store   (no subscription)
+      - 4 PAID stores  (live subscriptions across the basic/pro/max plans)
 
 Every row is created through the real service layer (AuthService,
 ProductService, InventoryService, SubscriptionService), so it obeys the same
@@ -19,7 +20,9 @@ by two markers and nothing else:
   * accounts whose email ends in ``@mrsales.demo``
   * stores whose name begins with ``[DEMO] ``
 
-Any real store or account you create later is never touched.
+Any real store or account you create later is never touched. Re-running this
+script replaces whatever an earlier run of it (or of ``seed_demo_data.py``)
+left behind under those same markers.
 
 USAGE (run INSIDE the api container -- DATABASE_URL resolves to the compose
 ``db`` host, not localhost)
@@ -32,7 +35,6 @@ from __future__ import annotations
 
 import asyncio
 import sys
-import uuid
 from decimal import Decimal
 from pathlib import Path
 
@@ -61,54 +63,99 @@ from scripts.seed_demo_data import (  # noqa: E402
 )
 
 OPENING_STOCK = Decimal("100")
-PAID_PLAN_CODE = "pro"
 
-CUSTOMERS = [
+CUSTOMER = {
+    "email": "demo-customer@mrsales.demo",
+    "first_name": "Demo",
+    "last_name": "Customer",
+    "phone": "+201200000001",
+    "address": "1 Demo Street, Cairo, Egypt",
+}
+
+# plan=None -> FREE (no subscription). Otherwise one of the real seeded plan
+# codes (basic/pro/max) from alembic/versions/a1f3c9d24e77_seed_subscription_plans.py.
+STORES = [
     {
-        "email": "demo-customer-1@mrsales.demo",
-        "first_name": "Demo",
-        "last_name": "Customer One",
-        "phone": "+201200000001",
-        "address": "1 Demo Street, Cairo, Egypt",
+        "email": "demo-store-1@mrsales.demo",
+        "name": "[DEMO] Nile Fresh Market",
+        "owner": "Hana Farouk",
+        "description": "Fresh produce, dairy and pantry staples.",
+        "slug": "nilefresh",
+        "phone": "+201000000001",
+        "plan": None,
+        "products": [
+            ("Tomatoes, 1kg", "45.00", "kg"),
+            ("Fresh Milk, 1L", "38.50", "bottle"),
+            ("White Rice, 5kg", "180.00", "bag"),
+            ("Olive Oil, 1L", "260.00", "bottle"),
+            ("Free-range Eggs, 30", "165.00", "tray"),
+        ],
     },
     {
-        "email": "demo-customer-2@mrsales.demo",
-        "first_name": "Demo",
-        "last_name": "Customer Two",
-        "phone": "+201200000002",
-        "address": "2 Demo Street, Cairo, Egypt",
+        "email": "demo-store-2@mrsales.demo",
+        "name": "[DEMO] Cairo Gadgets",
+        "owner": "Omar Zaki",
+        "description": "Phones, laptops and accessories.",
+        "slug": "cairogad",
+        "phone": "+201000000002",
+        "plan": "basic",
+        "products": [
+            ("USB-C Cable 2m", "120.00", "piece"),
+            ("Wireless Mouse", "450.00", "piece"),
+            ("Bluetooth Earbuds", "1250.00", "piece"),
+            ("Laptop Stand", "680.00", "piece"),
+            ("Power Bank 20000mAh", "1450.00", "piece"),
+        ],
+    },
+    {
+        "email": "demo-store-3@mrsales.demo",
+        "name": "[DEMO] Delta Fashion House",
+        "owner": "Mona Rashad",
+        "description": "Everyday menswear and womenswear.",
+        "slug": "deltafash",
+        "phone": "+201000000003",
+        "plan": "pro",
+        "products": [
+            ("Men's Cotton T-Shirt", "250.00", "piece"),
+            ("Women's Denim Jeans", "650.00", "piece"),
+            ("Leather Belt", "320.00", "piece"),
+            ("Running Sneakers", "1100.00", "pair"),
+            ("Wool Scarf", "280.00", "piece"),
+        ],
+    },
+    {
+        "email": "demo-store-4@mrsales.demo",
+        "name": "[DEMO] Giza Home & Living",
+        "owner": "Karim Adel",
+        "description": "Kitchenware, bedding and small home goods.",
+        "slug": "gizahome",
+        "phone": "+201000000004",
+        "plan": "max",
+        "products": [
+            ("Cotton Bedsheet Set", "480.00", "set"),
+            ("Non-stick Frying Pan", "350.00", "piece"),
+            ("Ceramic Dinner Set 12pc", "620.00", "set"),
+            ("LED Desk Lamp", "275.00", "piece"),
+            ("Memory Foam Pillow", "340.00", "piece"),
+        ],
+    },
+    {
+        "email": "demo-store-5@mrsales.demo",
+        "name": "[DEMO] Alex Sports Zone",
+        "owner": "Youssef Nabil",
+        "description": "Fitness gear and outdoor sports equipment.",
+        "slug": "alexsport",
+        "phone": "+201000000005",
+        "plan": "pro",
+        "products": [
+            ("Yoga Mat", "380.00", "piece"),
+            ("Adjustable Dumbbell 10kg", "950.00", "piece"),
+            ("Football", "220.00", "piece"),
+            ("Sports Water Bottle 1L", "95.00", "piece"),
+            ("Resistance Bands Set", "260.00", "set"),
+        ],
     },
 ]
-
-FREE_STORE = {
-    "email": "demo-free-store@mrsales.demo",
-    "name": "[DEMO] Nile Fresh Market",
-    "owner": "Hana Farouk",
-    "description": "Fresh produce, dairy and pantry staples. (Free tier demo store.)",
-    "slug": "nilefresh",
-    "products": [
-        ("Tomatoes, 1kg", "45.00", "kg"),
-        ("Fresh Milk, 1L", "38.50", "bottle"),
-        ("White Rice, 5kg", "180.00", "bag"),
-        ("Olive Oil, 1L", "260.00", "bottle"),
-        ("Free-range Eggs, 30", "165.00", "tray"),
-    ],
-}
-
-PAID_STORE = {
-    "email": "demo-paid-store@mrsales.demo",
-    "name": "[DEMO] Cairo Gadgets",
-    "owner": "Omar Zaki",
-    "description": "Phones, laptops and accessories. (Paid tier demo store.)",
-    "slug": "cairogad",
-    "products": [
-        ("USB-C Cable 2m", "120.00", "piece"),
-        ("Wireless Mouse", "450.00", "piece"),
-        ("Bluetooth Earbuds", "1250.00", "piece"),
-        ("Laptop Stand", "680.00", "piece"),
-        ("Power Bank 20000mAh", "1450.00", "piece"),
-    ],
-}
 
 
 async def seed_customer(session, spec: dict) -> None:
@@ -126,7 +173,7 @@ async def seed_customer(session, spec: dict) -> None:
     print(f"  customer  {spec['email']}  (id {result.identity.user_id})")
 
 
-async def seed_store(session, spec: dict, *, paid: bool) -> None:
+async def seed_store(session, spec: dict) -> str:
     auth_service = AuthService(session)
     result = await auth_service.register_store_owner(
         StoreRegisterRequest(
@@ -135,8 +182,8 @@ async def seed_store(session, spec: dict, *, paid: bool) -> None:
             store_name=spec["name"],
             owner_name=spec["owner"],
             description=spec["description"],
-            store_phone="+201000000001",
-            whatsapp_number="+201000000001",
+            store_phone=spec["phone"],
+            whatsapp_number=spec["phone"],
         )
     )
     await session.commit()
@@ -173,15 +220,18 @@ async def seed_store(session, spec: dict, *, paid: bool) -> None:
             reason_note="Seeded opening stock for demo.",
         )
 
-    tier = "FREE"
-    if paid:
-        sub = await SubscriptionService(session).subscribe(auth, PAID_PLAN_CODE)
-        tier = f"PAID (plan '{PAID_PLAN_CODE}', subscription {sub.id}, status {sub.status.value})"
+    plan_code = spec["plan"]
+    if plan_code:
+        sub = await SubscriptionService(session).subscribe(auth, plan_code)
+        tier = f"PAID (plan '{plan_code}', status {sub.status.value})"
+    else:
+        tier = "FREE (no subscription)"
 
     print(
         f"  store     {spec['email']}  '{spec['name']}'  "
         f"{len(spec['products'])} products @ {OPENING_STOCK} stock  ->  {tier}"
     )
+    return tier
 
 
 async def main() -> None:
@@ -191,32 +241,30 @@ async def main() -> None:
     target = str(settings.database_url).rsplit("@", 1)[-1]
     print(f"Seeding minimal demo data into: {target}\n")
 
+    tiers: dict[str, str] = {}
     try:
         print("Cleaning up any previous demo run (markers: @mrsales.demo / '[DEMO] ')...")
         async with factory() as session:
             await cleanup_previous_run(session, Counters())
 
-        print("\nCreating customers...")
-        for spec in CUSTOMERS:
-            async with factory() as session:
-                await seed_customer(session, spec)
+        print("\nCreating customer...")
+        async with factory() as session:
+            await seed_customer(session, CUSTOMER)
 
         print("\nCreating stores...")
-        async with factory() as session:
-            await seed_store(session, FREE_STORE, paid=False)
-        async with factory() as session:
-            await seed_store(session, PAID_STORE, paid=True)
+        for spec in STORES:
+            async with factory() as session:
+                tiers[spec["email"]] = await seed_store(session, spec)
     finally:
         await engine.dispose()
 
     line = "=" * 68
     print(f"\n{line}\nDONE\n{line}")
-    print("Customers  -> POST /api/v1/auth/customer/login")
-    for spec in CUSTOMERS:
-        print(f"    {spec['email']}   /   {DEMO_PASSWORD}")
+    print("Customer   -> POST /api/v1/auth/customer/login")
+    print(f"    {CUSTOMER['email']}   /   {DEMO_PASSWORD}")
     print("\nStores     -> POST /api/v1/auth/store/login")
-    print(f"    {FREE_STORE['email']}   /   {DEMO_PASSWORD}   (FREE tier)")
-    print(f"    {PAID_STORE['email']}   /   {DEMO_PASSWORD}   (PAID tier)")
+    for spec in STORES:
+        print(f"    {spec['email']}   /   {DEMO_PASSWORD}   ({tiers[spec['email']]})")
     print(f"\nRe-running deletes & recreates ONLY @mrsales.demo accounts and")
     print(f"'{DEMO_STORE_PREFIX}...' stores. Real data is never touched.")
     print(line)

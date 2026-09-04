@@ -51,6 +51,10 @@ class Settings(BaseSettings):
     llm_base_url: str = "https://api.openai.com/v1"
     llm_model_fast: str = "gpt-4o-mini"
     llm_model_reasoning: str = "gpt-4o"
+    # Not read by any code path yet — no voice pipeline exists (no STT/TTS,
+    # no realtime endpoint). Held here so the value is in one place once
+    # that pipeline is built.
+    llm_model_voice: str | None = None
     llm_embedding_model: str = "text-embedding-3-small"
     llm_request_timeout_seconds: int = 30
     llm_max_tool_iterations: int = 6
