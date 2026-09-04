@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:fluttertoast/fluttertoast.dart';
@@ -10,6 +11,7 @@ import 'components/bottom_nav_button.dart';
 import 'components/custom_appbar.dart';
 import 'dashboard.dart';
 import 'store/store_sign_in_screen.dart';
+import 'terms_screen.dart';
 
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
@@ -24,6 +26,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
   final emailCtrl = TextEditingController();
   final passwordCtrl = TextEditingController();
   bool rememberMe = false;
+  bool acceptedTerms = false;
 
   @override
   void dispose() {
@@ -35,6 +38,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
   Future<void> _submit() async {
     if (!formKey.currentState!.validate()) return;
+    if (!acceptedTerms) {
+      Fluttertoast.showToast(msg: 'Please accept the Terms & Conditions to continue.');
+      return;
+    }
     final auth = context.read<AuthState>();
     final ok = await auth.registerCustomer(
       email: emailCtrl.text.trim(),
@@ -119,6 +126,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                               CustomTextField(
                                 controller: passwordCtrl,
                                 labelText: 'Password',
+                                obscureText: true,
                                 textInputAction: TextInputAction.done,
                                 validator: (val) {
                                   if (val == null || val.isEmpty) {
@@ -139,7 +147,30 @@ class _SignUpScreenState extends State<SignUpScreen> {
                                   contentPadding: EdgeInsets.zero,
                                   title: const Text('Remember me'),
                                   value: rememberMe,
-                                  onChanged: (val) => setState(() => rememberMe = val))
+                                  onChanged: (val) => setState(() => rememberMe = val)),
+                              CheckboxListTile(
+                                contentPadding: EdgeInsets.zero,
+                                controlAffinity: ListTileControlAffinity.leading,
+                                value: acceptedTerms,
+                                onChanged: (val) => setState(() => acceptedTerms = val ?? false),
+                                title: Text.rich(
+                                  TextSpan(
+                                    text: 'I accept the ',
+                                    style: context.bodySmall?.copyWith(color: ColorConstant.manatee),
+                                    children: [
+                                      TextSpan(
+                                        text: 'Terms & Conditions',
+                                        style: context.bodySmallW500?.copyWith(color: ColorConstant.accent),
+                                        recognizer: TapGestureRecognizer()
+                                          ..onTap = () => Navigator.push(
+                                                context,
+                                                MaterialPageRoute(builder: (context) => const TermsScreen()),
+                                              ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
                             ],
                           ),
                         ),

@@ -67,6 +67,24 @@ class StoreLoginRequest(LoginRequest):
     store_id: uuid.UUID | None = None
 
 
+class GoogleAuthRequest(_StrictModel):
+    """Body for `/auth/customer/google` and `/auth/store/google`.
+
+    `id_token` is the Google-issued JWT from the app's `google_sign_in`
+    flow; the server verifies its signature and audience before trusting
+    any claim inside it (Section: OAuth).
+    """
+
+    id_token: str = Field(min_length=10, max_length=4096)
+
+
+class StoreGoogleAuthRequest(GoogleAuthRequest):
+    """A brand-new store still needs a store name even when signing up with
+    Google, since Google only supplies a personal name and email."""
+
+    store_name: str | None = Field(default=None, min_length=2, max_length=200)
+
+
 class RefreshRequest(_StrictModel):
     refresh_token: str = Field(min_length=10, max_length=4096)
 

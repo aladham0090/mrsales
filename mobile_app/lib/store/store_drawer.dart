@@ -29,9 +29,14 @@ import 'package:mr_sales/store/store_subscription_screen.dart';
 /// endpoints behind the paid tiles enforce the same entitlements server-side
 /// (`GET /stores/me/entitlements` / 403 SUBSCRIPTION_REQUIRED).
 class StoreDrawer extends StatelessWidget {
-  const StoreDrawer({super.key, required this.storeName});
+  const StoreDrawer({super.key, required this.storeName, required this.onJumpToTab});
 
   final String storeName;
+
+  /// Jumps the parent StoreDashboard's bottom-nav PageView to a tab index,
+  /// used by tiles (e.g. "Products") that mirror an existing bottom-nav tab
+  /// instead of pushing a second, disconnected copy of that screen.
+  final ValueChanged<int> onJumpToTab;
 
   @override
   Widget build(BuildContext context) {
@@ -146,6 +151,10 @@ class StoreDrawer extends StatelessWidget {
         label: 'Products',
         ink: ink,
         active: true,
+        onTap: () {
+          Navigator.pop(context);
+          onJumpToTab(2);
+        },
       ),
       if (ent.can(StoreFeature.posOrders))
         _DrawerTile(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:mr_sales/account_screen.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
+import 'package:mr_sales/help_support_screen.dart';
 import 'package:mr_sales/intro_screen.dart';
 import 'package:mr_sales/state/auth_state.dart';
 import 'package:mr_sales/state/cart_state.dart';
@@ -76,7 +77,15 @@ class SettingsScreen extends StatelessWidget {
             ink: ink,
             onTap: () => _openAppearanceSheet(context),
           ),
-          _SettingsTile(icon: Icons.help_outline_rounded, label: 'Help & support', surface: surface, line: line, ink: ink),
+          _SettingsTile(
+            icon: Icons.help_outline_rounded,
+            label: 'Help & support',
+            surface: surface,
+            line: line,
+            ink: ink,
+            onTap: () => Navigator.push(
+                context, MaterialPageRoute(builder: (_) => const HelpSupportScreen())),
+          ),
           const SizedBox(height: 16),
           _SettingsTile(
             icon: Icons.logout_rounded,

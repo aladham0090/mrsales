@@ -157,6 +157,32 @@ class AuthApi {
     return StoreAuthResult.fromJson(data as Map<String, dynamic>);
   }
 
+  /// Logs in as a customer with a verified Google ID token, or silently
+  /// registers a new customer if the email has no account yet - the backend
+  /// decides which; the app just relays the token.
+  Future<CustomerAuthResult> authCustomerGoogle(String idToken) async {
+    final data = await _client.post(
+      '/auth/customer/google',
+      body: {'id_token': idToken},
+      authorized: false,
+    );
+    return CustomerAuthResult.fromJson(data as Map<String, dynamic>);
+  }
+
+  /// Logs in as a store owner with a verified Google ID token, or registers
+  /// a brand-new store (using [storeName] if this is a fresh signup).
+  Future<StoreAuthResult> authStoreGoogle(String idToken, {String? storeName}) async {
+    final data = await _client.post(
+      '/auth/store/google',
+      body: {
+        'id_token': idToken,
+        if (storeName != null && storeName.isNotEmpty) 'store_name': storeName,
+      },
+      authorized: false,
+    );
+    return StoreAuthResult.fromJson(data as Map<String, dynamic>);
+  }
+
   Future<void> logout({String? refreshToken}) async {
     await _client.post(
       '/auth/logout',

@@ -106,6 +106,7 @@ class _StoreSignInScreenState extends State<StoreSignInScreen> {
                           CustomTextField(
                             controller: passwordCtrl,
                             labelText: 'Password',
+                            obscureText: true,
                             textInputAction: TextInputAction.done,
                             validator: (val) {
                               if (val == null || val.isEmpty) return 'Field is required';

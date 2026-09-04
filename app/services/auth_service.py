@@ -22,6 +22,7 @@ from app.core.exceptions import (
     UnauthorizedException,
     ValidationException,
 )
+from app.core.google_oauth import GoogleProfile, verify_google_id_token
 from app.core.security import (
     create_access_token,
     create_refresh_token,
@@ -152,6 +153,139 @@ class AuthService:
         return StoreAuthResult(
             tokens=tokens, identity=self._store_identity(user, store, membership)
         )
+
+    # --- Google Sign-In -------------------------------------------------------
+
+    async def auth_customer_google(
+        self, id_token: str, *, ip_address: str | None = None
+    ) -> CustomerAuthResult:
+        """Logs in an existing customer, or silently registers a new one, from
+        a verified Google identity. Google already confirmed the email, so a
+        brand-new account starts `is_verified=True` - unlike a password
+        signup, which starts unverified."""
+        profile = verify_google_id_token(id_token)
+        user = await self._users.get_by_email(profile.email)
+
+        if user is not None:
+            customer = await self._customers.get_by_user_id(user.id)
+            if customer is None or not customer.is_active:
+                raise UnauthorizedException(
+                    "This Google account has no customer identity",
+                    error_code="INVALID_CREDENTIALS",
+                )
+            await self._finalise_login(user, profile.email, ip_address, store_id=None)
+            return CustomerAuthResult(
+                tokens=self._issue_customer_tokens(user, customer),
+                identity=self._customer_identity(user, customer),
+            )
+
+        user = await self._create_google_user(profile)
+        customer = Customer(
+            user_id=user.id,
+            first_name=profile.first_name or profile.email.split("@")[0],
+            last_name=profile.last_name,
+            email=profile.email,
+        )
+        self._session.add(customer)
+        await self._audit.record(
+            action=AuditAction.CUSTOMER_REGISTERED,
+            actor_user_id=user.id,
+            entity_type="customer",
+            entity_id=customer.id,
+            metadata={"via": "google"},
+            ip_address=ip_address,
+        )
+        await self._commit_or_conflict()
+
+        return CustomerAuthResult(
+            tokens=self._issue_customer_tokens(user, customer),
+            identity=self._customer_identity(user, customer),
+        )
+
+    async def auth_store_google(
+        self,
+        id_token: str,
+        *,
+        store_name: str | None = None,
+        ip_address: str | None = None,
+    ) -> StoreAuthResult:
+        """Logs in an existing store user, or registers a new store owner,
+        from a verified Google identity."""
+        profile = verify_google_id_token(id_token)
+        user = await self._users.get_by_email(profile.email)
+
+        if user is not None:
+            memberships = list(await self._store_users.get_active_memberships(user.id))
+            if not memberships:
+                raise UnauthorizedException(
+                    "This Google account has no store identity",
+                    error_code="INVALID_CREDENTIALS",
+                )
+            membership = self._select_membership(memberships, None)
+            store = membership.store
+            if store is None or not store.is_active:
+                raise ForbiddenException(
+                    "This store is not currently active", error_code="STORE_INACTIVE"
+                )
+            await self._finalise_login(user, profile.email, ip_address, store_id=store.id)
+            return StoreAuthResult(
+                tokens=self._issue_store_tokens(user, store, membership),
+                identity=self._store_identity(user, store, membership),
+            )
+
+        owner_name = " ".join(
+            part for part in [profile.first_name, profile.last_name] if part
+        ) or profile.email.split("@")[0]
+        resolved_store_name = store_name or f"{owner_name}'s store"
+
+        user = await self._create_google_user(profile)
+        store = Store(
+            name=resolved_store_name,
+            owner_name=owner_name,
+            owner_user_id=user.id,
+            email=profile.email,
+            status=StoreStatus.ACTIVE,
+            is_active=True,
+            is_verified=False,
+        )
+        self._session.add(store)
+        await self._session.flush()
+
+        membership = StoreUser(
+            store_id=store.id, user_id=user.id, role=Role.STORE_OWNER, is_active=True
+        )
+        self._session.add(membership)
+        await self._audit.record(
+            action=AuditAction.STORE_REGISTERED,
+            actor_user_id=user.id,
+            store_id=store.id,
+            entity_type="store",
+            entity_id=store.id,
+            metadata={"role": Role.STORE_OWNER.value, "via": "google"},
+            ip_address=ip_address,
+        )
+        await self._commit_or_conflict()
+
+        return StoreAuthResult(
+            tokens=self._issue_store_tokens(user, store, membership),
+            identity=self._store_identity(user, store, membership),
+        )
+
+    async def _create_google_user(self, profile: GoogleProfile) -> User:
+        """A Google-authenticated user still needs a `password_hash` (the
+        column is NOT NULL) even though they will never use it - a random,
+        unguessable value keeps password login structurally impossible for
+        this account without weakening the schema for everyone else."""
+        user = User(
+            email=profile.email,
+            password_hash=hash_password(f"{uuid.uuid4().hex}Aa1!{uuid.uuid4().hex}"),
+            is_active=True,
+            # Google already verified this email address.
+            is_verified=profile.email_verified,
+        )
+        self._session.add(user)
+        await self._session.flush()
+        return user
 
     # --- login --------------------------------------------------------------
 

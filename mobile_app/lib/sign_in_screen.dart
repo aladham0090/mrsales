@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:fluttertoast/fluttertoast.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:provider/provider.dart';
 import 'package:mr_sales/components/bottom_nav_button.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/components/custom_appbar.dart';
@@ -7,9 +10,57 @@ import 'package:mr_sales/dashboard.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
 import 'package:mr_sales/sign_in_with_email.dart';
 import 'package:mr_sales/sign_up_screen.dart';
+import 'package:mr_sales/state/auth_state.dart';
 
-class SignInScreen extends StatelessWidget {
+/// The mobile app's OAuth client ID (Google Cloud Console -> Credentials).
+/// Passed as `serverClientId` so `GoogleSignIn` requests an ID token our
+/// backend can verify (`GOOGLE_OAUTH_CLIENT_ID` in app/core/config.py) -
+/// this must be the SAME client ID on both sides or verification fails.
+const String _googleServerClientId =
+    '767966947644-cp28arn9lhv2imcii0s9jf482s03v0s6.apps.googleusercontent.com';
+
+class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key});
+
+  @override
+  State<SignInScreen> createState() => _SignInScreenState();
+}
+
+class _SignInScreenState extends State<SignInScreen> {
+  final _googleSignIn = GoogleSignIn(serverClientId: _googleServerClientId);
+  bool _googleBusy = false;
+
+  Future<void> _continueWithGoogle() async {
+    setState(() => _googleBusy = true);
+    try {
+      final account = await _googleSignIn.signIn();
+      if (account == null) return; // user cancelled the picker
+      final auth = await account.authentication;
+      final idToken = auth.idToken;
+      if (idToken == null) {
+        Fluttertoast.showToast(msg: 'Could not get a Google sign-in token.');
+        return;
+      }
+      if (!mounted) return;
+      final ok = await context.read<AuthState>().loginCustomerWithGoogle(idToken);
+      if (!mounted) return;
+      if (ok) {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (context) => const Dashboard()),
+          (Route<dynamic> route) => false,
+        );
+      } else {
+        Fluttertoast.showToast(
+          msg: context.read<AuthState>().error ?? 'Could not sign in with Google.',
+        );
+      }
+    } catch (_) {
+      Fluttertoast.showToast(msg: 'Google sign-in failed. Please try again.');
+    } finally {
+      if (mounted) setState(() => _googleBusy = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -46,30 +97,9 @@ class SignInScreen extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       _SocialSignInButton(
-                        icon: Icons.facebook_rounded,
-                        label: 'Continue with Facebook',
-                        onPressed: () => Navigator.pushAndRemoveUntil(
-                            context,
-                            MaterialPageRoute(builder: (context) => const Dashboard()),
-                            (Route<dynamic> route) => false),
-                      ),
-                      const SizedBox(height: 10),
-                      _SocialSignInButton(
-                        icon: Icons.alternate_email_rounded,
-                        label: 'Continue with X',
-                        onPressed: () => Navigator.pushAndRemoveUntil(
-                            context,
-                            MaterialPageRoute(builder: (context) => const Dashboard()),
-                            (Route<dynamic> route) => false),
-                      ),
-                      const SizedBox(height: 10),
-                      _SocialSignInButton(
                         icon: Icons.g_mobiledata_rounded,
-                        label: 'Continue with Google',
-                        onPressed: () => Navigator.pushAndRemoveUntil(
-                            context,
-                            MaterialPageRoute(builder: (context) => const Dashboard()),
-                            (Route<dynamic> route) => false),
+                        label: _googleBusy ? 'Signing in…' : 'Continue with Google',
+                        onPressed: _googleBusy ? null : _continueWithGoogle,
                       ),
                       const SizedBox(height: 10),
                       _SocialSignInButton(
@@ -97,7 +127,7 @@ class _SocialSignInButton extends StatelessWidget {
 
   final IconData icon;
   final String label;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
