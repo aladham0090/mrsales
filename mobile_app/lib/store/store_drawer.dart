@@ -21,10 +21,10 @@ import 'package:mr_sales/store/store_staff_screen.dart';
 import 'package:mr_sales/store/store_subscription_screen.dart';
 
 /// Store-only slide-bar drawer: secondary management tools that don't fit
-/// the 5-icon bottom nav (Chat, Orders, Products, Reports, Settings).
+/// the 5-icon bottom nav (Chat, Orders, Categories, Reports, Settings).
 ///
 /// Tiles are gated by the store's subscription tier (V1.0.0.4): a FREE-tier
-/// store sees only Products, Discounts, Locations, Subscription and Store
+/// store sees only Categories, Discounts, Locations, Subscription and Store
 /// profile; everything else needs a paid plan. The gate is cosmetic — the
 /// endpoints behind the paid tiles enforce the same entitlements server-side
 /// (`GET /stores/me/entitlements` / 403 SUBSCRIPTION_REQUIRED).
@@ -147,8 +147,8 @@ class StoreDrawer extends StatelessWidget {
 
     final manage = <Widget>[
       _DrawerTile(
-        icon: Icons.inventory_2_outlined,
-        label: 'Products',
+        icon: Icons.category_outlined,
+        label: 'Categories',
         ink: ink,
         active: true,
         onTap: () {

@@ -47,12 +47,18 @@ class ProductRepository(TenantRepository[Product]):
         include_inactive: bool = True,
         include_deleted: bool = False,
         search: str | None = None,
+        category_id: uuid.UUID | None = None,
+        uncategorised_only: bool = False,
     ) -> Sequence[Product]:
         stmt = select(Product).where(Product.store_id == store_id)
         if not include_deleted:
             stmt = stmt.where(Product.deleted_at.is_(None))
         if not include_inactive:
             stmt = stmt.where(Product.is_active.is_(True))
+        if uncategorised_only:
+            stmt = stmt.where(Product.category_id.is_(None))
+        elif category_id is not None:
+            stmt = stmt.where(Product.category_id == category_id)
         stmt = self._apply_search(stmt, search)
         stmt = stmt.order_by(Product.created_at.desc()).limit(limit).offset(offset)
         return await self._all(stmt)
@@ -64,6 +70,8 @@ class ProductRepository(TenantRepository[Product]):
         include_inactive: bool = True,
         include_deleted: bool = False,
         search: str | None = None,
+        category_id: uuid.UUID | None = None,
+        uncategorised_only: bool = False,
     ) -> int:
         stmt = select(func.count()).select_from(Product).where(
             Product.store_id == store_id
@@ -72,6 +80,10 @@ class ProductRepository(TenantRepository[Product]):
             stmt = stmt.where(Product.deleted_at.is_(None))
         if not include_inactive:
             stmt = stmt.where(Product.is_active.is_(True))
+        if uncategorised_only:
+            stmt = stmt.where(Product.category_id.is_(None))
+        elif category_id is not None:
+            stmt = stmt.where(Product.category_id == category_id)
         stmt = self._apply_search(stmt, search)
         return await self._count(stmt)
 

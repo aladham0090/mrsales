@@ -455,6 +455,47 @@ class AuthService:
         )
         await self._session.commit()
 
+    # --- password change --------------------------------------------------
+
+    async def change_password(
+        self,
+        *,
+        user_id: uuid.UUID,
+        old_password: str,
+        new_password: str,
+        ip_address: str | None = None,
+    ) -> None:
+        """Verifies `old_password` against the stored hash and, if it
+        matches, replaces it with `new_password`. Works in any auth context
+        (customer or store user) — the identity comes from the token, never
+        the body."""
+        user = await self._users.get(user_id)
+        if user is None or not user.is_active:
+            raise UnauthorizedException(
+                "Account is not active", error_code="ACCOUNT_INACTIVE"
+            )
+        if not verify_password(old_password, user.password_hash):
+            raise UnauthorizedException(
+                "Current password is incorrect",
+                error_code="INVALID_CREDENTIALS",
+            )
+        if verify_password(new_password, user.password_hash):
+            raise ValidationException(
+                "New password must be different from the current one",
+                error_code="PASSWORD_UNCHANGED",
+            )
+        # hash_password validates strength first, so a weak new password
+        # never gets persisted.
+        user.password_hash = hash_password(new_password)
+        await self._audit.record(
+            action=AuditAction.PASSWORD_CHANGED,
+            actor_user_id=user.id,
+            entity_type="user",
+            entity_id=user.id,
+            ip_address=ip_address,
+        )
+        await self._session.commit()
+
     # --- internals ----------------------------------------------------------
 
     async def _create_user(

@@ -8,6 +8,7 @@ import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/components/custom_appbar.dart';
 import 'package:mr_sales/dashboard.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/sign_in_with_email.dart';
 import 'package:mr_sales/sign_up_screen.dart';
 import 'package:mr_sales/state/auth_state.dart';
@@ -69,7 +70,7 @@ class _SignInScreenState extends State<SignInScreen> {
       child: Scaffold(
         appBar: const CustomAppBar(),
         bottomNavigationBar: BottomNavButton(
-          label: 'Create An Account',
+          label: context.tr('auth.createAnAccount'),
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(builder: (context) => const SignUpScreen()),
@@ -85,7 +86,7 @@ class _SignInScreenState extends State<SignInScreen> {
                 width: double.infinity,
                 child: Center(
                   child: Text(
-                    'Let’s Get Started',
+                    context.tr('auth.getStarted'),
                     style: context.headlineMedium,
                   ),
                 ),
@@ -98,13 +99,15 @@ class _SignInScreenState extends State<SignInScreen> {
                     children: [
                       _SocialSignInButton(
                         icon: Icons.g_mobiledata_rounded,
-                        label: _googleBusy ? 'Signing in…' : 'Continue with Google',
+                        label: _googleBusy
+                            ? context.tr('auth.signingIn')
+                            : context.tr('auth.continueWithGoogle'),
                         onPressed: _googleBusy ? null : _continueWithGoogle,
                       ),
                       const SizedBox(height: 10),
                       _SocialSignInButton(
                         icon: Icons.mail_outline_rounded,
-                        label: 'Continue with Email',
+                        label: context.tr('auth.continueWithEmail'),
                         onPressed: () => Navigator.push(
                           context,
                           MaterialPageRoute(builder: (context) => const SignInWithEmail()),

@@ -14,6 +14,7 @@ from app.core.enums import StoreStatus
 from app.database.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 
 if TYPE_CHECKING:
+    from app.models.category import Category
     from app.models.delivery import StoreDeliverySettings
     from app.models.discount import Discount
     from app.models.location import StoreLocation
@@ -52,6 +53,9 @@ class Store(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         "StoreUser", back_populates="store"
     )
     products: Mapped[list[Product]] = relationship("Product", back_populates="store")
+    categories: Mapped[list[Category]] = relationship(
+        "Category", back_populates="store"
+    )
     locations: Mapped[list[StoreLocation]] = relationship(
         "StoreLocation", back_populates="store"
     )

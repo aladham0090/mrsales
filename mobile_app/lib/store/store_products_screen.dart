@@ -1,25 +1,44 @@
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:provider/provider.dart';
+import 'package:mr_sales/api/category_api.dart';
 import 'package:mr_sales/api/purchase_order_api.dart' show ImportFailure;
 import 'package:mr_sales/api/store_product_api.dart';
 import 'package:mr_sales/components/colors.dart';
+import 'package:mr_sales/components/custom_appbar.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/state/auth_state.dart';
 import 'package:mr_sales/store/import_result_sheet.dart';
 import 'package:mr_sales/theme.dart';
 
-/// Store Products tab: the caller's own catalog (Section 9/10 store-side
-/// CRUD), including inactive products so the owner can reactivate them.
+/// Store products list, scoped to one category (V1.0.0.7). Reached by
+/// tapping a category on [StoreCategoriesScreen]; "+" creates a product
+/// already filed under that category.
+///
+/// Three modes:
+///  - [category] set        -> that category's products; new products get
+///    its id.
+///  - [uncategorised] true   -> products with no category; new products are
+///    created without one.
+///  - neither (legacy)       -> every product; used only if something still
+///    pushes this screen bare.
 class StoreProductsScreen extends StatefulWidget {
   const StoreProductsScreen({
     super.key,
-    required this.storeName,
-    required this.onOpenDrawer,
+    this.category,
+    this.uncategorised = false,
+    this.storeName,
+    this.onOpenDrawer,
   });
 
-  final String storeName;
-  final VoidCallback onOpenDrawer;
+  final Category? category;
+  final bool uncategorised;
+
+  /// Only used in the legacy bare mode where this screen is a bottom-nav
+  /// tab rather than a pushed sub-screen.
+  final String? storeName;
+  final VoidCallback? onOpenDrawer;
 
   @override
   State<StoreProductsScreen> createState() => _StoreProductsScreenState();
@@ -31,11 +50,20 @@ class _StoreProductsScreenState extends State<StoreProductsScreen> {
   final _searchCtrl = TextEditingController();
   String _search = '';
 
+  bool get _isDrillDown =>
+      widget.category != null || widget.uncategorised;
+
+  String _title(BuildContext context) =>
+      widget.category?.name ??
+      (widget.uncategorised
+          ? context.tr('categories.uncategorised')
+          : context.tr('products.title'));
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _api ??= StoreProductApi(context.read<AuthState>().client);
-    _future ??= _api!.list();
+    _future ??= _load();
   }
 
   @override
@@ -44,8 +72,13 @@ class _StoreProductsScreenState extends State<StoreProductsScreen> {
     super.dispose();
   }
 
+  Future<List<StoreOwnedProduct>> _load() => _api!.list(
+        categoryId: widget.category?.id,
+        uncategorised: widget.uncategorised,
+      );
+
   Future<void> _reload() {
-    final future = _api!.list();
+    final future = _load();
     setState(() {
       _future = future;
     });
@@ -53,14 +86,19 @@ class _StoreProductsScreenState extends State<StoreProductsScreen> {
   }
 
   Future<void> _openCreateSheet() async {
+    final createdMsg = context.trOnce('products.created');
     final created = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _ProductFormSheet(api: _api!),
+      builder: (_) => _ProductFormSheet(
+        api: _api!,
+        categoryId: widget.category?.id,
+        categoryName: widget.category?.name,
+      ),
     );
     if (created == true) {
-      Fluttertoast.showToast(msg: 'Product created');
+      Fluttertoast.showToast(msg: createdMsg);
       await _reload();
     }
   }
@@ -75,9 +113,10 @@ class _StoreProductsScreenState extends State<StoreProductsScreen> {
   }
 
   Future<void> _delete(StoreOwnedProduct product) async {
+    final deletedMsg = context.trOnce('products.deleted');
     try {
       await _api!.delete(product.id);
-      Fluttertoast.showToast(msg: 'Product deleted');
+      Fluttertoast.showToast(msg: deletedMsg);
       await _reload();
     } catch (e) {
       Fluttertoast.showToast(msg: "Couldn't delete the product.");
@@ -110,176 +149,276 @@ class _StoreProductsScreenState extends State<StoreProductsScreen> {
     final ink = isDark ? ColorConstant.inkOnDark : ColorConstant.ink;
     final inkFaint = isDark ? ColorConstant.inkOnDarkSoft : ColorConstant.inkFaint;
 
-    return SafeArea(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        floatingActionButton: FloatingActionButton(
-          onPressed: _openCreateSheet,
-          backgroundColor: ColorConstant.accent,
-          child: const Icon(Icons.add, color: Colors.white),
-        ),
-        body: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-              child: Row(
-                children: [
-                  InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: widget.onOpenDrawer,
-                    child: Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: surface,
-                        border: Border.all(color: line),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(Icons.menu_rounded, size: 18, color: ink),
+    final body = Column(
+      children: [
+        if (_isDrillDown)
+          _DrillDownHeader(
+            title: _title(context),
+            onImport: _importProducts,
+            surface: surface,
+            line: line,
+            ink: ink,
+          )
+        else
+          _LegacyHeader(
+            storeName: widget.storeName ?? 'Your store',
+            onOpenDrawer: widget.onOpenDrawer ?? () {},
+            onImport: _importProducts,
+            surface: surface,
+            line: line,
+            ink: ink,
+            inkFaint: inkFaint,
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: TextField(
+            controller: _searchCtrl,
+            onChanged: (v) => setState(() => _search = v),
+            decoration: InputDecoration(
+              hintText: context.tr('products.searchProducts'),
+              hintStyle: TextStyle(color: inkFaint, fontSize: 13),
+              prefixIcon: Icon(Icons.search_rounded, size: 19, color: inkFaint),
+              suffixIcon: _search.isEmpty
+                  ? null
+                  : IconButton(
+                      icon: Icon(Icons.close_rounded, size: 18, color: inkFaint),
+                      onPressed: () => setState(() {
+                        _searchCtrl.clear();
+                        _search = '';
+                      }),
                     ),
-                  ),
-                  Expanded(
-                    child: Column(
-                      children: [
-                        Text('PRODUCTS',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: inkFaint, letterSpacing: 0.4)),
-                        Text(widget.storeName, style: AppTheme.headlineSmall.copyWith(color: ink, fontSize: 16)),
-                      ],
-                    ),
-                  ),
-                  InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: _importProducts,
-                    child: Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: surface,
-                        border: Border.all(color: line),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(Icons.upload_file_outlined, size: 17, color: ink),
-                    ),
-                  ),
-                ],
+              filled: true,
+              fillColor: surface,
+              contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: line),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: line),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: TextField(
-                controller: _searchCtrl,
-                onChanged: (v) => setState(() => _search = v),
-                decoration: InputDecoration(
-                  hintText: 'Search your products',
-                  hintStyle: TextStyle(color: inkFaint, fontSize: 13),
-                  prefixIcon: Icon(Icons.search_rounded, size: 19, color: inkFaint),
-                  suffixIcon: _search.isEmpty
-                      ? null
-                      : IconButton(
-                          icon: Icon(Icons.close_rounded, size: 18, color: inkFaint),
-                          onPressed: () => setState(() {
-                            _searchCtrl.clear();
-                            _search = '';
-                          }),
+          ),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _reload,
+            child: FutureBuilder<List<StoreOwnedProduct>>(
+              future: _future,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (snapshot.hasError) {
+                  return ListView(
+                    children: [
+                      const SizedBox(height: 60),
+                      Center(
+                        child: Column(
+                          children: [
+                            Text(context.tr('products.loadFailed'),
+                                style: TextStyle(color: inkFaint)),
+                            const SizedBox(height: 12),
+                            OutlinedButton(
+                                onPressed: _reload,
+                                child: Text(context.tr('common.retry'))),
+                          ],
                         ),
-                  filled: true,
-                  fillColor: surface,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: line),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: line),
-                  ),
-                ),
-              ),
+                      ),
+                    ],
+                  );
+                }
+                final allProducts = snapshot.data ?? const [];
+                final query = _search.trim().toLowerCase();
+                final products = query.isEmpty
+                    ? allProducts
+                    : allProducts
+                        .where((p) => p.name.toLowerCase().contains(query))
+                        .toList();
+                if (allProducts.isEmpty) {
+                  return ListView(
+                    children: [
+                      const SizedBox(height: 60),
+                      Center(
+                        child: Text(
+                          widget.category != null
+                              ? context.tr('products.noProductsInCategory')
+                              : context.tr('products.noProductsYet'),
+                          style: TextStyle(color: inkFaint),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ],
+                  );
+                }
+                if (products.isEmpty) {
+                  return ListView(
+                    children: [
+                      const SizedBox(height: 60),
+                      Center(
+                        child: Text(
+                          'No products match "$_search".',
+                          style: TextStyle(color: inkFaint),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ],
+                  );
+                }
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 90),
+                  children: [
+                    for (final product in products)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: _ProductTile(
+                          product: product,
+                          surface: surface,
+                          line: line,
+                          ink: ink,
+                          inkFaint: inkFaint,
+                          onToggleActive: () => _toggleActive(product),
+                          onDelete: () => _delete(product),
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: _reload,
-                child: FutureBuilder<List<StoreOwnedProduct>>(
-                  future: _future,
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState == ConnectionState.waiting) {
-                      return const Center(child: CircularProgressIndicator());
-                    }
-                    if (snapshot.hasError) {
-                      return ListView(
-                        children: [
-                          const SizedBox(height: 60),
-                          Center(
-                            child: Column(
-                              children: [
-                                Text("Couldn't load products.", style: TextStyle(color: inkFaint)),
-                                const SizedBox(height: 12),
-                                OutlinedButton(onPressed: _reload, child: const Text('Retry')),
-                              ],
-                            ),
-                          ),
-                        ],
-                      );
-                    }
-                    final allProducts = snapshot.data ?? const [];
-                    final query = _search.trim().toLowerCase();
-                    final products = query.isEmpty
-                        ? allProducts
-                        : allProducts
-                            .where((p) => p.name.toLowerCase().contains(query))
-                            .toList();
-                    if (allProducts.isEmpty) {
-                      return ListView(
-                        children: [
-                          const SizedBox(height: 60),
-                          Center(
-                            child: Text(
-                              'No products yet. Tap + to add one.',
-                              style: TextStyle(color: inkFaint),
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                        ],
-                      );
-                    }
-                    if (products.isEmpty) {
-                      return ListView(
-                        children: [
-                          const SizedBox(height: 60),
-                          Center(
-                            child: Text(
-                              'No products match "$_search".',
-                              style: TextStyle(color: inkFaint),
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                        ],
-                      );
-                    }
-                    return ListView(
-                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 90),
-                      children: [
-                        for (final product in products)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
-                            child: _ProductTile(
-                              product: product,
-                              surface: surface,
-                              line: line,
-                              ink: ink,
-                              inkFaint: inkFaint,
-                              onToggleActive: () => _toggleActive(product),
-                              onDelete: () => _delete(product),
-                            ),
-                          ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
+      ],
+    );
+
+    return Scaffold(
+      backgroundColor: _isDrillDown ? null : Colors.transparent,
+      appBar: _isDrillDown ? CustomAppBar(title: _title(context)) : null,
+      floatingActionButton: FloatingActionButton(
+        onPressed: _openCreateSheet,
+        backgroundColor: ColorConstant.accent,
+        child: const Icon(Icons.add, color: Colors.white),
+      ),
+      body: _isDrillDown ? SafeArea(child: body) : SafeArea(child: body),
+    );
+  }
+}
+
+/// Header for the bare/legacy mode where this screen is a bottom-nav tab.
+class _LegacyHeader extends StatelessWidget {
+  const _LegacyHeader({
+    required this.storeName,
+    required this.onOpenDrawer,
+    required this.onImport,
+    required this.surface,
+    required this.line,
+    required this.ink,
+    required this.inkFaint,
+  });
+
+  final String storeName;
+  final VoidCallback onOpenDrawer;
+  final VoidCallback onImport;
+  final Color surface;
+  final Color line;
+  final Color ink;
+  final Color inkFaint;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+      child: Row(
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: onOpenDrawer,
+            child: Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: surface,
+                border: Border.all(color: line),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(Icons.menu_rounded, size: 18, color: ink),
+            ),
+          ),
+          Expanded(
+            child: Column(
+              children: [
+                Text(context.tr('products.title').toUpperCase(),
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: inkFaint, letterSpacing: 0.4)),
+                Text(storeName, style: AppTheme.headlineSmall.copyWith(color: ink, fontSize: 16)),
+              ],
+            ),
+          ),
+          _ImportButton(onImport: onImport, surface: surface, line: line, ink: ink),
+        ],
+      ),
+    );
+  }
+}
+
+/// Header for the drill-down mode (pushed from the categories list). The
+/// CustomAppBar already shows the category name + back button, so this strip
+/// only carries the import action.
+class _DrillDownHeader extends StatelessWidget {
+  const _DrillDownHeader({
+    required this.title,
+    required this.onImport,
+    required this.surface,
+    required this.line,
+    required this.ink,
+  });
+
+  final String title;
+  final VoidCallback onImport;
+  final Color surface;
+  final Color line;
+  final Color ink;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          _ImportButton(onImport: onImport, surface: surface, line: line, ink: ink),
+        ],
+      ),
+    );
+  }
+}
+
+class _ImportButton extends StatelessWidget {
+  const _ImportButton({
+    required this.onImport,
+    required this.surface,
+    required this.line,
+    required this.ink,
+  });
+
+  final VoidCallback onImport;
+  final Color surface;
+  final Color line;
+  final Color ink;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onImport,
+      child: Container(
+        width: 38,
+        height: 38,
+        decoration: BoxDecoration(
+          color: surface,
+          border: Border.all(color: line),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Icon(Icons.upload_file_outlined, size: 17, color: ink),
       ),
     );
   }
@@ -359,11 +498,15 @@ class _ProductTile extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete product?'),
-        content: Text('Remove "${product.name}" from your catalog.'),
+        title: Text(context.tr('products.deleteQuestion')),
+        content: Text(product.name),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(context.tr('common.cancel'))),
+          TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(context.tr('common.delete'))),
         ],
       ),
     );
@@ -372,9 +515,15 @@ class _ProductTile extends StatelessWidget {
 }
 
 class _ProductFormSheet extends StatefulWidget {
-  const _ProductFormSheet({required this.api});
+  const _ProductFormSheet({
+    required this.api,
+    this.categoryId,
+    this.categoryName,
+  });
 
   final StoreProductApi api;
+  final String? categoryId;
+  final String? categoryName;
 
   @override
   State<_ProductFormSheet> createState() => _ProductFormSheetState();
@@ -406,6 +555,7 @@ class _ProductFormSheetState extends State<_ProductFormSheet> {
         description: descriptionCtrl.text.trim().isEmpty ? null : descriptionCtrl.text.trim(),
         price: double.parse(priceCtrl.text.trim()),
         unitName: unitNameCtrl.text.trim().isEmpty ? 'piece' : unitNameCtrl.text.trim(),
+        categoryId: widget.categoryId,
       );
       if (!mounted) return;
       Navigator.pop(context, true);
@@ -433,17 +583,25 @@ class _ProductFormSheetState extends State<_ProductFormSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('New product', style: context.headlineSmall),
+              Text(context.tr('products.newProduct'), style: context.headlineSmall),
+              if (widget.categoryName != null) ...[
+                const SizedBox(height: 4),
+                Text(widget.categoryName!,
+                    style: TextStyle(fontSize: 12.5, color: ColorConstant.inkFaint)),
+              ],
               const SizedBox(height: 16),
               TextFormField(
                 controller: nameCtrl,
-                decoration: const InputDecoration(labelText: 'Name'),
-                validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                decoration: InputDecoration(labelText: context.tr('products.name')),
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? context.trOnce('auth.fieldRequired')
+                    : null,
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: descriptionCtrl,
-                decoration: const InputDecoration(labelText: 'Description (optional)'),
+                decoration: InputDecoration(
+                    labelText: context.tr('products.descriptionOptional')),
                 maxLines: 2,
               ),
               const SizedBox(height: 12),
@@ -452,10 +610,12 @@ class _ProductFormSheetState extends State<_ProductFormSheet> {
                   Expanded(
                     child: TextFormField(
                       controller: priceCtrl,
-                      decoration: const InputDecoration(labelText: 'Price'),
+                      decoration: InputDecoration(labelText: context.tr('products.price')),
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
                       validator: (v) {
-                        if (v == null || v.trim().isEmpty) return 'Required';
+                        if (v == null || v.trim().isEmpty) {
+                          return context.trOnce('auth.fieldRequired');
+                        }
                         if (double.tryParse(v.trim()) == null) return 'Invalid number';
                         return null;
                       },
@@ -465,7 +625,7 @@ class _ProductFormSheetState extends State<_ProductFormSheet> {
                   Expanded(
                     child: TextFormField(
                       controller: unitNameCtrl,
-                      decoration: const InputDecoration(labelText: 'Unit (e.g. kg, piece)'),
+                      decoration: InputDecoration(labelText: context.tr('products.unit')),
                     ),
                   ),
                 ],
@@ -476,7 +636,9 @@ class _ProductFormSheetState extends State<_ProductFormSheet> {
                 height: 48,
                 child: FilledButton(
                   onPressed: _submitting ? null : _submit,
-                  child: Text(_submitting ? 'Creating...' : 'Create product'),
+                  child: Text(_submitting
+                      ? context.tr('products.creating')
+                      : context.tr('products.createProduct')),
                 ),
               ),
             ],

@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.enums import AuditAction
 from app.core.exceptions import (
+    CategoryNotFoundException,
     ConflictException,
     ProductNotFoundException,
     ValidationException,
@@ -23,6 +24,7 @@ from app.core.exceptions import (
 from app.core.security import AuthContext
 from app.models.product import Product, ProductImage
 from app.repositories.audit_repository import AuditRepository
+from app.repositories.category_repository import CategoryRepository
 from app.repositories.product_repository import (
     ProductImageRepository,
     ProductRepository,
@@ -39,7 +41,18 @@ class ProductService:
         self._session = session
         self._products = ProductRepository(session)
         self._images = ProductImageRepository(session)
+        self._categories = CategoryRepository(session)
         self._audit = AuditRepository(session)
+
+    async def _assert_category_owned(
+        self, store_id: uuid.UUID, category_id: uuid.UUID | None
+    ) -> None:
+        """A product may only be filed under a live category of the same
+        store. A cross-store or deleted category id is a 404."""
+        if category_id is None:
+            return
+        if await self._categories.get_for_store(category_id, store_id) is None:
+            raise CategoryNotFoundException()
 
     # --- store-side ---------------------------------------------------------
 
@@ -58,8 +71,10 @@ class ProductService:
                 "A product with this SKU already exists in your store",
                 error_code="DUPLICATE_SKU",
             )
+        await self._assert_category_owned(store_id, payload.category_id)
         product = Product(
             store_id=store_id,
+            category_id=payload.category_id,
             name=payload.name,
             description=payload.description,
             sku=payload.sku,
@@ -117,6 +132,10 @@ class ProductService:
                 "A product with this SKU already exists in your store",
                 error_code="DUPLICATE_SKU",
             )
+        # `category_id` is only in `values` when the client actually sent it;
+        # a sent value of null (un-categorise) skips the ownership check.
+        if "category_id" in values and values["category_id"] is not None:
+            await self._assert_category_owned(store_id, values["category_id"])
 
         await self._products.update_fields(product, values)
         await self._audit.record(
@@ -166,6 +185,8 @@ class ProductService:
         offset: int = 0,
         include_inactive: bool = True,
         search: str | None = None,
+        category_id: uuid.UUID | None = None,
+        uncategorised_only: bool = False,
     ) -> tuple[Sequence[Product], int]:
         store_id = auth.require_store_id()
         rows = await self._products.list_for_store(
@@ -174,9 +195,15 @@ class ProductService:
             offset=offset,
             include_inactive=include_inactive,
             search=search,
+            category_id=category_id,
+            uncategorised_only=uncategorised_only,
         )
         total = await self._products.count_for_store(
-            store_id, include_inactive=include_inactive, search=search
+            store_id,
+            include_inactive=include_inactive,
+            search=search,
+            category_id=category_id,
+            uncategorised_only=uncategorised_only,
         )
         return rows, total
 

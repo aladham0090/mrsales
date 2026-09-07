@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, status
 from app.dependencies import ClientIp, CurrentAuth, DbSession, TokenPayload
 from app.schemas.auth import (
     AccessTokenOnly,
+    ChangePasswordRequest,
     CustomerAuthResult,
     CustomerRegisterRequest,
     GoogleAuthRequest,
@@ -189,6 +190,32 @@ async def logout(
         ip_address=ip,
     )
     return ok(None, message="Signed out")
+
+
+@router.post(
+    "/me/password",
+    response_model=SuccessResponse[None],
+    summary="Change the current account's password",
+    description=(
+        "Requires authentication in any context. Verifies `old_password` "
+        "against the stored hash and, if correct, replaces it with "
+        "`new_password`. The identity is taken from the token, never the "
+        "body. Returns 401 INVALID_CREDENTIALS if the old password is wrong."
+    ),
+)
+async def change_password(
+    payload: ChangePasswordRequest,
+    service: AuthServiceDep,
+    auth: CurrentAuth,
+    ip: ClientIp,
+) -> dict:
+    await service.change_password(
+        user_id=auth.user_id,
+        old_password=payload.old_password,
+        new_password=payload.new_password,
+        ip_address=ip,
+    )
+    return ok(None, message="Password changed")
 
 
 @router.get(

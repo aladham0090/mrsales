@@ -203,6 +203,18 @@ class AuthState extends ChangeNotifier {
     await refreshStoreEntitlements();
   });
 
+  /// Changes the current account's password. Returns true on success;
+  /// on failure [error] holds the backend message (e.g. wrong old password).
+  Future<bool> changePassword({
+    required String oldPassword,
+    required String newPassword,
+  }) => _run(() async {
+    await authApi.changePassword(
+      oldPassword: oldPassword,
+      newPassword: newPassword,
+    );
+  });
+
   /// Keeps the drawer/dashboard header in sync after the store renames
   /// itself via the profile screen - GET /auth/me has no display name to
   /// re-fetch from, so the caller passes the new name through directly.

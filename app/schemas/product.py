@@ -21,6 +21,7 @@ class ProductCreateRequest(_StrictModel):
     name: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=5000)
     sku: str | None = Field(default=None, max_length=64)
+    category_id: uuid.UUID | None = None
     price: Decimal = Field(ge=0, le=Decimal("9999999999.99"))
     currency: str = Field(default="EGP", min_length=3, max_length=3)
     unit_quantity: Decimal = Field(default=Decimal("1"), gt=0)
@@ -43,6 +44,8 @@ class ProductUpdateRequest(_StrictModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=5000)
     sku: str | None = Field(default=None, max_length=64)
+    # Pass a category id to move the product; pass null to un-categorise it.
+    category_id: uuid.UUID | None = Field(default=None)
     price: Decimal | None = Field(default=None, ge=0, le=Decimal("9999999999.99"))
     unit_quantity: Decimal | None = Field(default=None, gt=0)
     unit_name: str | None = Field(default=None, min_length=1, max_length=32)
@@ -76,6 +79,7 @@ class ProductResponse(BaseModel):
 
     id: uuid.UUID
     store_id: uuid.UUID
+    category_id: uuid.UUID | None
     name: str
     description: str | None
     sku: str | None

@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:mr_sales/api/api_exception.dart';
+import 'package:mr_sales/api/category_api.dart';
 import 'package:mr_sales/api/pos_order_api.dart';
 import 'package:mr_sales/api/pos_shift_api.dart';
 import 'package:mr_sales/api/store_product_api.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/components/custom_appbar.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/state/auth_state.dart';
 import 'package:mr_sales/store/store_pos_payment_screen.dart';
 
@@ -37,7 +39,11 @@ class _StorePosScreenState extends State<StorePosScreen> {
   late final PosOrderApi _api;
   late final StoreProductApi _productApi;
   late final PosShiftApi _shiftApi;
+  late final CategoryApi _categoryApi;
   Future<List<StoreOwnedProduct>>? _productsFuture;
+  Future<List<Category>>? _categoriesFuture;
+  // null = "All"; otherwise the id of the selected category chip.
+  String? _selectedCategoryId;
   PosCashSummary? _summary;
 
   // The caller's currently open shift, or null. `_shiftBusy` guards the
@@ -66,6 +72,7 @@ class _StorePosScreenState extends State<StorePosScreen> {
     _api = PosOrderApi(client);
     _productApi = StoreProductApi(client);
     _shiftApi = PosShiftApi(client);
+    _categoryApi = CategoryApi(client);
     _loadCurrentShift();
   }
 
@@ -74,6 +81,8 @@ class _StorePosScreenState extends State<StorePosScreen> {
     super.didChangeDependencies();
     // The /products endpoint caps `limit` at 100.
     _productsFuture ??= _productApi.list(includeInactive: false, limit: 100);
+    // Only active categories in the picker; a store with none just sees "All".
+    _categoriesFuture ??= _categoryApi.list(includeInactive: false);
     _refreshSummary();
   }
 
@@ -361,7 +370,7 @@ class _StorePosScreenState extends State<StorePosScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: CustomAppBar(
-        title: 'Create order',
+        title: context.tr('pos.createOrder'),
         actions: [
           if (_summary != null)
             Padding(
@@ -422,6 +431,9 @@ class _StorePosScreenState extends State<StorePosScreen> {
           );
           final grid = _ProductGrid(
             future: _productsFuture!,
+            categoriesFuture: _categoriesFuture!,
+            selectedCategoryId: _selectedCategoryId,
+            onSelectCategory: (id) => setState(() => _selectedCategoryId = id),
             search: _search,
             searchCtrl: _searchCtrl,
             onSearch: (v) => setState(() => _search = v),
@@ -498,21 +510,21 @@ class _ShiftBar extends StatelessWidget {
             FilledButton.icon(
               onPressed: busy ? null : onEnd,
               icon: const Icon(Icons.stop_circle_outlined, size: 18),
-              label: const Text('End shift'),
+              label: Text(context.tr('pos.endShift')),
               style: FilledButton.styleFrom(
                 backgroundColor: Colors.redAccent,
               ),
             ),
           ] else ...[
-            const Text(
-              'No open shift',
-              style: TextStyle(fontWeight: FontWeight.w600),
+            Text(
+              context.tr('pos.noOpenShift'),
+              style: const TextStyle(fontWeight: FontWeight.w600),
             ),
             const Spacer(),
             FilledButton.icon(
               onPressed: busy ? null : onStart,
               icon: const Icon(Icons.add, size: 20),
-              label: const Text('Start shift'),
+              label: Text(context.tr('pos.startShift')),
             ),
           ],
         ],
@@ -526,6 +538,9 @@ class _ShiftBar extends StatelessWidget {
 class _ProductGrid extends StatelessWidget {
   const _ProductGrid({
     required this.future,
+    required this.categoriesFuture,
+    required this.selectedCategoryId,
+    required this.onSelectCategory,
     required this.search,
     required this.searchCtrl,
     required this.onSearch,
@@ -533,6 +548,9 @@ class _ProductGrid extends StatelessWidget {
   });
 
   final Future<List<StoreOwnedProduct>> future;
+  final Future<List<Category>> categoriesFuture;
+  final String? selectedCategoryId;
+  final ValueChanged<String?> onSelectCategory;
   final String search;
   final TextEditingController searchCtrl;
   final ValueChanged<String> onSearch;
@@ -553,13 +571,43 @@ class _ProductGrid extends StatelessWidget {
             onChanged: onSearch,
             decoration: InputDecoration(
               isDense: true,
-              hintText: 'Search products',
+              hintText: context.tr('products.searchProducts'),
               prefixIcon: const Icon(Icons.search, size: 18),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
             ),
           ),
+        ),
+        // Horizontal category filter, like the reference cashier app: tap a
+        // chip to narrow the grid to that category before hunting for a
+        // product. Hidden entirely when the store has no categories.
+        FutureBuilder<List<Category>>(
+          future: categoriesFuture,
+          builder: (context, snap) {
+            final categories = snap.data ?? const <Category>[];
+            if (categories.isEmpty) return const SizedBox.shrink();
+            return SizedBox(
+              height: 40,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+                children: [
+                  _CategoryChip(
+                    label: context.tr('pos.all'),
+                    selected: selectedCategoryId == null,
+                    onTap: () => onSelectCategory(null),
+                  ),
+                  for (final c in categories)
+                    _CategoryChip(
+                      label: c.name,
+                      selected: selectedCategoryId == c.id,
+                      onTap: () => onSelectCategory(c.id),
+                    ),
+                ],
+              ),
+            );
+          },
         ),
         Expanded(
           child: FutureBuilder<List<StoreOwnedProduct>>(
@@ -581,11 +629,13 @@ class _ProductGrid extends StatelessWidget {
               final q = search.trim().toLowerCase();
               final products = (snapshot.data ?? const [])
                   .where((p) =>
-                      q.isEmpty || p.name.toLowerCase().contains(q))
+                      (q.isEmpty || p.name.toLowerCase().contains(q)) &&
+                      (selectedCategoryId == null ||
+                          p.categoryId == selectedCategoryId))
                   .toList();
               if (products.isEmpty) {
                 return Center(
-                  child: Text('No products', style: TextStyle(color: inkFaint)),
+                  child: Text(context.tr('pos.noProducts'), style: TextStyle(color: inkFaint)),
                 );
               }
               return GridView.builder(
@@ -605,6 +655,44 @@ class _ProductGrid extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _CategoryChip extends StatelessWidget {
+  const _CategoryChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = context.theme.brightness == Brightness.dark;
+    final surface = isDark ? ColorConstant.bgDark2 : ColorConstant.surface;
+    final line = isDark ? ColorConstant.bgDark2 : ColorConstant.line;
+    final inkFaint =
+        isDark ? ColorConstant.inkOnDarkSoft : ColorConstant.inkFaint;
+
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: ChoiceChip(
+        label: Text(label),
+        selected: selected,
+        onSelected: (_) => onTap(),
+        selectedColor: ColorConstant.accentSoft,
+        backgroundColor: surface,
+        side: BorderSide(color: line),
+        labelStyle: TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+          color: selected ? ColorConstant.accent : inkFaint,
+        ),
+      ),
     );
   }
 }
@@ -721,7 +809,7 @@ class _OrderPanel extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
           child: Row(
             children: [
-              Text('Current order',
+              Text(context.tr('pos.currentOrder'),
                   style: TextStyle(
                       fontSize: 14, fontWeight: FontWeight.w800, color: ink)),
               const Spacer(),
@@ -735,7 +823,7 @@ class _OrderPanel extends StatelessWidget {
         Expanded(
           child: lines.isEmpty
               ? Center(
-                  child: Text('Tap a product to add it',
+                  child: Text(context.tr('pos.tapProductToAdd'),
                       style: TextStyle(color: inkFaint, fontSize: 12.5)),
                 )
               : ListView.separated(
@@ -763,7 +851,7 @@ class _OrderPanel extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
           child: Row(
             children: [
-              Text('TOTAL',
+              Text(context.tr('pos.total'),
                   style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w800,
@@ -891,7 +979,7 @@ class _Keypad extends StatelessWidget {
             key('', icon: Icons.backspace_outlined, onTap: onBackspace),
           ]),
           Row(children: [
-            key('Checkout',
+            key(context.tr('pos.checkout'),
                 onTap: onCheckout,
                 wide: true,
                 gateOnSelection: false,

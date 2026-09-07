@@ -29,6 +29,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 
 if TYPE_CHECKING:
+    from app.models.category import Category
     from app.models.store import Store
 
 
@@ -37,6 +38,13 @@ class Product(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     store_id: Mapped[uuid.UUID] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("stores.id", ondelete="CASCADE"), nullable=False
+    )
+    # Optional grouping (V1.0.0.7). SET NULL on category delete so removing a
+    # category never removes its products.
+    category_id: Mapped[uuid.UUID | None] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("categories.id", ondelete="SET NULL"),
+        nullable=True,
     )
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -68,6 +76,9 @@ class Product(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
 
     store: Mapped[Store] = relationship("Store", back_populates="products")
+    category: Mapped[Category | None] = relationship(
+        "Category", back_populates="products"
+    )
     images: Mapped[list[ProductImage]] = relationship(
         "ProductImage", back_populates="product", order_by="ProductImage.sort_order"
     )
@@ -93,6 +104,7 @@ class Product(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         Index("ix_products_sku", "sku"),
         Index("ix_products_is_active", "is_active"),
         Index("ix_products_store_active", "store_id", "is_active"),
+        Index("ix_products_category_id", "category_id"),
     )
 
     @property

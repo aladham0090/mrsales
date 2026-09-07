@@ -108,6 +108,11 @@ class SupplierNotFoundException(NotFoundException):
     default_message = "Supplier was not found"
 
 
+class CategoryNotFoundException(NotFoundException):
+    error_code = "CATEGORY_NOT_FOUND"
+    default_message = "Category was not found"
+
+
 class PurchaseOrderNotFoundException(NotFoundException):
     error_code = "PURCHASE_ORDER_NOT_FOUND"
     default_message = "Purchase order was not found"
