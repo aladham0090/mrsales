@@ -4,6 +4,7 @@ import 'package:fluttertoast/fluttertoast.dart';
 import 'package:mr_sales/components/custom_appbar.dart';
 import 'package:mr_sales/components/custom_text_field.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/reset_password/forgot_password_screen.dart';
 import 'package:mr_sales/state/auth_state.dart';
 import 'package:provider/provider.dart';
@@ -60,7 +61,7 @@ class _SignInWithEmailState extends State<SignInWithEmail> {
           resizeToAvoidBottomInset: false,
           appBar: const CustomAppBar(),
           bottomNavigationBar: BottomNavButton(
-            label: isLoading ? 'Signing in...' : 'Login',
+            label: isLoading ? context.tr('auth.signingIn') : context.tr('auth.login'),
             onTap: isLoading ? () {} : _submit,
           ),
           body: SafeArea(
@@ -74,7 +75,7 @@ class _SignInWithEmailState extends State<SignInWithEmail> {
                   child: Column(
                     children: [
                       Text(
-                        'Welcome',
+                        context.tr('auth.welcome'),
                         style: context.headlineMedium,
                       ),
                       Text(
@@ -94,10 +95,10 @@ class _SignInWithEmailState extends State<SignInWithEmail> {
                       children: [
                         CustomTextField(
                           controller: emailCtrl,
-                          labelText: 'Email Address',
+                          labelText: context.tr('auth.email'),
                           validator: (val) {
                             if (val == null || val.isEmpty) {
-                              return 'Field is required';
+                              return context.trOnce('auth.fieldRequired');
                             }
 
                             return null;
@@ -105,14 +106,14 @@ class _SignInWithEmailState extends State<SignInWithEmail> {
                         ),
                         CustomTextField(
                             controller: passwordCtrl,
-                            labelText: 'Password',
+                            labelText: context.tr('auth.password'),
                             obscureText: true,
                             validator: (val) {
                               if (val == null || val.isEmpty) {
-                                return 'Field is required';
+                                return context.trOnce('auth.fieldRequired');
                               }
                               if (val.length < 8) {
-                                return 'Password should be 8 characters long';
+                                return context.trOnce('auth.passwordTooShort');
                               }
                               return null;
                             },
@@ -125,9 +126,9 @@ class _SignInWithEmailState extends State<SignInWithEmail> {
                                       context,
                                       MaterialPageRoute(builder: (context) => const ForgotPasswordScreen()),
                                     ),
-                                child: const Text(
-                                  'Forget Password?',
-                                  style: TextStyle(color: Colors.red),
+                                child: Text(
+                                  context.tr('auth.forgotPassword'),
+                                  style: const TextStyle(color: Colors.red),
                                 ))),
                         const SizedBox(height: 10),
                         SwitchListTile.adaptive(
@@ -135,7 +136,7 @@ class _SignInWithEmailState extends State<SignInWithEmail> {
                                 ? ColorConstant.primary
                                 : null,
                             contentPadding: EdgeInsets.zero,
-                            title: const Text('Remember me'),
+                            title: Text(context.tr('auth.rememberMe')),
                             value: rememberMe,
                             onChanged: (val) => setState(() => rememberMe = val))
                       ],

@@ -7,6 +7,7 @@ autogeneration and for test-time table creation.
 from app.database.base import Base
 from app.models.audit_log import AuditLog
 from app.models.campaign import Campaign, CampaignProduct
+from app.models.category import Category
 from app.models.chat_message import ChatMessage
 from app.models.chat_session import ChatSession
 from app.models.customer import Customer
@@ -38,6 +39,7 @@ __all__ = [
     "AuditLog",
     "Campaign",
     "CampaignProduct",
+    "Category",
     "ChatMessage",
     "ChatSession",
     "Customer",

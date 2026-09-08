@@ -85,6 +85,15 @@ class StoreGoogleAuthRequest(GoogleAuthRequest):
     store_name: str | None = Field(default=None, min_length=2, max_length=200)
 
 
+class ChangePasswordRequest(_StrictModel):
+    """Body for `POST /auth/me/password`. `new_password` strength is checked
+    server-side by `validate_password_strength`; the bounds here are a cheap
+    early reject, matching `_CredentialsMixin`."""
+
+    old_password: str = Field(min_length=1, max_length=200)
+    new_password: str = Field(min_length=8, max_length=72)
+
+
 class RefreshRequest(_StrictModel):
     refresh_token: str = Field(min_length=10, max_length=4096)
 

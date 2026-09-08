@@ -149,6 +149,11 @@ async def list_products(
     offset: Annotated[int, Query(ge=0)] = 0,
     include_inactive: bool = True,
     search: str | None = None,
+    category_id: UUID | None = None,
+    uncategorised: Annotated[
+        bool,
+        Query(description="Return only products with no category (overrides category_id)"),
+    ] = False,
 ) -> dict:
     rows, total = await service.list_for_store(
         auth,
@@ -156,6 +161,8 @@ async def list_products(
         offset=offset,
         include_inactive=include_inactive,
         search=search,
+        category_id=category_id,
+        uncategorised_only=uncategorised,
     )
     return ok(
         PagedResult(

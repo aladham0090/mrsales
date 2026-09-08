@@ -6,6 +6,7 @@ class StoreOwnedProduct {
   StoreOwnedProduct({
     required this.id,
     required this.storeId,
+    required this.categoryId,
     required this.name,
     required this.description,
     required this.sku,
@@ -19,6 +20,7 @@ class StoreOwnedProduct {
   factory StoreOwnedProduct.fromJson(Map<String, dynamic> json) => StoreOwnedProduct(
     id: json['id'] as String,
     storeId: json['store_id'] as String,
+    categoryId: json['category_id'] as String?,
     name: json['name'] as String,
     description: json['description'] as String?,
     sku: json['sku'] as String?,
@@ -31,6 +33,7 @@ class StoreOwnedProduct {
 
   final String id;
   final String storeId;
+  final String? categoryId;
   final String name;
   final String? description;
   final String? sku;
@@ -56,6 +59,8 @@ class StoreProductApi {
     int offset = 0,
     bool includeInactive = true,
     String? search,
+    String? categoryId,
+    bool uncategorised = false,
   }) async {
     final data = await _client.get(
       '/products',
@@ -64,6 +69,8 @@ class StoreProductApi {
         'offset': offset,
         'include_inactive': includeInactive,
         if (search != null && search.isNotEmpty) 'search': search,
+        if (categoryId != null) 'category_id': categoryId,
+        if (uncategorised) 'uncategorised': true,
       },
     );
     final items = (data as Map<String, dynamic>)['items'] as List;
@@ -79,6 +86,7 @@ class StoreProductApi {
     String currency = 'EGP',
     double unitQuantity = 1,
     String unitName = 'piece',
+    String? categoryId,
   }) async {
     final data = await _client.post(
       '/products',
@@ -89,17 +97,23 @@ class StoreProductApi {
         'currency': currency,
         'unit_quantity': unitQuantity,
         'unit_name': unitName,
+        if (categoryId != null) 'category_id': categoryId,
       },
     );
     return StoreOwnedProduct.fromJson(data as Map<String, dynamic>);
   }
 
+  /// `categoryId` semantics match the backend: omit to leave the category
+  /// unchanged, pass a value to move the product, pass [clearCategory] to
+  /// un-categorise it (sends an explicit null).
   Future<StoreOwnedProduct> update(
     String productId, {
     String? name,
     String? description,
     double? price,
     bool? isActive,
+    String? categoryId,
+    bool clearCategory = false,
   }) async {
     final data = await _client.patch(
       '/products/$productId',
@@ -108,6 +122,8 @@ class StoreProductApi {
         if (description != null) 'description': description,
         if (price != null) 'price': price,
         if (isActive != null) 'is_active': isActive,
+        if (clearCategory) 'category_id': null
+        else if (categoryId != null) 'category_id': categoryId,
       },
     );
     return StoreOwnedProduct.fromJson(data as Map<String, dynamic>);

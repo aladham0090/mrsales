@@ -190,6 +190,19 @@ class AuthApi {
     );
   }
 
+  /// Changes the signed-in account's password. The backend verifies
+  /// [oldPassword] against the stored hash; a wrong old password comes back
+  /// as an ApiException with a message the UI can show directly.
+  Future<void> changePassword({
+    required String oldPassword,
+    required String newPassword,
+  }) async {
+    await _client.post(
+      '/auth/me/password',
+      body: {'old_password': oldPassword, 'new_password': newPassword},
+    );
+  }
+
   Future<Map<String, dynamic>> me() async {
     final data = await _client.get('/auth/me');
     return data as Map<String, dynamic>;
