@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:mr_sales/api/api_exception.dart';
 import 'package:mr_sales/api/order_dispatch_api.dart';
 import 'package:mr_sales/components/custom_appbar.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/state/auth_state.dart';
 
 /// The store's delivery board. A delivery agent (or a manager) sees the
@@ -59,7 +60,7 @@ class _StoreDeliveriesScreenState extends State<StoreDeliveriesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const CustomAppBar(title: 'Deliveries'),
+      appBar: CustomAppBar(title: context.tr('deliveries.title')),
       body: RefreshIndicator(
         onRefresh: () async => _reload(),
         child: FutureBuilder<(List<DispatchWithOrder>, List<DispatchWithOrder>)>(
@@ -76,7 +77,7 @@ class _StoreDeliveriesScreenState extends State<StoreDeliveriesScreen> {
                     child: Text(
                       snap.error is ApiException
                           ? (snap.error as ApiException).message
-                          : "Couldn't load deliveries.",
+                          : context.tr('deliveries.loadFailed'),
                     ),
                   ),
                 ],
@@ -94,7 +95,7 @@ class _StoreDeliveriesScreenState extends State<StoreDeliveriesScreen> {
                 const SizedBox(height: 20),
                 _Header('Unclaimed queue (${queue.length})'),
                 if (queue.isEmpty)
-                  const _Empty('No deliveries waiting.')
+                  _Empty(context.tr('deliveries.none'))
                 else
                   ...queue
                       .where((d) => d.dispatch.isPending)

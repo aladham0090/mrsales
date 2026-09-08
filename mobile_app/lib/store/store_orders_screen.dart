@@ -5,6 +5,7 @@ import 'package:mr_sales/api/order_api.dart';
 import 'package:mr_sales/api/store_order_api.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/state/auth_state.dart';
 import 'package:mr_sales/theme.dart';
 
@@ -15,25 +16,22 @@ const _allowedTransitions = {
   'OUT_FOR_DELIVERY': ['DELIVERED', 'FAILED'],
 };
 
-String _statusLabel(String status) {
-  switch (status) {
-    case 'PENDING':
-      return 'Pending';
-    case 'CONFIRMED':
-      return 'Confirmed';
-    case 'PROCESSING':
-      return 'Processing';
-    case 'OUT_FOR_DELIVERY':
-      return 'Out for delivery';
-    case 'DELIVERED':
-      return 'Delivered';
-    case 'CANCELLED':
-      return 'Cancelled';
-    case 'FAILED':
-      return 'Failed';
-    default:
-      return status;
-  }
+/// Maps a backend order status to a translated label via the shared
+/// `status.*` keys.
+String statusLabel(BuildContext context, String status) {
+  const keys = {
+    'PENDING': 'status.pending',
+    'CONFIRMED': 'status.confirmed',
+    'PROCESSING': 'status.processing',
+    'OUT_FOR_DELIVERY': 'status.outForDelivery',
+    'DELIVERED': 'status.delivered',
+    'CANCELLED': 'status.cancelled',
+    'FAILED': 'status.failed',
+    'COMPLETED': 'status.completed',
+    'VOIDED': 'status.voided',
+  };
+  final key = keys[status];
+  return key == null ? status : context.tr(key);
 }
 
 /// Store Orders tab: real orders for the caller's own store (Section 47),
@@ -72,12 +70,15 @@ class _StoreOrdersScreenState extends State<StoreOrdersScreen> {
   }
 
   Future<void> _advance(Order order, String newStatus) async {
+    final okMsg =
+        '${context.trOnce('orders.updatedTo')} · ${statusLabel(context, newStatus)}';
+    final failMsg = context.trOnce('orders.updateFailed');
     try {
       await _api!.updateStatus(order.id, newStatus);
       await _reload();
-      Fluttertoast.showToast(msg: 'Order updated to ${_statusLabel(newStatus)}');
+      Fluttertoast.showToast(msg: okMsg);
     } catch (e) {
-      Fluttertoast.showToast(msg: "Couldn't update the order.");
+      Fluttertoast.showToast(msg: failMsg);
     }
   }
 
@@ -113,7 +114,7 @@ class _StoreOrdersScreenState extends State<StoreOrdersScreen> {
                 Expanded(
                   child: Column(
                     children: [
-                      Text('ORDERS',
+                      Text(context.tr('orders.title').toUpperCase(),
                           style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: inkFaint, letterSpacing: 0.4)),
                       Text(widget.storeName, style: AppTheme.headlineSmall.copyWith(color: ink, fontSize: 16)),
                     ],
@@ -139,9 +140,9 @@ class _StoreOrdersScreenState extends State<StoreOrdersScreen> {
                         Center(
                           child: Column(
                             children: [
-                              Text("Couldn't load orders.", style: TextStyle(color: inkFaint)),
+                              Text(context.tr('orders.loadFailed'), style: TextStyle(color: inkFaint)),
                               const SizedBox(height: 12),
-                              OutlinedButton(onPressed: _reload, child: const Text('Retry')),
+                              OutlinedButton(onPressed: _reload, child: Text(context.tr('common.retry'))),
                             ],
                           ),
                         ),
@@ -154,7 +155,7 @@ class _StoreOrdersScreenState extends State<StoreOrdersScreen> {
                       children: [
                         const SizedBox(height: 60),
                         Center(
-                          child: Text('No orders yet.', style: TextStyle(color: inkFaint)),
+                          child: Text(context.tr('orders.none'), style: TextStyle(color: inkFaint)),
                         ),
                       ],
                     );
@@ -206,8 +207,9 @@ class _OrderTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final nextStatuses = _allowedTransitions[order.status] ?? const [];
-    final itemsSummary =
-        '${order.items.length} item${order.items.length == 1 ? '' : 's'} · ${order.formattedTotal}';
+    final n = order.items.length;
+    final unit = n == 1 ? context.tr('orders.itemCount') : context.tr('orders.itemsCount');
+    final itemsSummary = '$n $unit · ${order.formattedTotal}';
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -233,7 +235,7 @@ class _OrderTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Order #${order.id.substring(0, 8)}',
+                    Text('${context.tr('orders.order')} #${order.id.substring(0, 8)}',
                         style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: ink)),
                     const SizedBox(height: 1),
                     Text(itemsSummary, style: TextStyle(fontSize: 12, color: inkFaint)),
@@ -244,7 +246,7 @@ class _OrderTile extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(color: ColorConstant.accentSoft, borderRadius: BorderRadius.circular(100)),
                 child: Text(
-                  _statusLabel(order.status),
+                  statusLabel(context, order.status),
                   style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: ColorConstant.accent),
                 ),
               ),
@@ -266,8 +268,8 @@ class _OrderTile extends StatelessWidget {
                     ),
                     child: Text(
                       status == 'CANCELLED' || status == 'FAILED'
-                          ? _statusLabel(status)
-                          : 'Mark ${_statusLabel(status)}',
+                          ? statusLabel(context, status)
+                          : '${context.tr('orders.mark')} ${statusLabel(context, status)}',
                       style: const TextStyle(fontSize: 12),
                     ),
                   ),

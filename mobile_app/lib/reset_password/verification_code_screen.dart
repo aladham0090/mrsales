@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_otp_text_field/flutter_otp_text_field.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/reset_password/new_password_screen.dart';
 
 import '../components/bottom_nav_button.dart';
@@ -21,7 +22,7 @@ class VerificationCodeScreen extends StatelessWidget {
         child: Scaffold(
           appBar: const CustomAppBar(),
           bottomNavigationBar: BottomNavButton(
-              label: 'Confirm Code',
+              label: context.tr('auth.confirmCode'),
               onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(builder: (context) => const NewPasswordScreen()),
@@ -36,7 +37,7 @@ class VerificationCodeScreen extends StatelessWidget {
                       width: double.infinity,
                       child: Center(
                         child: Text(
-                          'Verification Code',
+                          context.tr('auth.verificationCode'),
                           style: context.headlineMedium,
                         ),
                       ),
@@ -59,7 +60,7 @@ class VerificationCodeScreen extends StatelessWidget {
                       child: Text.rich(
                         TextSpan(text: '00:20', style: context.bodySmallW500, children: [
                           TextSpan(
-                            text: ' resend confirmation code.',
+                            text: context.tr('auth.resendCode'),
                             style: context.bodySmall?.copyWith(color: ColorConstant.manatee),
                           )
                         ]),

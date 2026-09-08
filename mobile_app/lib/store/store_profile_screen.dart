@@ -5,18 +5,19 @@ import 'package:mr_sales/api/store_profile_api.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/components/custom_appbar.dart';
 import 'package:mr_sales/components/custom_text_field.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/state/auth_state.dart';
 
-String _statusLabel(String status) {
+String _statusLabel(BuildContext context, String status) {
   switch (status) {
     case 'ACTIVE':
-      return 'Active';
+      return context.tr('storeProfile.statusActive');
     case 'SUSPENDED':
-      return 'Suspended';
+      return context.tr('storeProfile.statusSuspended');
     case 'DEACTIVATED':
-      return 'Deactivated';
+      return context.tr('storeProfile.statusDeactivated');
     case 'PENDING_VERIFICATION':
-      return 'Pending verification';
+      return context.tr('storeProfile.statusPending');
     default:
       return status;
   }
@@ -89,9 +90,9 @@ class _StoreProfileScreenState extends State<StoreProfileScreen> {
       );
       if (!mounted) return;
       await context.read<AuthState>().updateStoreDisplayName(updated.name);
-      Fluttertoast.showToast(msg: 'Store profile updated');
+      if (mounted) Fluttertoast.showToast(msg: context.trOnce('storeProfile.saved'));
     } catch (e) {
-      Fluttertoast.showToast(msg: "Couldn't update the store profile.");
+      if (mounted) Fluttertoast.showToast(msg: context.trOnce('storeProfile.saveFailed'));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -100,7 +101,7 @@ class _StoreProfileScreenState extends State<StoreProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const CustomAppBar(title: 'Store profile'),
+      appBar: CustomAppBar(title: context.tr('storeProfile.title')),
       body: FutureBuilder<StoreProfile>(
         future: _future,
         builder: (context, snapshot) {
@@ -112,12 +113,12 @@ class _StoreProfileScreenState extends State<StoreProfileScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text("Couldn't load your store profile.",
+                  Text(context.tr('storeProfile.loadFailed'),
                       style: TextStyle(color: ColorConstant.manatee)),
                   const SizedBox(height: 12),
                   OutlinedButton(
                     onPressed: () => setState(() => _future = _api!.getOwn()),
-                    child: const Text('Retry'),
+                    child: Text(context.tr('common.retry')),
                   ),
                 ],
               ),
@@ -142,7 +143,7 @@ class _StoreProfileScreenState extends State<StoreProfileScreen> {
                           borderRadius: BorderRadius.circular(100),
                         ),
                         child: Text(
-                          _statusLabel(profile.status),
+                          _statusLabel(context, profile.status),
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
@@ -156,7 +157,7 @@ class _StoreProfileScreenState extends State<StoreProfileScreen> {
                           children: [
                             Icon(Icons.verified_rounded, size: 14, color: ColorConstant.good),
                             const SizedBox(width: 4),
-                            Text('Verified',
+                            Text(context.tr('storeProfile.verified'),
                                 style: TextStyle(fontSize: 11.5, color: ColorConstant.manatee)),
                           ],
                         ),
@@ -165,36 +166,40 @@ class _StoreProfileScreenState extends State<StoreProfileScreen> {
                   const SizedBox(height: 20),
                   CustomTextField(
                     controller: nameCtrl,
-                    labelText: 'Store name',
-                    validator: (v) =>
-                        (v == null || v.trim().length < 2) ? 'Enter a store name' : null,
+                    labelText: context.tr('storeProfile.storeName'),
+                    validator: (v) => (v == null || v.trim().length < 2)
+                        ? context.trOnce('storeProfile.enterStoreName')
+                        : null,
                   ),
                   CustomTextField(
                     controller: ownerNameCtrl,
-                    labelText: 'Owner name',
-                    validator: (v) =>
-                        (v == null || v.trim().length < 2) ? 'Enter the owner name' : null,
+                    labelText: context.tr('storeProfile.ownerName'),
+                    validator: (v) => (v == null || v.trim().length < 2)
+                        ? context.trOnce('storeProfile.enterOwnerName')
+                        : null,
                   ),
                   CustomTextField(
                     controller: descriptionCtrl,
-                    labelText: 'Description',
+                    labelText: context.tr('storeProfile.description'),
                   ),
                   CustomTextField(
                     controller: emailCtrl,
-                    labelText: 'Contact email',
+                    labelText: context.tr('storeProfile.contactEmail'),
                     validator: (v) {
                       if (v == null || v.trim().isEmpty) return null;
-                      if (!v.contains('@')) return 'Enter a valid email address';
+                      if (!v.contains('@')) {
+                        return context.trOnce('auth.enterValidEmail');
+                      }
                       return null;
                     },
                   ),
                   CustomTextField(
                     controller: phoneCtrl,
-                    labelText: 'Phone',
+                    labelText: context.tr('storeProfile.phone'),
                   ),
                   CustomTextField(
                     controller: whatsappCtrl,
-                    labelText: 'WhatsApp number',
+                    labelText: context.tr('storeProfile.whatsapp'),
                   ),
                   const SizedBox(height: 20),
                   SizedBox(
@@ -202,7 +207,9 @@ class _StoreProfileScreenState extends State<StoreProfileScreen> {
                     height: 48,
                     child: FilledButton(
                       onPressed: _saving ? null : _save,
-                      child: Text(_saving ? 'Saving...' : 'Save changes'),
+                      child: Text(_saving
+                          ? context.tr('storeProfile.saving')
+                          : context.tr('storeProfile.saveChanges')),
                     ),
                   ),
                 ],

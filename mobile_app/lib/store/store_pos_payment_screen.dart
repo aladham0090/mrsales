@@ -7,6 +7,7 @@ import 'package:mr_sales/api/pos_order_api.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/components/custom_appbar.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 
 /// Payment step of the in-store POS flow. Three options:
 ///  - Cash    -> confirm, the sale completes, a receipt table is shown.
@@ -82,7 +83,7 @@ class _StorePosPaymentScreenState extends State<StorePosPaymentScreen> {
     } on ApiConnectionException catch (e) {
       if (mounted) Fluttertoast.showToast(msg: e.message);
     } catch (_) {
-      if (mounted) Fluttertoast.showToast(msg: "Couldn't complete the sale.");
+      if (mounted) Fluttertoast.showToast(msg: context.trOnce('posPay.saleFailed'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -110,13 +111,13 @@ class _StorePosPaymentScreenState extends State<StorePosPaymentScreen> {
         isDark ? ColorConstant.inkOnDarkSoft : ColorConstant.inkFaint;
 
     return Scaffold(
-      appBar: const CustomAppBar(title: 'Payment'),
+      appBar: CustomAppBar(title: context.tr('posPay.title')),
       body: AbsorbPointer(
         absorbing: _busy,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
           children: [
-            Text('Amount due',
+            Text(context.tr('posPay.amountDue'),
                 style: TextStyle(fontSize: 13, color: inkFaint)),
             const SizedBox(height: 4),
             Text(
@@ -127,31 +128,31 @@ class _StorePosPaymentScreenState extends State<StorePosPaymentScreen> {
             const SizedBox(height: 28),
             _MethodTile(
               icon: Icons.payments_outlined,
-              title: 'Cash',
-              subtitle: 'Take the cash and complete the sale',
+              title: context.tr('posPay.cash'),
+              subtitle: context.tr('posPay.cashSub'),
               onTap: () => _submit(PosPaymentMethod.cash),
             ),
             const SizedBox(height: 12),
             _MethodTile(
               icon: Icons.account_balance_wallet_outlined,
-              title: 'Local wallet — InstaPay',
-              subtitle: 'Customer transfers to your wallet number',
+              title: context.tr('posPay.instapayTitle'),
+              subtitle: context.tr('posPay.walletSub'),
               onTap: () => _openWalletSheet(
-                  PosPaymentMethod.walletInstapay, 'InstaPay'),
+                  PosPaymentMethod.walletInstapay, context.tr('posPay.instapayShort')),
             ),
             const SizedBox(height: 12),
             _MethodTile(
               icon: Icons.account_balance_wallet_outlined,
-              title: 'Local wallet — Vodafone Cash',
-              subtitle: 'Customer transfers to your wallet number',
+              title: context.tr('posPay.vodafoneTitle'),
+              subtitle: context.tr('posPay.walletSub'),
               onTap: () => _openWalletSheet(
-                  PosPaymentMethod.walletVodafone, 'Vodafone Cash'),
+                  PosPaymentMethod.walletVodafone, context.tr('posPay.vodafoneShort')),
             ),
             const SizedBox(height: 12),
             _MethodTile(
               icon: Icons.credit_card_outlined,
-              title: 'Card',
-              subtitle: 'Card terminal (coming soon)',
+              title: context.tr('posPay.cardTitle'),
+              subtitle: context.tr('posPay.cardSub'),
               onTap: () => _submit(PosPaymentMethod.card),
             ),
             if (_busy) ...[
@@ -273,13 +274,13 @@ class _WalletSheet extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Pay by $label',
+          Text('${context.tr('posPay.payByLabel')} $label',
               style: TextStyle(
                   fontSize: 17, fontWeight: FontWeight.w800, color: ink)),
           const SizedBox(height: 6),
           Text(
-            'Ask the customer to transfer '
-            '${total.toStringAsFixed(2)} $currency to this number:',
+            '${context.tr('posPay.askTransfer')} '
+            '${total.toStringAsFixed(2)} $currency ${context.tr('posPay.toThisNumber')}',
             style: TextStyle(fontSize: 13, height: 1.4, color: inkFaint),
           ),
           const SizedBox(height: 16),
@@ -310,8 +311,8 @@ class _WalletSheet extends StatelessWidget {
                 backgroundColor: ColorConstant.accent,
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
-              child: const Text('Payment received',
-                  style: TextStyle(
+              child: Text(context.tr('posPay.paymentReceived'),
+                  style: const TextStyle(
                       fontWeight: FontWeight.w700, color: Colors.white)),
             ),
           ),
@@ -319,7 +320,7 @@ class _WalletSheet extends StatelessWidget {
           Center(
             child: TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
+              child: Text(context.tr('common.cancel')),
             ),
           ),
         ],
@@ -347,7 +348,7 @@ class _CardPaymentStubScreen extends StatelessWidget {
         ? ColorConstant.inkOnDarkSoft
         : ColorConstant.inkFaint;
     return Scaffold(
-      appBar: const CustomAppBar(title: 'Card payment'),
+      appBar: CustomAppBar(title: context.tr('posPay.cardPayment')),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(32),
@@ -357,7 +358,7 @@ class _CardPaymentStubScreen extends StatelessWidget {
               Icon(Icons.credit_card_outlined, size: 44, color: inkFaint),
               const SizedBox(height: 14),
               Text(
-                'Card payments are coming soon.',
+                context.tr('posPay.cardComingSoon'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                     fontSize: 15,
@@ -366,9 +367,7 @@ class _CardPaymentStubScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                'The order (${total.toStringAsFixed(2)} $currency) has been '
-                'recorded as pending. This screen will connect to a card '
-                'terminal in a later update.',
+                '(${total.toStringAsFixed(2)} $currency) — ${context.tr('posPay.cardRecordedBody')}',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 12.5, height: 1.5, color: inkFaint),
               ),
@@ -392,11 +391,11 @@ class PosReceiptScreen extends StatelessWidget {
   final PosReceipt receipt;
   final List<LowStockFlag> lowStock;
 
-  String get _methodLabel => switch (receipt.paymentMethod) {
-        'CASH' => 'Cash',
-        'CARD' => 'Card',
-        'WALLET_INSTAPAY' => 'InstaPay',
-        'WALLET_VODAFONE' => 'Vodafone Cash',
+  String _methodLabel(BuildContext context) => switch (receipt.paymentMethod) {
+        'CASH' => context.tr('posPay.cash'),
+        'CARD' => context.tr('posPay.cardTitle'),
+        'WALLET_INSTAPAY' => context.tr('posPay.instapayShort'),
+        'WALLET_VODAFONE' => context.tr('posPay.vodafoneShort'),
         _ => receipt.paymentMethod,
       };
 
@@ -411,7 +410,7 @@ class PosReceiptScreen extends StatelessWidget {
     return PopScope(
       canPop: false,
       child: Scaffold(
-        appBar: const CustomAppBar(title: 'Receipt'),
+        appBar: CustomAppBar(title: context.tr('posPay.receipt')),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
           children: [
@@ -421,7 +420,7 @@ class PosReceiptScreen extends StatelessWidget {
                   const Icon(Icons.check_circle_rounded,
                       color: ColorConstant.good, size: 40),
                   const SizedBox(height: 8),
-                  Text('Sale completed',
+                  Text(context.tr('posPay.saleCompleted'),
                       style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
@@ -429,7 +428,7 @@ class PosReceiptScreen extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     receipt.receiptNumber != null
-                        ? 'Receipt #${receipt.receiptNumber}'
+                        ? '${context.tr('posPay.receiptNo')}${receipt.receiptNumber}'
                         : '',
                     style: TextStyle(fontSize: 12.5, color: inkFaint),
                   ),
@@ -455,7 +454,7 @@ class PosReceiptScreen extends StatelessWidget {
                                   fontWeight: FontWeight.w700,
                                   color: ink)),
                         ),
-                        Text(_methodLabel,
+                        Text(_methodLabel(context),
                             style:
                                 TextStyle(fontSize: 12, color: inkFaint)),
                       ],
@@ -486,16 +485,16 @@ class PosReceiptScreen extends StatelessWidget {
                     ),
                   ),
                   Divider(height: 1, color: line),
-                  _totalRow('Subtotal', receipt.subtotal, receipt.currency,
-                      ink, inkFaint),
+                  _totalRow(context.tr('posPay.subtotal'), receipt.subtotal,
+                      receipt.currency, ink, inkFaint),
                   if (receipt.discountTotal > 0)
-                    _totalRow('Discount', -receipt.discountTotal,
+                    _totalRow(context.tr('posPay.discount'), -receipt.discountTotal,
                         receipt.currency, ink, inkFaint),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
                     child: Row(
                       children: [
-                        Text('Total',
+                        Text(context.tr('posPay.total'),
                             style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w800,
@@ -530,7 +529,7 @@ class PosReceiptScreen extends StatelessWidget {
                         const Icon(Icons.warning_amber_rounded,
                             size: 16, color: ColorConstant.accent),
                         const SizedBox(width: 6),
-                        Text('Low stock after this sale',
+                        Text(context.tr('posPay.lowStockAfter'),
                             style: TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w700,
@@ -539,7 +538,7 @@ class PosReceiptScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     ...lowStock.map((f) => Text(
-                          '• ${f.name} — ${f.remaining.toStringAsFixed(0)} left',
+                          '• ${f.name} — ${f.remaining.toStringAsFixed(0)} ${context.tr('posPay.left')}',
                           style: TextStyle(fontSize: 12, color: inkFaint),
                         )),
                   ],
@@ -556,8 +555,8 @@ class PosReceiptScreen extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
                 icon: const Icon(Icons.add, size: 18, color: Colors.white),
-                label: const Text('New order',
-                    style: TextStyle(
+                label: Text(context.tr('posPay.newOrder'),
+                    style: const TextStyle(
                         fontWeight: FontWeight.w700, color: Colors.white)),
               ),
             ),

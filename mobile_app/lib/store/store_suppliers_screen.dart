@@ -5,6 +5,7 @@ import 'package:mr_sales/api/api_exception.dart';
 import 'package:mr_sales/api/supplier_api.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/components/custom_appbar.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
 import 'package:mr_sales/state/auth_state.dart';
 import 'package:mr_sales/store/store_supplier_report_screen.dart';
@@ -103,7 +104,7 @@ class _StoreSuppliersScreenState extends State<StoreSuppliersScreen> {
 
     return Scaffold(
       appBar: CustomAppBar(
-        title: 'Suppliers',
+        title: context.tr('suppliers.title'),
         actions: [
           IconButton(
             onPressed: _openSpendReport,
@@ -132,11 +133,11 @@ class _StoreSuppliersScreenState extends State<StoreSuppliersScreen> {
                   Center(
                     child: Column(
                       children: [
-                        Text("Couldn't load your suppliers.",
+                        Text(context.tr('suppliers.loadFailed'),
                             style: TextStyle(color: inkFaint)),
                         const SizedBox(height: 12),
                         OutlinedButton(
-                            onPressed: _reload, child: const Text('Retry')),
+                            onPressed: _reload, child: Text(context.tr('common.retry'))),
                       ],
                     ),
                   ),
@@ -150,7 +151,7 @@ class _StoreSuppliersScreenState extends State<StoreSuppliersScreen> {
                   const SizedBox(height: 60),
                   Center(
                     child: Text(
-                      'No suppliers yet. Tap + to add one.',
+                      context.tr('suppliers.none'),
                       style: TextStyle(color: inkFaint),
                       textAlign: TextAlign.center,
                     ),

@@ -3,6 +3,7 @@ import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/components/custom_appbar.dart';
 import 'package:mr_sales/components/terms_text.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 
 /// Full-text Terms & Conditions screen, read from the bundled
 /// [kTermsAndConditionsText] constant so it works offline and needs no
@@ -14,7 +15,7 @@ class TermsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const CustomAppBar(title: 'Terms & Conditions'),
+      appBar: CustomAppBar(title: context.tr('auth.termsAndConditions')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),

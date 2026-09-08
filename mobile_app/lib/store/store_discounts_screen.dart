@@ -5,6 +5,7 @@ import 'package:mr_sales/api/discount_api.dart';
 import 'package:mr_sales/api/store_product_api.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/components/custom_appbar.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
 import 'package:mr_sales/state/auth_state.dart';
 
@@ -45,6 +46,7 @@ class _StoreDiscountsScreenState extends State<StoreDiscountsScreen> {
   }
 
   Future<void> _openCreateSheet() async {
+    final createdMsg = context.trOnce('discounts.created');
     final created = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -52,7 +54,7 @@ class _StoreDiscountsScreenState extends State<StoreDiscountsScreen> {
       builder: (_) => _DiscountFormSheet(api: _api!, productApi: _productApi!),
     );
     if (created == true) {
-      Fluttertoast.showToast(msg: 'Discount created');
+      Fluttertoast.showToast(msg: createdMsg);
       await _reload();
     }
   }
@@ -79,7 +81,7 @@ class _StoreDiscountsScreenState extends State<StoreDiscountsScreen> {
     final inkFaint = isDark ? ColorConstant.inkOnDarkSoft : ColorConstant.inkFaint;
 
     return Scaffold(
-      appBar: const CustomAppBar(title: 'Discounts'),
+      appBar: CustomAppBar(title: context.tr('discounts.title')),
       floatingActionButton: FloatingActionButton(
         onPressed: _openCreateSheet,
         backgroundColor: ColorConstant.accent,
@@ -100,9 +102,9 @@ class _StoreDiscountsScreenState extends State<StoreDiscountsScreen> {
                   Center(
                     child: Column(
                       children: [
-                        Text("Couldn't load discounts.", style: TextStyle(color: inkFaint)),
+                        Text(context.tr('discounts.loadFailed'), style: TextStyle(color: inkFaint)),
                         const SizedBox(height: 12),
-                        OutlinedButton(onPressed: _reload, child: const Text('Retry')),
+                        OutlinedButton(onPressed: _reload, child: Text(context.tr('common.retry'))),
                       ],
                     ),
                   ),
@@ -116,7 +118,7 @@ class _StoreDiscountsScreenState extends State<StoreDiscountsScreen> {
                   const SizedBox(height: 60),
                   Center(
                     child: Text(
-                      'No discounts yet. Tap + to add one.',
+                      context.tr('discounts.none'),
                       style: TextStyle(color: inkFaint),
                       textAlign: TextAlign.center,
                     ),

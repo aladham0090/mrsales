@@ -5,6 +5,7 @@ import 'package:mr_sales/api/location_api.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/components/custom_appbar.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/state/auth_state.dart';
 
 /// Store Locations screen (Section 11): the caller's own pickup/delivery
@@ -36,6 +37,7 @@ class _StoreLocationsScreenState extends State<StoreLocationsScreen> {
   }
 
   Future<void> _openCreateSheet() async {
+    final createdMsg = context.trOnce('locations.created');
     final created = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -43,7 +45,7 @@ class _StoreLocationsScreenState extends State<StoreLocationsScreen> {
       builder: (_) => _LocationFormSheet(api: _api!),
     );
     if (created == true) {
-      Fluttertoast.showToast(msg: 'Location added');
+      Fluttertoast.showToast(msg: createdMsg);
       await _reload();
     }
   }
@@ -70,7 +72,7 @@ class _StoreLocationsScreenState extends State<StoreLocationsScreen> {
     final inkFaint = isDark ? ColorConstant.inkOnDarkSoft : ColorConstant.inkFaint;
 
     return Scaffold(
-      appBar: const CustomAppBar(title: 'Locations'),
+      appBar: CustomAppBar(title: context.tr('locations.title')),
       floatingActionButton: FloatingActionButton(
         onPressed: _openCreateSheet,
         backgroundColor: ColorConstant.accent,
@@ -91,9 +93,9 @@ class _StoreLocationsScreenState extends State<StoreLocationsScreen> {
                   Center(
                     child: Column(
                       children: [
-                        Text("Couldn't load locations.", style: TextStyle(color: inkFaint)),
+                        Text(context.tr('locations.loadFailed'), style: TextStyle(color: inkFaint)),
                         const SizedBox(height: 12),
-                        OutlinedButton(onPressed: _reload, child: const Text('Retry')),
+                        OutlinedButton(onPressed: _reload, child: Text(context.tr('common.retry'))),
                       ],
                     ),
                   ),
@@ -107,7 +109,7 @@ class _StoreLocationsScreenState extends State<StoreLocationsScreen> {
                   const SizedBox(height: 60),
                   Center(
                     child: Text(
-                      'No locations yet. Tap + to add one.',
+                      context.tr('locations.none'),
                       style: TextStyle(color: inkFaint),
                       textAlign: TextAlign.center,
                     ),
@@ -274,7 +276,7 @@ class _LocationFormSheetState extends State<_LocationFormSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('New location', style: context.headlineSmall),
+              Text(context.tr('locations.newLocation'), style: context.headlineSmall),
               const SizedBox(height: 16),
               TextFormField(
                 controller: labelCtrl,
@@ -311,7 +313,9 @@ class _LocationFormSheetState extends State<_LocationFormSheet> {
                 height: 48,
                 child: FilledButton(
                   onPressed: _submitting ? null : _submit,
-                  child: Text(_submitting ? 'Adding...' : 'Add location'),
+                  child: Text(_submitting
+                      ? context.tr('common.loading')
+                      : context.tr('common.add')),
                 ),
               ),
             ],

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:mr_sales/api/inventory_report_api.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/components/custom_appbar.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
 import 'package:mr_sales/platform/open_url.dart';
 import 'package:mr_sales/state/auth_state.dart';
@@ -63,7 +64,7 @@ class _StoreInventoryReportScreenState
 
     return Scaffold(
       appBar: CustomAppBar(
-        title: 'Inventory',
+        title: context.tr('inventory.title'),
         actions: [
           IconButton(
             onPressed: _exporting ? null : _export,
@@ -93,11 +94,11 @@ class _StoreInventoryReportScreenState
                   Center(
                     child: Column(
                       children: [
-                        Text("Couldn't load the inventory report.",
+                        Text(context.tr('inventory.loadFailed'),
                             style: TextStyle(color: inkFaint)),
                         const SizedBox(height: 12),
                         OutlinedButton(
-                            onPressed: _reload, child: const Text('Retry')),
+                            onPressed: _reload, child: Text(context.tr('common.retry'))),
                       ],
                     ),
                   ),

@@ -3,7 +3,9 @@ import 'package:provider/provider.dart';
 import 'package:mr_sales/api/api_exception.dart';
 import 'package:mr_sales/api/pos_order_api.dart';
 import 'package:mr_sales/components/custom_appbar.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/state/auth_state.dart';
+import 'package:mr_sales/store/store_orders_screen.dart' show statusLabel;
 
 /// Lists the store's in-store POS sales (`pos_orders`) — the walk-in orders
 /// rung up on the Create Order screen. These never appear on the customer
@@ -51,20 +53,18 @@ class _StorePosHistoryScreenState extends State<StorePosHistoryScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Void receipt #${o.receiptNumber ?? '—'}?'),
-        content: const Text(
-          'This reverses the sale: stock is restocked and the amount is '
-          'removed from the cash pool.',
-        ),
+        title: Text(
+            '${context.tr('posHistory.voidQuestion')} #${o.receiptNumber ?? '—'}'),
+        content: Text(context.tr('posHistory.voidBody')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(context.tr('common.cancel')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Void'),
+            child: Text(context.tr('posHistory.void')),
           ),
         ],
       ),
@@ -87,7 +87,7 @@ class _StorePosHistoryScreenState extends State<StorePosHistoryScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const CustomAppBar(title: 'POS sales'),
+      appBar: CustomAppBar(title: context.tr('posHistory.title')),
       body: RefreshIndicator(
         onRefresh: () async => _reload(),
         child: FutureBuilder<(List<PosOrder>, PosCashSummary?)>(
@@ -103,7 +103,7 @@ class _StorePosHistoryScreenState extends State<StorePosHistoryScreen> {
                   child: Text(
                     snap.error is ApiException
                         ? (snap.error as ApiException).message
-                        : "Couldn't load POS sales.",
+                        : context.tr('posHistory.loadFailed'),
                   ),
                 ),
               ]);
@@ -119,9 +119,9 @@ class _StorePosHistoryScreenState extends State<StorePosHistoryScreen> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          _stat('Cash pool',
+                          _stat(context.tr('posHistory.cashPool'),
                               '${summary.poolBalance.toStringAsFixed(2)} ${summary.currency}'),
-                          _stat('Today',
+                          _stat(context.tr('posHistory.today'),
                               '${summary.completedOrdersToday} · ${summary.totalTakenToday.toStringAsFixed(0)}'),
                         ],
                       ),
@@ -131,20 +131,20 @@ class _StorePosHistoryScreenState extends State<StorePosHistoryScreen> {
                 Wrap(
                   spacing: 8,
                   children: [
-                    _filterChip('All', null),
-                    _filterChip('Completed', 'COMPLETED'),
-                    _filterChip('Pending', 'PENDING'),
-                    _filterChip('Voided', 'VOIDED'),
+                    _filterChip(context.tr('posHistory.all'), null),
+                    _filterChip(context.tr('posHistory.completed'), 'COMPLETED'),
+                    _filterChip(context.tr('posHistory.pending'), 'PENDING'),
+                    _filterChip(context.tr('posHistory.voided'), 'VOIDED'),
                   ],
                 ),
                 const SizedBox(height: 8),
                 if (orders.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 40),
-                    child: Center(child: Text('No POS sales yet.')),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 40),
+                    child: Center(child: Text(context.tr('posHistory.none'))),
                   )
                 else
-                  ...orders.map(_orderCard),
+                  ...orders.map((o) => _orderCard(context, o)),
               ],
             );
           },
@@ -174,19 +174,19 @@ class _StorePosHistoryScreenState extends State<StorePosHistoryScreen> {
         },
       );
 
-  Widget _orderCard(PosOrder o) {
+  Widget _orderCard(BuildContext context, PosOrder o) {
     final when = o.completedAt ?? o.voidedAt;
     return Card(
       child: ListTile(
         title: Text(
-          'Receipt #${o.receiptNumber ?? '—'} · '
+          '${context.tr('posHistory.receiptNo')}${o.receiptNumber ?? '—'} · '
           '${o.total.toStringAsFixed(2)} ${o.currency}',
         ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '${o.status} · ${o.paymentMethod}'
+              '${statusLabel(context, o.status)} · ${o.paymentMethod}'
               '${when != null ? ' · ${when.toLocal().toString().substring(0, 16)}' : ''}',
             ),
             const SizedBox(height: 2),
@@ -203,7 +203,7 @@ class _StorePosHistoryScreenState extends State<StorePosHistoryScreen> {
         trailing: o.isCompleted
             ? TextButton(
                 onPressed: _busy ? null : () => _void(o),
-                child: const Text('Void'),
+                child: Text(context.tr('posHistory.void')),
               )
             : null,
         isThreeLine: true,

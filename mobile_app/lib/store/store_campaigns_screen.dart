@@ -7,6 +7,7 @@ import 'package:mr_sales/api/campaign_api.dart';
 import 'package:mr_sales/api/store_product_api.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/components/custom_appbar.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
 import 'package:mr_sales/state/auth_state.dart';
 
@@ -88,13 +89,13 @@ class _StoreCampaignsScreenState extends State<StoreCampaignsScreen> {
         isDark ? ColorConstant.inkOnDarkSoft : ColorConstant.inkFaint;
 
     return Scaffold(
-      appBar: const CustomAppBar(title: 'Campaigns'),
+      appBar: CustomAppBar(title: context.tr('campaigns.title')),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openForm(),
         backgroundColor: ColorConstant.accent,
         icon: const Icon(Icons.auto_awesome, color: Colors.white, size: 18),
-        label: const Text('New campaign',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+        label: Text(context.tr('campaigns.newCampaign'),
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
       ),
       body: RefreshIndicator(
         onRefresh: _reload,
@@ -127,7 +128,7 @@ class _StoreCampaignsScreenState extends State<StoreCampaignsScreen> {
                   const SizedBox(height: 72),
                   Icon(Icons.campaign_outlined, size: 44, color: inkFaint),
                   const SizedBox(height: 14),
-                  Text('No campaigns yet',
+                  Text(context.tr('campaigns.none'),
                       textAlign: TextAlign.center,
                       style: TextStyle(
                           fontSize: 15,
@@ -337,7 +338,7 @@ class _CampaignDetailScreenState extends State<_CampaignDetailScreen> {
         isDark ? ColorConstant.inkOnDarkSoft : ColorConstant.inkFaint;
 
     return Scaffold(
-        appBar: const CustomAppBar(title: 'Campaign'),
+        appBar: CustomAppBar(title: context.tr('campaigns.title')),
         body: FutureBuilder<Campaign>(
           future: _future,
           builder: (context, snapshot) {

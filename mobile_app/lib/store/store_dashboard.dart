@@ -60,10 +60,9 @@ class _StoreDashboardState extends State<StoreDashboard> {
         controller: _pageController,
         children: [
           StorePlaceholderScreen(
-            title: 'Chat',
+            title: context.tr('nav.chat'),
             icon: Icons.chat_bubble_outline_rounded,
-            description: 'A store-side AI assistant for sales questions '
-                'and order lookups is coming soon.',
+            description: context.tr('placeholder.storeChatSoon'),
             onOpenDrawer: _openDrawer,
           ),
           StoreOrdersScreen(

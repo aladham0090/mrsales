@@ -7,6 +7,7 @@ import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/components/custom_appbar.dart';
 import 'package:mr_sales/components/custom_text_field.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/state/auth_state.dart';
 import 'package:mr_sales/store/store_dashboard.dart';
 import 'package:mr_sales/store/store_register_screen.dart';
@@ -37,6 +38,7 @@ class _StoreSignInScreenState extends State<StoreSignInScreen> {
 
   Future<void> _submit() async {
     if (!formKey.currentState!.validate()) return;
+    final fallbackErr = context.trOnce('auth.couldNotSignIn');
     final auth = context.read<AuthState>();
     final ok = await auth.loginStore(
       email: emailCtrl.text.trim(),
@@ -50,7 +52,7 @@ class _StoreSignInScreenState extends State<StoreSignInScreen> {
         (route) => false,
       );
     } else {
-      Fluttertoast.showToast(msg: auth.error ?? 'Could not sign in.');
+      Fluttertoast.showToast(msg: auth.error ?? fallbackErr);
     }
   }
 
@@ -64,9 +66,9 @@ class _StoreSignInScreenState extends State<StoreSignInScreen> {
         onTap: () => FocusScope.of(context).unfocus(),
         child: Scaffold(
           resizeToAvoidBottomInset: false,
-          appBar: const CustomAppBar(title: 'Store sign in'),
+          appBar: CustomAppBar(title: context.tr('auth.storeSignIn')),
           bottomNavigationBar: BottomNavButton(
-            label: isLoading ? 'Signing in...' : 'Login',
+            label: isLoading ? context.tr('auth.signingIn') : context.tr('auth.login'),
             onTap: isLoading ? () {} : _submit,
           ),
           body: SafeArea(
@@ -79,9 +81,9 @@ class _StoreSignInScreenState extends State<StoreSignInScreen> {
                   width: double.maxFinite,
                   child: Column(
                     children: [
-                      Text('Welcome back', style: context.headlineMedium),
+                      Text(context.tr('auth.welcomeBack'), style: context.headlineMedium),
                       Text(
-                        'Sign in to manage your store',
+                        context.tr('auth.manageYourStore'),
                         style: context.bodyMedium?.copyWith(color: ColorConstant.manatee),
                       ),
                     ],
@@ -97,19 +99,23 @@ class _StoreSignInScreenState extends State<StoreSignInScreen> {
                         children: [
                           CustomTextField(
                             controller: emailCtrl,
-                            labelText: 'Email Address',
+                            labelText: context.tr('auth.email'),
                             validator: (val) {
-                              if (val == null || val.isEmpty) return 'Field is required';
+                              if (val == null || val.isEmpty) {
+                                return context.trOnce('auth.fieldRequired');
+                              }
                               return null;
                             },
                           ),
                           CustomTextField(
                             controller: passwordCtrl,
-                            labelText: 'Password',
+                            labelText: context.tr('auth.password'),
                             obscureText: true,
                             textInputAction: TextInputAction.done,
                             validator: (val) {
-                              if (val == null || val.isEmpty) return 'Field is required';
+                              if (val == null || val.isEmpty) {
+                                return context.trOnce('auth.fieldRequired');
+                              }
                               return null;
                             },
                           ),
@@ -128,10 +134,12 @@ class _StoreSignInScreenState extends State<StoreSignInScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
                       child: Text.rich(
                         TextSpan(
-                          text: "Don't have a store account?",
+                          text: context.tr('auth.dontHaveStoreAccount'),
                           style: context.bodyMedium?.copyWith(color: ColorConstant.manatee),
                           children: [
-                            TextSpan(text: ' Register', style: context.bodyMediumW500),
+                            TextSpan(
+                                text: ' ${context.tr('auth.register')}',
+                                style: context.bodyMediumW500),
                           ],
                         ),
                       ),

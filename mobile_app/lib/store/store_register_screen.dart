@@ -8,6 +8,7 @@ import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/components/custom_appbar.dart';
 import 'package:mr_sales/components/custom_text_field.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/state/auth_state.dart';
 import 'package:mr_sales/store/store_dashboard.dart';
 import 'package:mr_sales/store/store_sign_in_screen.dart';
@@ -45,9 +46,10 @@ class _StoreRegisterScreenState extends State<StoreRegisterScreen> {
   Future<void> _submit() async {
     if (!formKey.currentState!.validate()) return;
     if (!acceptedTerms) {
-      Fluttertoast.showToast(msg: 'Please accept the Terms & Conditions to continue.');
+      Fluttertoast.showToast(msg: context.trOnce('auth.acceptTermsToContinue'));
       return;
     }
+    final fallbackErr = context.trOnce('auth.couldNotCreateStore');
     final auth = context.read<AuthState>();
     final ok = await auth.registerStore(
       email: emailCtrl.text.trim(),
@@ -63,7 +65,7 @@ class _StoreRegisterScreenState extends State<StoreRegisterScreen> {
         (route) => false,
       );
     } else {
-      Fluttertoast.showToast(msg: auth.error ?? 'Could not create your store account.');
+      Fluttertoast.showToast(msg: auth.error ?? fallbackErr);
     }
   }
 
@@ -76,9 +78,11 @@ class _StoreRegisterScreenState extends State<StoreRegisterScreen> {
       child: GestureDetector(
         onTap: () => FocusScope.of(context).unfocus(),
         child: Scaffold(
-          appBar: const CustomAppBar(title: 'Register your store'),
+          appBar: CustomAppBar(title: context.tr('auth.registerYourStore')),
           bottomNavigationBar: BottomNavButton(
-            label: isLoading ? 'Creating store...' : 'Create Store Account',
+            label: isLoading
+                ? context.tr('auth.creatingStore')
+                : context.tr('auth.createStoreAccount'),
             onTap: isLoading ? () {} : _submit,
           ),
           body: SafeArea(
@@ -97,41 +101,49 @@ class _StoreRegisterScreenState extends State<StoreRegisterScreen> {
                         children: [
                           CustomTextField(
                             controller: storeNameCtrl,
-                            labelText: 'Store name',
+                            labelText: context.tr('auth.storeName'),
                             validator: (val) {
                               if (val == null || val.trim().length < 2) {
-                                return 'Enter your store name';
+                                return context.trOnce('auth.enterStoreName');
                               }
                               return null;
                             },
                           ),
                           CustomTextField(
                             controller: ownerNameCtrl,
-                            labelText: 'Owner name',
+                            labelText: context.tr('auth.ownerName'),
                             validator: (val) {
                               if (val == null || val.trim().length < 2) {
-                                return 'Enter the owner name';
+                                return context.trOnce('auth.enterOwnerName');
                               }
                               return null;
                             },
                           ),
                           CustomTextField(
                             controller: emailCtrl,
-                            labelText: 'Email Address',
+                            labelText: context.tr('auth.email'),
                             validator: (val) {
-                              if (val == null || val.isEmpty) return 'Field is required';
-                              if (!val.contains('@')) return 'Enter a valid email address';
+                              if (val == null || val.isEmpty) {
+                                return context.trOnce('auth.fieldRequired');
+                              }
+                              if (!val.contains('@')) {
+                                return context.trOnce('auth.enterValidEmail');
+                              }
                               return null;
                             },
                           ),
                           CustomTextField(
                             controller: passwordCtrl,
-                            labelText: 'Password',
+                            labelText: context.tr('auth.password'),
                             obscureText: true,
                             textInputAction: TextInputAction.done,
                             validator: (val) {
-                              if (val == null || val.isEmpty) return 'Field is required';
-                              if (val.length < 8) return 'Password should be 8 characters long';
+                              if (val == null || val.isEmpty) {
+                                return context.trOnce('auth.fieldRequired');
+                              }
+                              if (val.length < 8) {
+                                return context.trOnce('auth.passwordTooShort');
+                              }
                               return null;
                             },
                           ),
@@ -143,11 +155,11 @@ class _StoreRegisterScreenState extends State<StoreRegisterScreen> {
                             onChanged: (val) => setState(() => acceptedTerms = val ?? false),
                             title: Text.rich(
                               TextSpan(
-                                text: 'I accept the ',
+                                text: context.tr('auth.acceptTerms'),
                                 style: context.bodySmall?.copyWith(color: ColorConstant.manatee),
                                 children: [
                                   TextSpan(
-                                    text: 'Terms & Conditions',
+                                    text: context.tr('auth.termsAndConditions'),
                                     style: context.bodySmallW500?.copyWith(color: ColorConstant.accent),
                                     recognizer: TapGestureRecognizer()
                                       ..onTap = () => Navigator.push(
@@ -174,10 +186,12 @@ class _StoreRegisterScreenState extends State<StoreRegisterScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
                       child: Text.rich(
                         TextSpan(
-                          text: 'Already have a store account?',
+                          text: context.tr('auth.alreadyHaveStoreAccount'),
                           style: context.bodyMedium?.copyWith(color: ColorConstant.manatee),
                           children: [
-                            TextSpan(text: ' Sign in', style: context.bodyMediumW500),
+                            TextSpan(
+                                text: ' ${context.tr('auth.signInShort')}',
+                                style: context.bodyMediumW500),
                           ],
                         ),
                       ),

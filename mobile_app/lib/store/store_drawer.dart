@@ -4,6 +4,7 @@ import 'package:mr_sales/api/entitlements_api.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
 import 'package:mr_sales/intro_screen.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/state/auth_state.dart';
 import 'package:mr_sales/store/store_assistant_screen.dart';
 import 'package:mr_sales/store/store_campaigns_screen.dart';
@@ -82,7 +83,7 @@ class StoreDrawer extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(storeName, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: ink)),
-                        Text('Store account', style: TextStyle(fontSize: 12, color: inkFaint)),
+                        Text(context.tr('drawer.storeAccount'), style: TextStyle(fontSize: 12, color: inkFaint)),
                       ],
                     ),
                   ),
@@ -113,7 +114,7 @@ class StoreDrawer extends StatelessWidget {
                   children: [
                     Icon(Icons.logout_rounded, size: 17, color: inkFaint),
                     const SizedBox(width: 10),
-                    Text('Sign out', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: inkFaint)),
+                    Text(context.tr('drawer.signOut'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: inkFaint)),
                   ],
                 ),
               ),
@@ -148,7 +149,7 @@ class StoreDrawer extends StatelessWidget {
     final manage = <Widget>[
       _DrawerTile(
         icon: Icons.category_outlined,
-        label: 'Categories',
+        label: context.tr('drawer.categories'),
         ink: ink,
         active: true,
         onTap: () {
@@ -159,49 +160,49 @@ class StoreDrawer extends StatelessWidget {
       if (ent.can(StoreFeature.posOrders))
         _DrawerTile(
           icon: Icons.point_of_sale_outlined,
-          label: 'Create order',
+          label: context.tr('drawer.createOrder'),
           ink: ink,
           onTap: () => go(const StorePosScreen()),
         ),
       if (ent.can(StoreFeature.posOrders))
         _DrawerTile(
           icon: Icons.receipt_long_outlined,
-          label: 'POS sales',
+          label: context.tr('drawer.posSales'),
           ink: ink,
           onTap: () => go(const StorePosHistoryScreen()),
         ),
       if (ent.can(StoreFeature.posOrders))
         _DrawerTile(
           icon: Icons.timer_outlined,
-          label: 'Shifts',
+          label: context.tr('drawer.shifts'),
           ink: ink,
           onTap: () => go(const StoreShiftsScreen()),
         ),
       if (ent.can(StoreFeature.posOrders))
         _DrawerTile(
           icon: Icons.delivery_dining_outlined,
-          label: 'Deliveries',
+          label: context.tr('drawer.deliveries'),
           ink: ink,
           onTap: () => go(const StoreDeliveriesScreen()),
         ),
       if (ent.can(StoreFeature.locations))
         _DrawerTile(
           icon: Icons.location_on_outlined,
-          label: 'Locations',
+          label: context.tr('drawer.locations'),
           ink: ink,
           onTap: () => go(const StoreLocationsScreen()),
         ),
       if (ent.can(StoreFeature.discounts))
         _DrawerTile(
           icon: Icons.local_offer_outlined,
-          label: 'Discounts',
+          label: context.tr('drawer.discounts'),
           ink: ink,
           onTap: () => go(const StoreDiscountsScreen()),
         ),
       if (ent.can(StoreFeature.subscription))
         _DrawerTile(
           icon: Icons.grid_view_rounded,
-          label: 'Subscription',
+          label: context.tr('drawer.subscription'),
           ink: ink,
           onTap: () => go(const StoreSubscriptionScreen()),
         ),
@@ -211,7 +212,7 @@ class StoreDrawer extends StatelessWidget {
       if (ent.can(StoreFeature.campaigns))
         _DrawerTile(
           icon: Icons.campaign_outlined,
-          label: 'Campaigns',
+          label: context.tr('drawer.campaigns'),
           ink: ink,
           onTap: () => go(const StoreCampaignsScreen()),
         ),
@@ -221,7 +222,7 @@ class StoreDrawer extends StatelessWidget {
       if (ent.can(StoreFeature.assistant))
         _DrawerTile(
           icon: Icons.auto_awesome_outlined,
-          label: 'Assistant',
+          label: context.tr('drawer.assistant'),
           ink: ink,
           onTap: () => go(const StoreAssistantScreen()),
         ),
@@ -231,21 +232,21 @@ class StoreDrawer extends StatelessWidget {
       if (ent.can(StoreFeature.inventory))
         _DrawerTile(
           icon: Icons.warehouse_outlined,
-          label: 'Inventory',
+          label: context.tr('drawer.inventory'),
           ink: ink,
           onTap: () => go(const StoreInventoryReportScreen()),
         ),
       if (ent.can(StoreFeature.suppliers))
         _DrawerTile(
           icon: Icons.local_shipping_outlined,
-          label: 'Suppliers',
+          label: context.tr('drawer.suppliers'),
           ink: ink,
           onTap: () => go(const StoreSuppliersScreen()),
         ),
       if (ent.can(StoreFeature.purchaseOrders))
         _DrawerTile(
           icon: Icons.receipt_long_outlined,
-          label: 'Purchase orders',
+          label: context.tr('drawer.purchaseOrders'),
           ink: ink,
           onTap: () => go(const StorePurchaseOrdersScreen()),
         ),
@@ -255,25 +256,25 @@ class StoreDrawer extends StatelessWidget {
       if (ent.can(StoreFeature.staff))
         _DrawerTile(
           icon: Icons.group_outlined,
-          label: 'Staff & roles',
+          label: context.tr('drawer.staffRoles'),
           ink: ink,
           onTap: () => go(const StoreStaffScreen()),
         ),
       if (ent.can(StoreFeature.storeProfile))
         _DrawerTile(
           icon: Icons.storefront_outlined,
-          label: 'Store profile',
+          label: context.tr('drawer.storeProfile'),
           ink: ink,
           onTap: () => go(const StoreProfileScreen()),
         ),
     ];
 
     return [
-      ...section('Manage', manage),
-      ...section('Grow', grow),
-      ...section('Insights', insights),
-      ...section('Stock & purchasing', stock),
-      ...section('Team', team),
+      ...section(context.tr('drawer.sectionManage'), manage),
+      ...section(context.tr('drawer.sectionGrow'), grow),
+      ...section(context.tr('drawer.sectionInsights'), insights),
+      ...section(context.tr('drawer.sectionStock'), stock),
+      ...section(context.tr('drawer.sectionTeam'), team),
     ];
   }
 }
