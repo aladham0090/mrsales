@@ -5,6 +5,7 @@ import 'package:fluttertoast/fluttertoast.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/components/custom_text_field.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/state/auth_state.dart';
 import 'package:provider/provider.dart';
 import 'components/bottom_nav_button.dart';
@@ -39,9 +40,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
   Future<void> _submit() async {
     if (!formKey.currentState!.validate()) return;
     if (!acceptedTerms) {
-      Fluttertoast.showToast(msg: 'Please accept the Terms & Conditions to continue.');
+      Fluttertoast.showToast(msg: context.trOnce('auth.acceptTermsToContinue'));
       return;
     }
+    final fallbackErr = context.trOnce('auth.couldNotCreateAccount');
     final auth = context.read<AuthState>();
     final ok = await auth.registerCustomer(
       email: emailCtrl.text.trim(),
@@ -56,7 +58,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
         (Route<dynamic> route) => false,
       );
     } else {
-      Fluttertoast.showToast(msg: auth.error ?? 'Could not create your account.');
+      Fluttertoast.showToast(msg: auth.error ?? fallbackErr);
     }
   }
 
@@ -71,7 +73,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
         child: Scaffold(
           appBar: const CustomAppBar(),
           bottomNavigationBar: BottomNavButton(
-            label: isLoading ? 'Creating account...' : 'Sign Up',
+            label: isLoading
+                ? context.tr('auth.creatingAccount')
+                : context.tr('auth.signUp'),
             onTap: isLoading ? () {} : _submit,
           ),
           body: SafeArea(
@@ -84,7 +88,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   width: double.maxFinite,
                   child: Center(
                     child: Text(
-                      'Sign Up',
+                      context.tr('auth.signUp'),
                       style: context.headlineMedium,
                     ),
                   ),
@@ -101,10 +105,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
                             children: [
                               CustomTextField(
                                 controller: usernameCtrl,
-                                labelText: 'Username',
+                                labelText: context.tr('auth.username'),
                                 validator: (val) {
                                   if (val == null || val.isEmpty) {
-                                    return 'Field is required';
+                                    return context.trOnce('auth.fieldRequired');
                                   }
 
                                   return null;
@@ -112,28 +116,28 @@ class _SignUpScreenState extends State<SignUpScreen> {
                               ),
                               CustomTextField(
                                 controller: emailCtrl,
-                                labelText: 'Email Address',
+                                labelText: context.tr('auth.email'),
                                 validator: (val) {
                                   if (val == null || val.isEmpty) {
-                                    return 'Field is required';
+                                    return context.trOnce('auth.fieldRequired');
                                   }
                                   if (!val.contains('@')) {
-                                    return 'Enter a valid email address';
+                                    return context.trOnce('auth.enterValidEmail');
                                   }
                                   return null;
                                 },
                               ),
                               CustomTextField(
                                 controller: passwordCtrl,
-                                labelText: 'Password',
+                                labelText: context.tr('auth.password'),
                                 obscureText: true,
                                 textInputAction: TextInputAction.done,
                                 validator: (val) {
                                   if (val == null || val.isEmpty) {
-                                    return 'Field is required';
+                                    return context.trOnce('auth.fieldRequired');
                                   }
                                   if (val.length < 8) {
-                                    return 'Password should be 8 characters long';
+                                    return context.trOnce('auth.passwordTooShort');
                                   }
 
                                   return null;
@@ -145,7 +149,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                                       ? ColorConstant.primary
                                       : null,
                                   contentPadding: EdgeInsets.zero,
-                                  title: const Text('Remember me'),
+                                  title: Text(context.tr('auth.rememberMe')),
                                   value: rememberMe,
                                   onChanged: (val) => setState(() => rememberMe = val)),
                               CheckboxListTile(
@@ -155,11 +159,11 @@ class _SignUpScreenState extends State<SignUpScreen> {
                                 onChanged: (val) => setState(() => acceptedTerms = val ?? false),
                                 title: Text.rich(
                                   TextSpan(
-                                    text: 'I accept the ',
+                                    text: context.tr('auth.acceptTerms'),
                                     style: context.bodySmall?.copyWith(color: ColorConstant.manatee),
                                     children: [
                                       TextSpan(
-                                        text: 'Terms & Conditions',
+                                        text: context.tr('auth.termsAndConditions'),
                                         style: context.bodySmallW500?.copyWith(color: ColorConstant.accent),
                                         recognizer: TapGestureRecognizer()
                                           ..onTap = () => Navigator.push(
@@ -185,11 +189,11 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
                       child: Text.rich(
                         TextSpan(
-                            text: 'Already have an account?',
+                            text: context.tr('auth.alreadyHaveAccount'),
                             style: context.bodyMedium?.copyWith(color: ColorConstant.manatee),
                             children: [
                               TextSpan(
-                                text: ' Signin',
+                                text: ' ${context.tr('auth.signin')}',
                                 style: context.bodyMediumW500,
                               )
                             ]),
@@ -208,7 +212,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     child: Ink(
                       padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 4.0),
                       child: Text(
-                        'Register as a provider',
+                        context.tr('auth.registerAsProvider'),
                         style: context.bodySmall?.copyWith(color: ColorConstant.accent, fontWeight: FontWeight.w600),
                       ),
                     ),

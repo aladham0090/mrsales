@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 import '../components/bottom_nav_button.dart';
 import '../components/colors.dart';
 import '../components/custom_appbar.dart';
@@ -21,7 +22,7 @@ class NewPasswordScreen extends StatelessWidget {
           resizeToAvoidBottomInset: false,
           appBar: const CustomAppBar(),
           bottomNavigationBar: BottomNavButton(
-            label: 'Reset Password',
+            label: context.tr('auth.resetPassword'),
             onTap: () =>    Navigator.pushAndRemoveUntil(
                 context,
                 MaterialPageRoute(builder: (context) => const Dashboard()),
@@ -37,19 +38,20 @@ class NewPasswordScreen extends StatelessWidget {
                       width: double.infinity,
                       child: Center(
                         child: Text(
-                          'New Password',
+                          context.tr('auth.newPasswordTitle'),
                           style: context.headlineMedium,
                         ),
                       ),
                     ),
                     SvgPicture.asset('assets/images/forgot_password.svg'),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 20.0),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20.0),
                       child: Column(
                         children: [
-                          CustomTextField(labelText: 'Password', obscureText: true),
                           CustomTextField(
-                            labelText: 'Confirm Password',
+                              labelText: context.tr('auth.password'), obscureText: true),
+                          CustomTextField(
+                            labelText: context.tr('auth.confirmPassword'),
                             obscureText: true,
                             textInputAction: TextInputAction.done,
                           ),
@@ -61,7 +63,7 @@ class NewPasswordScreen extends StatelessWidget {
                 Column(
                   children: [
                     Text(
-                      'Please write your new password.',
+                      context.tr('auth.newPasswordHint'),
                       style: context.bodySmall?.copyWith(color: ColorConstant.manatee),
                       textAlign: TextAlign.center,
                     ),

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:mr_sales/components/custom_text_field.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/reset_password/verification_code_screen.dart';
 
 import '../components/bottom_nav_button.dart';
@@ -22,7 +23,7 @@ class ForgotPasswordScreen extends StatelessWidget {
           resizeToAvoidBottomInset: false,
           appBar: const CustomAppBar(),
           bottomNavigationBar: BottomNavButton(
-              label: 'Confirm Email',
+              label: context.tr('auth.confirmEmail'),
               onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(builder: (context) => const VerificationCodeScreen()),
@@ -37,15 +38,17 @@ class ForgotPasswordScreen extends StatelessWidget {
                       width: double.infinity,
                       child: Center(
                         child: Text(
-                          'Forgot Password',
+                          context.tr('auth.forgotPasswordTitle'),
                           style: context.headlineMedium,
                         ),
                       ),
                     ),
                     SvgPicture.asset('assets/images/forgot_password.svg'),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 20.0),
-                      child: CustomTextField(labelText: 'Email Address', textInputAction: TextInputAction.done),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                      child: CustomTextField(
+                          labelText: context.tr('auth.email'),
+                          textInputAction: TextInputAction.done),
                     ),
                   ],
                 ),
@@ -54,7 +57,7 @@ class ForgotPasswordScreen extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 56.0),
                       child: Text(
-                        'Please write your email to receive a confirmation code to set a new password.',
+                        context.tr('auth.forgotPasswordHint'),
                         style: context.bodySmall?.copyWith(color: ColorConstant.manatee),
                         textAlign: TextAlign.center,
                       ),
