@@ -476,24 +476,23 @@ class AppStrings {
     'account.saveFailed': 'Couldn\'t update your account.',
 
     // --- customer: chat ---
-    'chat.title': 'Chat',
-    'chat.inputHint': 'Ask about products, orders, anything…',
-    'chat.newChat': 'New chat',
-    'chat.emptyHint':
-        'Ask me to find products, check an order, or help you decide.',
-    'chat.send': 'Send',
-    'chat.thinking': 'Thinking…',
-    'chat.failed': 'Something went wrong. Please try again.',
+    'chat.assistant': 'Mr.Sales Assistant',
+    'chat.typing': 'typing...',
+    'chat.inputHint': 'Message Mr.Sales...',
+    'chat.tryAgain': 'Try again',
+    'chat.emptyHint': 'Say hello to start shopping with Mr.Sales.',
+    'chat.addToCart': 'Add to cart',
+    'chat.addedToCart': 'added to cart',
+    'chat.addFailed': 'Couldn\'t add that to your cart.',
 
     // --- customer: voice ---
-    'voice.startTitle': 'Talk to Mr.Sales',
-    'voice.startHint': 'Tap the mic and ask for anything.',
-    'voice.tapToSpeak': 'Tap to speak',
-    'voice.listening': 'Listening…',
-    'voice.tapToStop': 'Tap to stop',
-    'voice.thinking': 'Thinking…',
-    'voice.endCall': 'End',
-    'voice.micDenied': 'Microphone permission is needed for voice chat.',
+    'voice.headline': 'Speak, and I\'ll\nfind it for you.',
+    'voice.subtitle':
+        'No typing needed. Ask about products, prices, or place an order - just talk.',
+    'voice.chipDeal': 'Find a deal',
+    'voice.chipTrack': 'Track my order',
+    'voice.chipStores': 'Stores near me',
+    'voice.listening': 'Listening...',
 
     // --- store drawer (slide bar) ---
     'drawer.storeAccount': 'Store account',
@@ -1053,23 +1052,23 @@ class AppStrings {
     'account.saveFailed': 'تعذّر تحديث حسابك.',
 
     // --- customer: chat ---
-    'chat.title': 'المحادثة',
-    'chat.inputHint': 'اسأل عن المنتجات أو الطلبات أو أي شيء…',
-    'chat.newChat': 'محادثة جديدة',
-    'chat.emptyHint': 'اطلب مني إيجاد منتجات، أو متابعة طلب، أو مساعدتك في الاختيار.',
-    'chat.send': 'إرسال',
-    'chat.thinking': 'جارٍ التفكير…',
-    'chat.failed': 'حدث خطأ ما. يرجى المحاولة مرة أخرى.',
+    'chat.assistant': 'مساعد Mr.Sales',
+    'chat.typing': 'يكتب...',
+    'chat.inputHint': 'اكتب رسالة إلى Mr.Sales...',
+    'chat.tryAgain': 'حاول مرة أخرى',
+    'chat.emptyHint': 'ابدأ بقول مرحبًا لتتسوّق مع Mr.Sales.',
+    'chat.addToCart': 'أضف إلى السلة',
+    'chat.addedToCart': 'تمت إضافته إلى السلة',
+    'chat.addFailed': 'تعذّرت إضافته إلى سلتك.',
 
     // --- customer: voice ---
-    'voice.startTitle': 'تحدّث مع Mr.Sales',
-    'voice.startHint': 'اضغط على الميكروفون واطلب أي شيء.',
-    'voice.tapToSpeak': 'اضغط للتحدّث',
-    'voice.listening': 'جارٍ الاستماع…',
-    'voice.tapToStop': 'اضغط للإيقاف',
-    'voice.thinking': 'جارٍ التفكير…',
-    'voice.endCall': 'إنهاء',
-    'voice.micDenied': 'إذن الميكروفون مطلوب للمحادثة الصوتية.',
+    'voice.headline': 'تحدّث، وسأجده لك.',
+    'voice.subtitle':
+        'لا حاجة للكتابة. اسأل عن المنتجات أو الأسعار، أو أنشئ طلبًا — فقط تحدّث.',
+    'voice.chipDeal': 'ابحث عن عرض',
+    'voice.chipTrack': 'تتبّع طلبي',
+    'voice.chipStores': 'متاجر قريبة مني',
+    'voice.listening': 'جارٍ الاستماع...',
 
     // --- store drawer (slide bar) ---
     'drawer.storeAccount': 'حساب المتجر',

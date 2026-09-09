@@ -6,6 +6,7 @@ import 'package:mr_sales/api/product_api.dart';
 import 'package:mr_sales/components/assistant_avatar.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/state/auth_state.dart';
 import 'package:mr_sales/state/cart_state.dart';
 import 'package:mr_sales/voice_conversation_screen.dart';
@@ -154,7 +155,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     ),
                     const SizedBox(width: 7),
                     Text(
-                      'Mr.Sales Assistant',
+                      context.tr('chat.assistant'),
                       style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: inkFaint),
                     ),
                   ],
@@ -200,7 +201,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 if (_isReplying) ...[
                   const SizedBox(height: 6),
                   Text(
-                    'typing...',
+                    context.tr('chat.typing'),
                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: inkFaint),
                   ),
                 ],
@@ -256,7 +257,7 @@ class _ChatScreenState extends State<ChatScreen> {
                           enabled: _sessionId != null && !_isReplying,
                           onSubmitted: (_) => _sendMessage(),
                           decoration: InputDecoration(
-                            hintText: 'Message Mr.Sales...',
+                            hintText: context.tr('chat.inputHint'),
                             hintStyle: TextStyle(color: inkFaint, fontSize: 14),
                             border: InputBorder.none,
                           ),
@@ -319,7 +320,7 @@ class _ChatScreenState extends State<ChatScreen> {
               const SizedBox(height: 10),
               Text(_loadError!, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: inkFaint)),
               const SizedBox(height: 14),
-              TextButton(onPressed: _startSession, child: const Text('Try again')),
+              TextButton(onPressed: _startSession, child: Text(context.tr('chat.tryAgain'))),
             ],
           ),
         ),
@@ -328,7 +329,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (_messages.isEmpty) {
       return Center(
         child: Text(
-          "Say hello to start shopping with Mr.Sales.",
+          context.tr('chat.emptyHint'),
           style: TextStyle(fontSize: 13, color: inkFaint),
         ),
       );
@@ -421,14 +422,16 @@ class _ChatScreenState extends State<ChatScreen> {
   /// render them) so [CartState.addProduct] gets the same shape it expects
   /// from the shop/search flow - no separate "chat cart" code path.
   Future<void> _addToCart(ChatProductCard card) async {
+    final addedSuffix = context.trOnce('chat.addedToCart');
+    final failMsg = context.trOnce('chat.addFailed');
     try {
       final client = context.read<AuthState>().client;
       final product = await ProductApi(client).getPublic(card.id);
       if (!mounted) return;
       context.read<CartState>().addProduct(product);
-      Fluttertoast.showToast(msg: '${product.name} added to cart');
+      Fluttertoast.showToast(msg: '${product.name} $addedSuffix');
     } catch (e) {
-      Fluttertoast.showToast(msg: "Couldn't add that to your cart.");
+      Fluttertoast.showToast(msg: failMsg);
     }
   }
 
@@ -640,7 +643,7 @@ class _ProductCard extends StatelessWidget {
                       textStyle: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
                     ),
                     onPressed: onAddToCart,
-                    child: const Text('Add to cart'),
+                    child: Text(context.tr('chat.addToCart')),
                   ),
                 ),
               ],

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/theme.dart';
 import 'package:mr_sales/voice_conversation_screen.dart';
 
@@ -43,14 +44,13 @@ class VoiceEntryScreen extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
-                      "Speak, and I'll\nfind it for you.",
+                      context.tr('voice.headline'),
                       textAlign: TextAlign.center,
                       style: AppTheme.headlineLarge.copyWith(fontSize: 26, color: ink),
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      'No typing needed. Ask about products, prices, or '
-                      'place an order - just talk.',
+                      context.tr('voice.subtitle'),
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 14, height: 1.5, color: inkFaint),
                     ),
@@ -67,9 +67,9 @@ class VoiceEntryScreen extends StatelessWidget {
                       runSpacing: 9,
                       alignment: WrapAlignment.center,
                       children: [
-                        _Chip(label: 'Find a deal', surface: surface, line: line, textColor: inkFaint),
-                        _Chip(label: 'Track my order', surface: surface, line: line, textColor: inkFaint),
-                        _Chip(label: 'Stores near me', surface: surface, line: line, textColor: inkFaint),
+                        _Chip(label: context.tr('voice.chipDeal'), surface: surface, line: line, textColor: inkFaint),
+                        _Chip(label: context.tr('voice.chipTrack'), surface: surface, line: line, textColor: inkFaint),
+                        _Chip(label: context.tr('voice.chipStores'), surface: surface, line: line, textColor: inkFaint),
                       ],
                     ),
                   ],

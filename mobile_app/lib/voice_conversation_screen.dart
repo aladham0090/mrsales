@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:mr_sales/components/colors.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 
 /// Live voice back-and-forth with the assistant, reached from Chat or the
 /// voice-entry screen. Full-screen dark mode with a glowing character and a
@@ -83,9 +84,9 @@ class _VoiceConversationScreenState extends State<VoiceConversationScreen>
                       child: _GlowingOrb(controller: _idleController),
                     ),
                     const SizedBox(height: 36),
-                    const Text(
-                      'Listening...',
-                      style: TextStyle(
+                    Text(
+                      context.tr('voice.listening'),
+                      style: const TextStyle(
                         fontSize: 19,
                         fontWeight: FontWeight.w500,
                         color: ColorConstant.inkOnDark,
