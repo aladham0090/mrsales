@@ -9,6 +9,7 @@ import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/components/custom_appbar.dart';
 import 'package:mr_sales/components/product_card.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/order_confirmed_screen.dart';
 import 'package:mr_sales/state/auth_state.dart';
 import 'package:mr_sales/state/cart_state.dart';
@@ -55,17 +56,19 @@ class _CartScreenState extends State<CartScreen> {
       child: Consumer<CartState>(
         builder: (context, cart, _) {
           return Scaffold(
-            appBar: const CustomAppBar(title: 'Cart'),
+            appBar: CustomAppBar(title: context.tr('cart.title')),
             bottomNavigationBar: cart.isEmpty
                 ? null
                 : BottomNavButton(
-                    label: _placing ? 'Placing order...' : 'Checkout',
+                    label: _placing
+                        ? context.tr('cart.placingOrder')
+                        : context.tr('cart.checkout'),
                     onTap: _placing ? () {} : () => _checkout(cart),
                   ),
             body: cart.isEmpty
                 ? Center(
                     child: Text(
-                      'Your cart is empty.',
+                      context.tr('cart.empty'),
                       style: context.bodyMedium?.copyWith(color: ColorConstant.manatee),
                     ),
                   )
@@ -101,7 +104,7 @@ class _CartScreenState extends State<CartScreen> {
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                       Text(
-                                        '${line.product.formattedPrice} each',
+                                        '${line.product.formattedPrice} ${context.tr('cart.each')}',
                                         style: context.bodyExtraSmall?.copyWith(color: ColorConstant.manatee),
                                       ),
                                       Row(
@@ -141,12 +144,12 @@ class _CartScreenState extends State<CartScreen> {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Order Info', style: context.bodyLargeW500),
+                          Text(context.tr('cart.orderInfo'), style: context.bodyLargeW500),
                           const SizedBox(height: 15.0),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text('Subtotal', style: context.bodyMedium?.copyWith(color: ColorConstant.manatee)),
+                              Text(context.tr('cart.subtotal'), style: context.bodyMedium?.copyWith(color: ColorConstant.manatee)),
                               Text(
                                 '${cart.subtotal.toStringAsFixed(2)} ${cart.currency}',
                                 style: context.bodyMediumW500,
@@ -155,7 +158,7 @@ class _CartScreenState extends State<CartScreen> {
                           ),
                           const SizedBox(height: 10.0),
                           Text(
-                            'Delivery and any applicable discounts are calculated when the order is placed.',
+                            context.tr('cart.deliveryNote'),
                             style: context.bodyExtraSmall?.copyWith(color: ColorConstant.manatee),
                           ),
                         ],

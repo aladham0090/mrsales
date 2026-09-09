@@ -5,6 +5,7 @@ import 'package:mr_sales/api/order_api.dart';
 import 'package:mr_sales/components/bottom_nav_button.dart';
 import 'package:mr_sales/components/custom_appbar.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 
 class OrderConfirmedScreen extends StatelessWidget {
   const OrderConfirmedScreen({super.key, required this.order});
@@ -18,7 +19,7 @@ class OrderConfirmedScreen extends StatelessWidget {
       child: Scaffold(
         appBar: const CustomAppBar(),
         bottomNavigationBar: BottomNavButton(
-          label: 'Continue Shopping',
+          label: context.tr('orderOk.continueShopping'),
           onTap: () => Navigator.popUntil(context, (route) => route.isFirst),
         ),
         body: SafeArea(
@@ -38,7 +39,7 @@ class OrderConfirmedScreen extends StatelessWidget {
                 Column(
                   children: [
                     Text(
-                      'Order Confirmed!',
+                      context.tr('orderOk.confirmed'),
                       style: context.headlineMedium,
                     ),
                     const SizedBox(height: 10.0),
@@ -65,10 +66,10 @@ class OrderConfirmedScreen extends StatelessWidget {
                         borderRadius: BorderRadius.all(Radius.circular(10.0)),
                         color: Color(0xffF5F5F5),
                       ),
-                      child: const Center(
+                      child: Center(
                           child: Text(
-                        'Go to Orders',
-                        style: TextStyle(fontSize: 17.0, color: Color(0xff8F959E), fontWeight: FontWeight.w500),
+                        context.tr('orderOk.goToOrders'),
+                        style: const TextStyle(fontSize: 17.0, color: Color(0xff8F959E), fontWeight: FontWeight.w500),
                       )),
                     ),
                   ),

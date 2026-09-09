@@ -6,19 +6,25 @@ import 'package:mr_sales/api/order_api.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/components/custom_appbar.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/state/auth_state.dart';
 import 'package:mr_sales/theme.dart';
 
-String orderStatusLabel(String status) => switch (status) {
-  'PENDING' => 'Pending',
-  'CONFIRMED' => 'Confirmed',
-  'PROCESSING' => 'Processing',
-  'OUT_FOR_DELIVERY' => 'Out for delivery',
-  'DELIVERED' => 'Delivered',
-  'CANCELLED' => 'Cancelled',
-  'FAILED' => 'Failed',
-  _ => status,
-};
+/// Translated label for a backend order status. Shared by the customer
+/// orders screen and product/order tiles elsewhere.
+String orderStatusLabel(BuildContext context, String status) {
+  const keys = {
+    'PENDING': 'status.pending',
+    'CONFIRMED': 'status.confirmed',
+    'PROCESSING': 'status.processing',
+    'OUT_FOR_DELIVERY': 'status.outForDelivery',
+    'DELIVERED': 'status.delivered',
+    'CANCELLED': 'status.cancelled',
+    'FAILED': 'status.failed',
+  };
+  final key = keys[status];
+  return key == null ? status : context.tr(key);
+}
 
 /// Customer order-history screen, wired to GET /orders (Section 16). Each
 /// order is scoped to the caller's own customer_id server-side.
@@ -72,7 +78,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
           children: [
-            Text('Your orders', style: AppTheme.headlineMedium.copyWith(color: ink)),
+            Text(context.tr('custOrders.title'), style: AppTheme.headlineMedium.copyWith(color: ink)),
             const SizedBox(height: 18),
             FutureBuilder<List<Order>>(
               future: _future,
@@ -88,9 +94,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 40.0),
                     child: Column(
                       children: [
-                        Text("Couldn't load your orders.", style: TextStyle(color: inkFaint)),
+                        Text(context.tr('custOrders.loadFailed'), style: TextStyle(color: inkFaint)),
                         const SizedBox(height: 12.0),
-                        OutlinedButton(onPressed: _reload, child: const Text('Retry')),
+                        OutlinedButton(onPressed: _reload, child: Text(context.tr('common.retry'))),
                       ],
                     ),
                   );
@@ -100,7 +106,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                   return Padding(
                     padding: const EdgeInsets.symmetric(vertical: 40.0),
                     child: Center(
-                      child: Text('No orders yet.', style: TextStyle(color: inkFaint)),
+                      child: Text(context.tr('custOrders.none'), style: TextStyle(color: inkFaint)),
                     ),
                   );
                 }
@@ -143,7 +149,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                           style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: ink),
                                         ),
                                         const SizedBox(height: 2),
-                                        Text(orderStatusLabel(order.status), style: TextStyle(fontSize: 12, color: inkFaint)),
+                                        Text(orderStatusLabel(context, order.status), style: TextStyle(fontSize: 12, color: inkFaint)),
                                       ],
                                     ),
                                   ),
@@ -204,21 +210,20 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   }
 
   Future<void> _confirmCancel(Order order) async {
+    final okMsg = context.trOnce('custOrders.cancelled');
+    final failMsg = context.trOnce('custOrders.cancelFailed');
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Cancel this order?'),
-        content: Text(
-          'Order #${order.id.substring(0, 8)} will be cancelled and any '
-          'stock it held will be released.',
-        ),
+        title: Text(context.tr('custOrders.cancelQuestion')),
+        content: Text('#${order.id.substring(0, 8)}'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Keep it')),
+              child: Text(context.tr('custOrders.keepIt'))),
           TextButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Cancel order')),
+              child: Text(context.tr('custOrders.cancelOrder'))),
         ],
       ),
     );
@@ -226,14 +231,14 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     setState(() => _busy = true);
     try {
       await _api!.cancelOwn(order.id);
-      Fluttertoast.showToast(msg: 'Order cancelled');
+      Fluttertoast.showToast(msg: okMsg);
       _refresh();
     } on ApiException catch (e) {
       Fluttertoast.showToast(msg: e.message);
     } on ApiConnectionException catch (e) {
       Fluttertoast.showToast(msg: e.message);
     } catch (e) {
-      Fluttertoast.showToast(msg: "Couldn't cancel that order.");
+      Fluttertoast.showToast(msg: failMsg);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -248,7 +253,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     final inkFaint = isDark ? ColorConstant.inkOnDarkSoft : ColorConstant.inkFaint;
 
     return Scaffold(
-      appBar: const CustomAppBar(title: 'Order'),
+      appBar: CustomAppBar(title: context.tr('custOrders.detailTitle')),
       body: FutureBuilder<Order>(
         future: _future,
         builder: (context, snapshot) {
@@ -260,9 +265,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text("Couldn't load this order.", style: TextStyle(color: inkFaint)),
+                  Text(context.tr('custOrders.detailLoadFailed'), style: TextStyle(color: inkFaint)),
                   const SizedBox(height: 12),
-                  OutlinedButton(onPressed: _refresh, child: const Text('Retry')),
+                  OutlinedButton(onPressed: _refresh, child: Text(context.tr('common.retry'))),
                 ],
               ),
             );
@@ -295,7 +300,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      orderStatusLabel(order.status),
+                      orderStatusLabel(context, order.status),
                       style: const TextStyle(
                           fontSize: 11, fontWeight: FontWeight.w700, color: ColorConstant.accent),
                     ),
@@ -312,25 +317,25 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 ),
                 child: Column(
                   children: [
-                    _moneyRow('Subtotal', order.subtotal, order.currency, inkFaint, ink),
+                    _moneyRow(context.tr('custOrders.subtotal'), order.subtotal, order.currency, inkFaint, ink),
                     if (order.discountTotal > 0)
-                      _moneyRow('Discount', -order.discountTotal, order.currency, inkFaint, ColorConstant.good),
+                      _moneyRow(context.tr('custOrders.discount'), -order.discountTotal, order.currency, inkFaint, ColorConstant.good),
                     if (order.deliveryFee > 0)
-                      _moneyRow('Delivery', order.deliveryFee, order.currency, inkFaint, ink),
+                      _moneyRow(context.tr('custOrders.delivery'), order.deliveryFee, order.currency, inkFaint, ink),
                     const Divider(height: 18),
-                    _moneyRow('Total', order.total, order.currency, ink, ColorConstant.accent, emphasise: true),
+                    _moneyRow(context.tr('custOrders.total'), order.total, order.currency, ink, ColorConstant.accent, emphasise: true),
                   ],
                 ),
               ),
               if (order.shippingAddress != null && order.shippingAddress!.isNotEmpty) ...[
                 const SizedBox(height: 18),
-                Text('Delivery address',
+                Text(context.tr('custOrders.deliveryAddress'),
                     style: AppTheme.headlineSmall.copyWith(color: ink, fontSize: 15)),
                 const SizedBox(height: 6),
                 Text(order.shippingAddress!, style: TextStyle(color: inkFaint)),
               ],
               const SizedBox(height: 22),
-              Text('Items', style: AppTheme.headlineSmall.copyWith(color: ink, fontSize: 15)),
+              Text(context.tr('custOrders.items'), style: AppTheme.headlineSmall.copyWith(color: ink, fontSize: 15)),
               const SizedBox(height: 12),
               for (final item in order.items)
                 Padding(

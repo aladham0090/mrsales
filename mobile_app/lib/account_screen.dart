@@ -5,6 +5,7 @@ import 'package:mr_sales/api/customer_api.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/components/custom_appbar.dart';
 import 'package:mr_sales/components/custom_text_field.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/state/auth_state.dart';
 
 /// Customer account: view/edit name, email, phone, address (Section 6).
@@ -69,9 +70,9 @@ class _AccountScreenState extends State<AccountScreen> {
       );
       if (!mounted) return;
       await context.read<AuthState>().updateCustomerDisplayName(updated.firstName);
-      Fluttertoast.showToast(msg: 'Account updated');
+      if (mounted) Fluttertoast.showToast(msg: context.trOnce('account.saved'));
     } catch (e) {
-      Fluttertoast.showToast(msg: "Couldn't update your account.");
+      if (mounted) Fluttertoast.showToast(msg: context.trOnce('account.saveFailed'));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -80,7 +81,7 @@ class _AccountScreenState extends State<AccountScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const CustomAppBar(title: 'Account'),
+      appBar: CustomAppBar(title: context.tr('account.title')),
       body: FutureBuilder<CustomerProfile>(
         future: _future,
         builder: (context, snapshot) {
@@ -92,12 +93,12 @@ class _AccountScreenState extends State<AccountScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text("Couldn't load your account.",
+                  Text(context.tr('account.loadFailed'),
                       style: TextStyle(color: ColorConstant.manatee)),
                   const SizedBox(height: 12),
                   OutlinedButton(
                     onPressed: () => setState(() => _future = _api!.getOwn()),
-                    child: const Text('Retry'),
+                    child: Text(context.tr('common.retry')),
                   ),
                 ],
               ),
@@ -113,30 +114,33 @@ class _AccountScreenState extends State<AccountScreen> {
                 children: [
                   CustomTextField(
                     controller: firstNameCtrl,
-                    labelText: 'First name',
-                    validator: (v) =>
-                        (v == null || v.trim().isEmpty) ? 'Enter your first name' : null,
+                    labelText: context.tr('account.firstName'),
+                    validator: (v) => (v == null || v.trim().isEmpty)
+                        ? context.trOnce('account.enterFirstName')
+                        : null,
                   ),
                   CustomTextField(
                     controller: lastNameCtrl,
-                    labelText: 'Last name (optional)',
+                    labelText: context.tr('account.lastNameOptional'),
                   ),
                   CustomTextField(
                     controller: emailCtrl,
-                    labelText: 'Email address',
+                    labelText: context.tr('account.emailAddress'),
                     validator: (v) {
                       if (v == null || v.trim().isEmpty) return null;
-                      if (!v.contains('@')) return 'Enter a valid email address';
+                      if (!v.contains('@')) {
+                        return context.trOnce('auth.enterValidEmail');
+                      }
                       return null;
                     },
                   ),
                   CustomTextField(
                     controller: phoneCtrl,
-                    labelText: 'Phone number',
+                    labelText: context.tr('account.phoneNumber'),
                   ),
                   CustomTextField(
                     controller: addressCtrl,
-                    labelText: 'Address',
+                    labelText: context.tr('account.address'),
                   ),
                   const SizedBox(height: 20),
                   SizedBox(
@@ -144,7 +148,9 @@ class _AccountScreenState extends State<AccountScreen> {
                     height: 48,
                     child: FilledButton(
                       onPressed: _saving ? null : _save,
-                      child: Text(_saving ? 'Saving...' : 'Save changes'),
+                      child: Text(_saving
+                          ? context.tr('account.saving')
+                          : context.tr('account.saveChanges')),
                     ),
                   ),
                 ],
