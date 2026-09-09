@@ -5,6 +5,7 @@ import 'package:mr_sales/api/product_api.dart';
 import 'package:mr_sales/components/bottom_nav_button.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/state/cart_state.dart';
 import 'package:mr_sales/theme.dart';
 
@@ -57,7 +58,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text('Total', style: context.bodyExtraSmall?.copyWith(color: ColorConstant.manatee)),
+                    Text(context.tr('product.total'), style: context.bodyExtraSmall?.copyWith(color: ColorConstant.manatee)),
                     Text('${total.toStringAsFixed(2)} ${product.currency}', style: context.bodyLargeW600),
                   ],
                 ),
@@ -65,10 +66,10 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
             ),
           ),
           BottomNavButton(
-            label: 'Add to Cart',
+            label: context.tr('product.addToCart'),
             onTap: () {
               context.read<CartState>().addProduct(product, quantity: _quantity);
-              Fluttertoast.showToast(msg: 'Added to cart');
+              Fluttertoast.showToast(msg: context.trOnce('product.addedToCart'));
             },
           ),
         ],
@@ -153,7 +154,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Price', style: context.bodySmall),
+                    Text(context.tr('product.price'), style: context.bodySmall),
                     const SizedBox(height: 5.0),
                     Text(
                       product.formattedPrice,
@@ -172,7 +173,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Description', style: context.bodyLargeW600),
+                  Text(context.tr('product.description'), style: context.bodyLargeW600),
                   const SizedBox(height: 10.0),
                   Text(product.description!, style: context.bodyMedium?.copyWith(color: ColorConstant.manatee)),
                   const SizedBox(height: 20.0),

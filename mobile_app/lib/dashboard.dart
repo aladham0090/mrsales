@@ -7,6 +7,7 @@ import 'package:mr_sales/chat_screen.dart';
 import 'package:mr_sales/components/mr_sales_bottom_nav.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
 import 'package:mr_sales/home_screen.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/orders_screen.dart';
 import 'package:mr_sales/settings_screen.dart';
 
@@ -28,12 +29,16 @@ class _DashboardState extends State<Dashboard> {
   int selectedIndex = 0;
   bool pop = false;
 
-  static const _items = [
-    MrSalesNavItem(icon: Icons.chat_bubble_outline_rounded, label: 'Chat'),
-    MrSalesNavItem(icon: Icons.storefront_outlined, label: 'Shop'),
-    MrSalesNavItem(icon: Icons.receipt_long_outlined, label: 'Orders'),
-    MrSalesNavItem(icon: Icons.settings_outlined, label: 'Settings'),
-  ];
+  List<MrSalesNavItem> _items(BuildContext context) => [
+        MrSalesNavItem(
+            icon: Icons.chat_bubble_outline_rounded, label: context.tr('nav.chat')),
+        MrSalesNavItem(
+            icon: Icons.storefront_outlined, label: context.tr('nav.shop')),
+        MrSalesNavItem(
+            icon: Icons.receipt_long_outlined, label: context.tr('nav.orders')),
+        MrSalesNavItem(
+            icon: Icons.settings_outlined, label: context.tr('nav.settings')),
+      ];
 
   @override
   Widget build(BuildContext context) {
@@ -50,7 +55,7 @@ class _DashboardState extends State<Dashboard> {
           if (pop) {
             return true;
           }
-          Fluttertoast.showToast(msg: 'Press again to exist the app');
+          Fluttertoast.showToast(msg: context.trOnce('cust.pressAgainToExit'));
           pop = true;
           Timer(const Duration(seconds: 2), () {
             pop = false;
@@ -70,7 +75,7 @@ class _DashboardState extends State<Dashboard> {
             ],
           ),
           bottomNavigationBar: MrSalesBottomNav(
-            items: _items,
+            items: _items(context),
             selectedIndex: selectedIndex,
             onSelect: (index) {
               setState(() => selectedIndex = index);

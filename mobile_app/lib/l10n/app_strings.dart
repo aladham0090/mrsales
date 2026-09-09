@@ -363,6 +363,126 @@ class AppStrings {
     'intro.next': 'Next',
     'intro.skip': 'Skip',
 
+    // --- customer: generic / dashboard ---
+    'cust.pressAgainToExit': 'Press again to exit the app',
+    'cust.loadFailed': 'Couldn\'t load. Please try again.',
+
+    // --- customer: home / shop ---
+    'home.title': 'Shop',
+    'home.hello': 'Hello',
+    'home.welcome': 'Welcome to Mr.Sales',
+    'home.searchShort': 'Search ...',
+    'home.searchHint': 'Search products',
+    'home.products': 'Products',
+    'home.newArrivals': 'New Arrivals',
+    'home.viewAll': 'View All',
+    'home.categories': 'Categories',
+    'home.popular': 'Popular',
+    'home.noProducts': 'No products available yet.',
+    'home.loadFailed': 'Couldn\'t load products.',
+
+    // --- customer: product details ---
+    'product.addToCart': 'Add to Cart',
+    'product.addedToCart': 'Added to cart',
+    'product.buyNow': 'Buy Now',
+    'product.total': 'Total',
+    'product.price': 'Price',
+    'product.description': 'Description',
+    'product.reviews': 'Reviews',
+    'product.size': 'Size',
+    'product.color': 'Color',
+    'product.quantity': 'Quantity',
+    'product.outOfStock': 'Out of stock',
+    'product.inStock': 'In stock',
+    'product.loadFailed': 'Couldn\'t load this product.',
+
+    // --- customer: search ---
+    'search.title': 'Search',
+    'search.hint': 'Search for products',
+    'search.through': 'Search through the store',
+    'search.short': 'Search ...',
+    'search.error': 'Couldn\'t search right now.',
+    'search.noResults': 'No products found.',
+    'search.recent': 'Recent searches',
+    'search.clear': 'Clear',
+
+    // --- customer: cart ---
+    'cart.title': 'My Cart',
+    'cart.empty': 'Your cart is empty.',
+    'cart.subtotal': 'Subtotal',
+    'cart.shipping': 'Shipping',
+    'cart.total': 'Total',
+    'cart.checkout': 'Checkout',
+    'cart.remove': 'Remove',
+    'cart.itemRemoved': 'Removed from cart',
+    'cart.continueShopping': 'Continue shopping',
+    'cart.placeOrder': 'Place order',
+    'cart.placingOrder': 'Placing order...',
+    'cart.orderFailed': 'Couldn\'t place the order.',
+
+    // --- customer: my cards ---
+    'cards.title': 'My Cards',
+    'cards.none': 'No saved cards yet.',
+    'cards.addCard': 'Add a card',
+    'cards.cardNumber': 'Card number',
+    'cards.expiry': 'Expiry',
+    'cards.cvv': 'CVV',
+    'cards.nameOnCard': 'Name on card',
+    'cards.save': 'Save card',
+    'cards.saved': 'Card saved',
+    'cards.deleted': 'Card removed',
+    'cards.deleteQuestion': 'Remove this card?',
+
+    // --- customer: order confirmed ---
+    'orderOk.title': 'Order Confirmed',
+    'orderOk.thanks': 'Thank you for your order!',
+    'orderOk.body': 'Your order has been placed and is being processed.',
+    'orderOk.continueShopping': 'Continue shopping',
+    'orderOk.viewOrder': 'View order',
+
+    // --- customer: orders ---
+    'custOrders.title': 'My Orders',
+    'custOrders.none': 'You have no orders yet.',
+    'custOrders.loadFailed': 'Couldn\'t load your orders.',
+    'custOrders.order': 'Order',
+    'custOrders.viewDetails': 'View details',
+    'custOrders.reorder': 'Reorder',
+    'custOrders.trackOrder': 'Track order',
+
+    // --- customer: account ---
+    'account.title': 'Account',
+    'account.editProfile': 'Edit profile',
+    'account.firstName': 'First name',
+    'account.lastName': 'Last name',
+    'account.email': 'Email',
+    'account.phone': 'Phone',
+    'account.address': 'Address',
+    'account.saveChanges': 'Save changes',
+    'account.saved': 'Profile saved',
+    'account.saveFailed': 'Couldn\'t save your profile.',
+    'account.myCards': 'My cards',
+    'account.addresses': 'Addresses',
+
+    // --- customer: chat ---
+    'chat.title': 'Chat',
+    'chat.inputHint': 'Ask about products, orders, anything…',
+    'chat.newChat': 'New chat',
+    'chat.emptyHint':
+        'Ask me to find products, check an order, or help you decide.',
+    'chat.send': 'Send',
+    'chat.thinking': 'Thinking…',
+    'chat.failed': 'Something went wrong. Please try again.',
+
+    // --- customer: voice ---
+    'voice.startTitle': 'Talk to Mr.Sales',
+    'voice.startHint': 'Tap the mic and ask for anything.',
+    'voice.tapToSpeak': 'Tap to speak',
+    'voice.listening': 'Listening…',
+    'voice.tapToStop': 'Tap to stop',
+    'voice.thinking': 'Thinking…',
+    'voice.endCall': 'End',
+    'voice.micDenied': 'Microphone permission is needed for voice chat.',
+
     // --- store drawer (slide bar) ---
     'drawer.storeAccount': 'Store account',
     'drawer.signOut': 'Sign out',
@@ -808,6 +928,125 @@ class AppStrings {
     'intro.women': 'نساء',
     'intro.next': 'التالي',
     'intro.skip': 'تخطّي',
+
+    // --- customer: generic / dashboard ---
+    'cust.pressAgainToExit': 'اضغط مرة أخرى للخروج من التطبيق',
+    'cust.loadFailed': 'تعذّر التحميل. يرجى المحاولة مرة أخرى.',
+
+    // --- customer: home / shop ---
+    'home.title': 'المتجر',
+    'home.hello': 'مرحبًا',
+    'home.welcome': 'مرحبًا بك في Mr.Sales',
+    'home.searchShort': 'بحث ...',
+    'home.searchHint': 'ابحث عن المنتجات',
+    'home.products': 'المنتجات',
+    'home.newArrivals': 'وصل حديثًا',
+    'home.viewAll': 'عرض الكل',
+    'home.categories': 'الفئات',
+    'home.popular': 'الأكثر رواجًا',
+    'home.noProducts': 'لا توجد منتجات متاحة بعد.',
+    'home.loadFailed': 'تعذّر تحميل المنتجات.',
+
+    // --- customer: product details ---
+    'product.addToCart': 'أضف إلى السلة',
+    'product.addedToCart': 'تمت الإضافة إلى السلة',
+    'product.buyNow': 'اشترِ الآن',
+    'product.total': 'الإجمالي',
+    'product.price': 'السعر',
+    'product.description': 'الوصف',
+    'product.reviews': 'التقييمات',
+    'product.size': 'المقاس',
+    'product.color': 'اللون',
+    'product.quantity': 'الكمية',
+    'product.outOfStock': 'غير متوفر',
+    'product.inStock': 'متوفر',
+    'product.loadFailed': 'تعذّر تحميل هذا المنتج.',
+
+    // --- customer: search ---
+    'search.title': 'بحث',
+    'search.hint': 'ابحث عن منتجات',
+    'search.through': 'ابحث في المتجر',
+    'search.short': 'بحث ...',
+    'search.error': 'تعذّر البحث الآن.',
+    'search.noResults': 'لم يتم العثور على منتجات.',
+    'search.recent': 'عمليات البحث الأخيرة',
+    'search.clear': 'مسح',
+
+    // --- customer: cart ---
+    'cart.title': 'سلتي',
+    'cart.empty': 'سلتك فارغة.',
+    'cart.subtotal': 'المجموع الفرعي',
+    'cart.shipping': 'الشحن',
+    'cart.total': 'الإجمالي',
+    'cart.checkout': 'الدفع',
+    'cart.remove': 'إزالة',
+    'cart.itemRemoved': 'تمت الإزالة من السلة',
+    'cart.continueShopping': 'متابعة التسوق',
+    'cart.placeOrder': 'إتمام الطلب',
+    'cart.placingOrder': 'جارٍ إتمام الطلب...',
+    'cart.orderFailed': 'تعذّر إتمام الطلب.',
+
+    // --- customer: my cards ---
+    'cards.title': 'بطاقاتي',
+    'cards.none': 'لا توجد بطاقات محفوظة بعد.',
+    'cards.addCard': 'إضافة بطاقة',
+    'cards.cardNumber': 'رقم البطاقة',
+    'cards.expiry': 'تاريخ الانتهاء',
+    'cards.cvv': 'رمز التحقق',
+    'cards.nameOnCard': 'الاسم على البطاقة',
+    'cards.save': 'حفظ البطاقة',
+    'cards.saved': 'تم حفظ البطاقة',
+    'cards.deleted': 'تمت إزالة البطاقة',
+    'cards.deleteQuestion': 'إزالة هذه البطاقة؟',
+
+    // --- customer: order confirmed ---
+    'orderOk.title': 'تم تأكيد الطلب',
+    'orderOk.thanks': 'شكرًا لطلبك!',
+    'orderOk.body': 'تم استلام طلبك وجارٍ تجهيزه.',
+    'orderOk.continueShopping': 'متابعة التسوق',
+    'orderOk.viewOrder': 'عرض الطلب',
+
+    // --- customer: orders ---
+    'custOrders.title': 'طلباتي',
+    'custOrders.none': 'ليس لديك طلبات بعد.',
+    'custOrders.loadFailed': 'تعذّر تحميل طلباتك.',
+    'custOrders.order': 'طلب',
+    'custOrders.viewDetails': 'عرض التفاصيل',
+    'custOrders.reorder': 'إعادة الطلب',
+    'custOrders.trackOrder': 'تتبّع الطلب',
+
+    // --- customer: account ---
+    'account.title': 'الحساب',
+    'account.editProfile': 'تعديل الملف الشخصي',
+    'account.firstName': 'الاسم الأول',
+    'account.lastName': 'اسم العائلة',
+    'account.email': 'البريد الإلكتروني',
+    'account.phone': 'الهاتف',
+    'account.address': 'العنوان',
+    'account.saveChanges': 'حفظ التغييرات',
+    'account.saved': 'تم حفظ الملف الشخصي',
+    'account.saveFailed': 'تعذّر حفظ ملفك الشخصي.',
+    'account.myCards': 'بطاقاتي',
+    'account.addresses': 'العناوين',
+
+    // --- customer: chat ---
+    'chat.title': 'المحادثة',
+    'chat.inputHint': 'اسأل عن المنتجات أو الطلبات أو أي شيء…',
+    'chat.newChat': 'محادثة جديدة',
+    'chat.emptyHint': 'اطلب مني إيجاد منتجات، أو متابعة طلب، أو مساعدتك في الاختيار.',
+    'chat.send': 'إرسال',
+    'chat.thinking': 'جارٍ التفكير…',
+    'chat.failed': 'حدث خطأ ما. يرجى المحاولة مرة أخرى.',
+
+    // --- customer: voice ---
+    'voice.startTitle': 'تحدّث مع Mr.Sales',
+    'voice.startHint': 'اضغط على الميكروفون واطلب أي شيء.',
+    'voice.tapToSpeak': 'اضغط للتحدّث',
+    'voice.listening': 'جارٍ الاستماع…',
+    'voice.tapToStop': 'اضغط للإيقاف',
+    'voice.thinking': 'جارٍ التفكير…',
+    'voice.endCall': 'إنهاء',
+    'voice.micDenied': 'إذن الميكروفون مطلوب للمحادثة الصوتية.',
 
     // --- store drawer (slide bar) ---
     'drawer.storeAccount': 'حساب المتجر',

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:mr_sales/api/product_api.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/state/auth_state.dart';
 
 import 'components/colors.dart';
@@ -53,10 +54,10 @@ class _SearchScreenState extends State<SearchScreen> {
       appBar: SearchAppBar(controller: _controller, onChanged: _onChanged),
       body: SafeArea(
         child: _future == null
-            ? const Center(
+            ? Center(
                 child: Text(
-                  'Search through the store',
-                  style: TextStyle(color: Color(0xff8F959E), fontSize: 20),
+                  context.tr('search.through'),
+                  style: const TextStyle(color: Color(0xff8F959E), fontSize: 20),
                 ),
               )
             : FutureBuilder<List<StoreProduct>>(
@@ -66,11 +67,11 @@ class _SearchScreenState extends State<SearchScreen> {
                     return const Center(child: CircularProgressIndicator());
                   }
                   if (snapshot.hasError) {
-                    return const Center(child: Text("Couldn't search right now."));
+                    return Center(child: Text(context.tr('search.error')));
                   }
                   final results = snapshot.data ?? const [];
                   if (results.isEmpty) {
-                    return const Center(child: Text('No products found.'));
+                    return Center(child: Text(context.tr('search.noResults')));
                   }
                   return GridView.builder(
                     padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 20.0),
@@ -140,7 +141,7 @@ class SearchAppBar extends StatelessWidget implements PreferredSizeWidget {
                       onChanged: onChanged,
                       decoration: InputDecoration(
                           filled: true,
-                          hintText: 'Search ...',
+                          hintText: context.tr('search.short'),
                           contentPadding: EdgeInsets.zero,
                           border: inputBorder,
                           enabledBorder: inputBorder,

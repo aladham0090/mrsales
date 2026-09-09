@@ -4,6 +4,7 @@ import 'package:mr_sales/api/product_api.dart';
 import 'package:mr_sales/cart_screen.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/search_screen.dart';
 import 'package:mr_sales/state/auth_state.dart';
 import 'package:mr_sales/state/cart_state.dart';
@@ -54,11 +55,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Hello',
+                      context.tr('home.hello'),
                       style: context.headlineMedium,
                     ),
                     Text(
-                      'Welcome to Mr.Sales',
+                      context.tr('home.welcome'),
                       style: context.bodyMedium?.copyWith(color: ColorConstant.manatee),
                     ),
                   ],
@@ -79,7 +80,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             readOnly: true,
                             decoration: InputDecoration(
                                 filled: true,
-                                hintText: 'Search ...',
+                                hintText: context.tr('home.searchShort'),
                                 contentPadding: EdgeInsets.zero,
                                 border: inputBorder,
                                 enabledBorder: inputBorder,
@@ -113,7 +114,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const SizedBox(height: 10.0),
-              Headline(headline: 'Products', onViewAllTap: () {}),
+              Headline(headline: context.tr('home.products'), onViewAllTap: () {}),
               FutureBuilder<List<StoreProduct>>(
                 future: _future,
                 builder: (context, snapshot) {
@@ -129,12 +130,13 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: Column(
                         children: [
                           Text(
-                            "Couldn't load products.",
+                            context.tr('home.loadFailed'),
                             style: context.bodyMedium,
                             textAlign: TextAlign.center,
                           ),
                           const SizedBox(height: 12.0),
-                          OutlinedButton(onPressed: _reload, child: const Text('Retry')),
+                          OutlinedButton(
+                              onPressed: _reload, child: Text(context.tr('common.retry'))),
                         ],
                       ),
                     );
@@ -144,7 +146,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     return Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 40.0),
                       child: Text(
-                        'No products available yet.',
+                        context.tr('home.noProducts'),
                         style: context.bodyMedium?.copyWith(color: ColorConstant.manatee),
                         textAlign: TextAlign.center,
                       ),
