@@ -5,6 +5,7 @@ import 'package:mr_sales/api/api_exception.dart';
 import 'package:mr_sales/api/subscription_api.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/components/custom_appbar.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
 import 'package:mr_sales/platform/open_url.dart';
 import 'package:mr_sales/state/auth_state.dart';
@@ -108,7 +109,7 @@ class _StoreSubscriptionScreenState extends State<StoreSubscriptionScreen> {
     final inkFaint = isDark ? ColorConstant.inkOnDarkSoft : ColorConstant.inkFaint;
 
     return Scaffold(
-      appBar: const CustomAppBar(title: 'Subscription'),
+      appBar: CustomAppBar(title: context.tr('subscription.title')),
       body: RefreshIndicator(
         onRefresh: _reload,
         child: FutureBuilder<(StoreSubscription?, List<SubscriptionPlan>, List<StoreSubscription>)>(
@@ -124,9 +125,9 @@ class _StoreSubscriptionScreenState extends State<StoreSubscriptionScreen> {
                   Center(
                     child: Column(
                       children: [
-                        Text("Couldn't load your subscription.", style: TextStyle(color: inkFaint)),
+                        Text(context.tr('subscription.loadFailed'), style: TextStyle(color: inkFaint)),
                         const SizedBox(height: 12),
-                        OutlinedButton(onPressed: _reload, child: const Text('Retry')),
+                        OutlinedButton(onPressed: _reload, child: Text(context.tr('common.retry'))),
                       ],
                     ),
                   ),

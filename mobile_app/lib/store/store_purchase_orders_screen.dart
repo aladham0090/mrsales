@@ -7,6 +7,7 @@ import 'package:mr_sales/api/store_product_api.dart';
 import 'package:mr_sales/api/supplier_api.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/components/custom_appbar.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
 import 'package:mr_sales/state/auth_state.dart';
 import 'package:mr_sales/store/import_result_sheet.dart';
@@ -178,7 +179,7 @@ class _StorePurchaseOrdersScreenState extends State<StorePurchaseOrdersScreen> {
 
     return Scaffold(
       appBar: CustomAppBar(
-        title: 'Purchase orders',
+        title: context.tr('purchaseOrders.title'),
         actions: [
           IconButton(
             onPressed: _openImport,
@@ -207,11 +208,11 @@ class _StorePurchaseOrdersScreenState extends State<StorePurchaseOrdersScreen> {
                   Center(
                     child: Column(
                       children: [
-                        Text("Couldn't load purchase orders.",
+                        Text(context.tr('purchaseOrders.loadFailed'),
                             style: TextStyle(color: inkFaint)),
                         const SizedBox(height: 12),
                         OutlinedButton(
-                            onPressed: _reload, child: const Text('Retry')),
+                            onPressed: _reload, child: Text(context.tr('common.retry'))),
                       ],
                     ),
                   ),
@@ -225,8 +226,7 @@ class _StorePurchaseOrdersScreenState extends State<StorePurchaseOrdersScreen> {
                   const SizedBox(height: 60),
                   Center(
                     child: Text(
-                      'No purchase orders yet. Tap + to raise one,\n'
-                      'or use Import to load a supplier quote.',
+                      context.tr('purchaseOrders.none'),
                       style: TextStyle(color: inkFaint),
                       textAlign: TextAlign.center,
                     ),
@@ -516,7 +516,7 @@ class _PurchaseOrderDetailScreenState extends State<PurchaseOrderDetailScreen> {
       canPop: true,
       onPopInvokedWithResult: (didPop, result) {},
       child: Scaffold(
-        appBar: const CustomAppBar(title: 'Purchase order'),
+        appBar: CustomAppBar(title: context.tr('purchaseOrders.title')),
         body: FutureBuilder<PurchaseOrder>(
           future: _future,
           builder: (context, snapshot) {
@@ -528,7 +528,7 @@ class _PurchaseOrderDetailScreenState extends State<PurchaseOrderDetailScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text("Couldn't load this purchase order.",
+                    Text(context.tr('purchaseOrders.loadFailed'),
                         style: TextStyle(color: inkFaint)),
                     const SizedBox(height: 12),
                     OutlinedButton(

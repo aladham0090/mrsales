@@ -5,6 +5,7 @@ import 'package:mr_sales/api/api_exception.dart';
 import 'package:mr_sales/api/staff_api.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/components/custom_appbar.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
 import 'package:mr_sales/state/auth_state.dart';
 
@@ -87,7 +88,7 @@ class _StoreStaffScreenState extends State<StoreStaffScreen> {
     final inkFaint = isDark ? ColorConstant.inkOnDarkSoft : ColorConstant.inkFaint;
 
     return Scaffold(
-      appBar: const CustomAppBar(title: 'Staff & roles'),
+      appBar: CustomAppBar(title: context.tr('staff.title')),
       floatingActionButton: FloatingActionButton(
         onPressed: _openAddSheet,
         backgroundColor: ColorConstant.accent,
@@ -108,9 +109,9 @@ class _StoreStaffScreenState extends State<StoreStaffScreen> {
                   Center(
                     child: Column(
                       children: [
-                        Text("Couldn't load your team.", style: TextStyle(color: inkFaint)),
+                        Text(context.tr('staff.loadFailed'), style: TextStyle(color: inkFaint)),
                         const SizedBox(height: 12),
-                        OutlinedButton(onPressed: _reload, child: const Text('Retry')),
+                        OutlinedButton(onPressed: _reload, child: Text(context.tr('common.retry'))),
                       ],
                     ),
                   ),
@@ -124,7 +125,7 @@ class _StoreStaffScreenState extends State<StoreStaffScreen> {
                   const SizedBox(height: 60),
                   Center(
                     child: Text(
-                      'No team members yet. Tap + to add one.',
+                      context.tr('staff.none'),
                       style: TextStyle(color: inkFaint),
                       textAlign: TextAlign.center,
                     ),

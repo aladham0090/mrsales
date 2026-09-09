@@ -4,6 +4,7 @@ import 'package:mr_sales/api/owner_chat_api.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/components/custom_appbar.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/state/auth_state.dart';
 import 'package:provider/provider.dart';
 
@@ -25,11 +26,11 @@ class StoreAssistantScreen extends StatefulWidget {
 }
 
 class _StoreAssistantScreenState extends State<StoreAssistantScreen> {
-  static const _suggestions = [
-    'How did we do this week?',
-    "What's running low?",
-    'What do we owe suppliers?',
-  ];
+  List<String> _suggestionsFor(BuildContext context) => [
+        context.tr('assistant.suggestWeek'),
+        context.tr('assistant.suggestLow'),
+        context.tr('assistant.suggestOwe'),
+      ];
 
   final _inputController = TextEditingController();
   final _scrollController = ScrollController();
@@ -123,12 +124,12 @@ class _StoreAssistantScreenState extends State<StoreAssistantScreen> {
 
     return Scaffold(
       appBar: CustomAppBar(
-        title: 'Assistant',
+        title: context.tr('assistant.title'),
         actions: [
           IconButton(
             onPressed: _messages.isEmpty ? null : _startNewConversation,
             icon: Icon(Icons.add_comment_outlined, size: 20, color: ink),
-            tooltip: 'Start a new conversation',
+            tooltip: context.tr('assistant.newConversation'),
           ),
         ],
       ),
@@ -144,7 +145,7 @@ class _StoreAssistantScreenState extends State<StoreAssistantScreen> {
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
-                        for (final suggestion in _suggestions) ...[
+                        for (final suggestion in _suggestionsFor(context)) ...[
                           _SuggestionChip(
                             label: suggestion,
                             surface: surface,
@@ -176,7 +177,7 @@ class _StoreAssistantScreenState extends State<StoreAssistantScreen> {
                             enabled: _sessionId != null && !_isReplying,
                             onSubmitted: (_) => _sendMessage(),
                             decoration: InputDecoration(
-                              hintText: 'Ask about your store...',
+                              hintText: context.tr('assistant.askAboutStore'),
                               hintStyle:
                                   TextStyle(color: inkFaint, fontSize: 14),
                               border: InputBorder.none,
@@ -240,7 +241,7 @@ class _StoreAssistantScreenState extends State<StoreAssistantScreen> {
                   style: TextStyle(fontSize: 13, color: inkFaint)),
               const SizedBox(height: 14),
               TextButton(
-                  onPressed: _startSession, child: const Text('Try again')),
+                  onPressed: _startSession, child: Text(context.tr('assistant.tryAgain'))),
             ],
           ),
         ),
@@ -251,8 +252,7 @@ class _StoreAssistantScreenState extends State<StoreAssistantScreen> {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 40),
           child: Text(
-            'Ask about your sales, stock, or suppliers.\n'
-            'Every figure comes straight from your own reports.',
+            context.tr('assistant.emptyHint'),
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 13, height: 1.5, color: inkFaint),
           ),
