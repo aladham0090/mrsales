@@ -5,17 +5,19 @@ import 'package:mr_sales/api/report_api.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/components/revenue_chart.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/platform/open_url.dart';
 import 'package:mr_sales/state/auth_state.dart';
+import 'package:mr_sales/store/store_orders_screen.dart' show statusLabel;
 import 'package:mr_sales/theme.dart';
 
 enum _RangePreset { last7, last30, last90 }
 
 extension on _RangePreset {
-  String get label => switch (this) {
-    _RangePreset.last7 => '7 days',
-    _RangePreset.last30 => '30 days',
-    _RangePreset.last90 => '90 days',
+  String labelFor(BuildContext context) => switch (this) {
+    _RangePreset.last7 => context.tr('reports.days7'),
+    _RangePreset.last30 => context.tr('reports.days30'),
+    _RangePreset.last90 => context.tr('reports.days90'),
   };
 
   int get days => switch (this) {
@@ -23,27 +25,6 @@ extension on _RangePreset {
     _RangePreset.last30 => 30,
     _RangePreset.last90 => 90,
   };
-}
-
-String _statusLabel(String status) {
-  switch (status) {
-    case 'PENDING':
-      return 'Pending';
-    case 'CONFIRMED':
-      return 'Confirmed';
-    case 'PROCESSING':
-      return 'Processing';
-    case 'OUT_FOR_DELIVERY':
-      return 'Out for delivery';
-    case 'DELIVERED':
-      return 'Delivered';
-    case 'CANCELLED':
-      return 'Cancelled';
-    case 'FAILED':
-      return 'Failed';
-    default:
-      return status;
-  }
 }
 
 /// Store Reports tab: the real sales dashboard (Section 50) - revenue,
@@ -137,7 +118,9 @@ class _StoreReportsScreenState extends State<StoreReportsScreen> {
       final url = await _api!.exportOrdersCsvUrl(start: start, end: end);
       openUrlInNewTab(url);
     } catch (e) {
-      Fluttertoast.showToast(msg: "Couldn't export orders.");
+      if (mounted) {
+        Fluttertoast.showToast(msg: context.trOnce('reports.exportFailed'));
+      }
     } finally {
       if (mounted) setState(() => _exporting = false);
     }
@@ -177,7 +160,7 @@ class _StoreReportsScreenState extends State<StoreReportsScreen> {
                 Expanded(
                   child: Column(
                     children: [
-                      Text('REPORTS',
+                      Text(context.tr('reports.title').toUpperCase(),
                           style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: inkFaint, letterSpacing: 0.4)),
                       Text(widget.storeName, style: AppTheme.headlineSmall.copyWith(color: ink, fontSize: 16)),
                     ],
@@ -192,7 +175,7 @@ class _StoreReportsScreenState extends State<StoreReportsScreen> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : Icon(Icons.file_download_outlined, size: 20, color: ink),
-                  tooltip: 'Export CSV',
+                  tooltip: context.tr('reports.exportCsv'),
                 ),
               ],
             ),
@@ -205,7 +188,7 @@ class _StoreReportsScreenState extends State<StoreReportsScreen> {
                 children: [
                   for (final preset in _RangePreset.values) ...[
                     ChoiceChip(
-                      label: Text(preset.label),
+                      label: Text(preset.labelFor(context)),
                       selected: _customRange == null && _range == preset,
                       onSelected: (_) => _selectRange(preset),
                       selectedColor: ColorConstant.accentSoft,
@@ -223,7 +206,7 @@ class _StoreReportsScreenState extends State<StoreReportsScreen> {
                     avatar: Icon(Icons.calendar_month_outlined,
                         size: 15, color: _customRange != null ? ColorConstant.accent : inkFaint),
                     label: Text(_customRange == null
-                        ? 'Custom range'
+                        ? context.tr('reports.customRange')
                         : '${_customRange!.start.toString().substring(0, 10)} → '
                             '${_customRange!.end.toString().substring(0, 10)}'),
                     selected: _customRange != null,
@@ -258,9 +241,9 @@ class _StoreReportsScreenState extends State<StoreReportsScreen> {
                         Center(
                           child: Column(
                             children: [
-                              Text("Couldn't load reports.", style: TextStyle(color: inkFaint)),
+                              Text(context.tr('reports.loadFailed'), style: TextStyle(color: inkFaint)),
                               const SizedBox(height: 12),
-                              OutlinedButton(onPressed: _reload, child: const Text('Retry')),
+                              OutlinedButton(onPressed: _reload, child: Text(context.tr('common.retry'))),
                             ],
                           ),
                         ),
@@ -276,7 +259,7 @@ class _StoreReportsScreenState extends State<StoreReportsScreen> {
                         children: [
                           Expanded(
                             child: _KpiCard(
-                              label: 'Revenue',
+                              label: context.tr('reports.revenue'),
                               value: '${dashboard.summary.revenue.toStringAsFixed(2)} $currency',
                               surface: surface,
                               line: line,
@@ -287,7 +270,7 @@ class _StoreReportsScreenState extends State<StoreReportsScreen> {
                           const SizedBox(width: 10),
                           Expanded(
                             child: _KpiCard(
-                              label: 'Orders',
+                              label: context.tr('reports.ordersKpi'),
                               value: '${dashboard.summary.orderCount}',
                               surface: surface,
                               line: line,
@@ -302,7 +285,7 @@ class _StoreReportsScreenState extends State<StoreReportsScreen> {
                         children: [
                           Expanded(
                             child: _KpiCard(
-                              label: 'Customers',
+                              label: context.tr('reports.customers'),
                               value: '${dashboard.distinctCustomers}',
                               surface: surface,
                               line: line,
@@ -313,7 +296,7 @@ class _StoreReportsScreenState extends State<StoreReportsScreen> {
                           const SizedBox(width: 10),
                           Expanded(
                             child: _KpiCard(
-                              label: 'Discounts given',
+                              label: context.tr('reports.discountsGiven'),
                               value: '${dashboard.summary.discountTotal.toStringAsFixed(2)} $currency',
                               surface: surface,
                               line: line,
@@ -324,17 +307,17 @@ class _StoreReportsScreenState extends State<StoreReportsScreen> {
                         ],
                       ),
                       const SizedBox(height: 22),
-                      Text('In-store sales (POS)',
+                      Text(context.tr('reports.inStoreSales'),
                           style: AppTheme.headlineSmall.copyWith(color: ink, fontSize: 16)),
                       const SizedBox(height: 4),
-                      Text('Walk-in orders rung up on the Create Order screen.',
+                      Text(context.tr('reports.inStoreSalesSub'),
                           style: TextStyle(fontSize: 12, color: inkFaint)),
                       const SizedBox(height: 12),
                       Row(
                         children: [
                           Expanded(
                             child: _KpiCard(
-                              label: 'POS revenue',
+                              label: context.tr('reports.posRevenue'),
                               value:
                                   '${dashboard.pos.revenue.toStringAsFixed(2)} ${dashboard.pos.currency}',
                               surface: surface,
@@ -346,7 +329,7 @@ class _StoreReportsScreenState extends State<StoreReportsScreen> {
                           const SizedBox(width: 10),
                           Expanded(
                             child: _KpiCard(
-                              label: 'POS orders',
+                              label: context.tr('reports.posOrders'),
                               value: '${dashboard.pos.orderCount}',
                               surface: surface,
                               line: line,
@@ -361,7 +344,7 @@ class _StoreReportsScreenState extends State<StoreReportsScreen> {
                         children: [
                           Expanded(
                             child: _KpiCard(
-                              label: 'Cash pool (all-time)',
+                              label: context.tr('reports.cashPoolAllTime'),
                               value:
                                   '${dashboard.pos.cashPoolBalance.toStringAsFixed(2)} ${dashboard.pos.currency}',
                               surface: surface,
@@ -373,7 +356,7 @@ class _StoreReportsScreenState extends State<StoreReportsScreen> {
                           const SizedBox(width: 10),
                           Expanded(
                             child: _KpiCard(
-                              label: 'Voided (this range)',
+                              label: context.tr('reports.voidedThisRange'),
                               value:
                                   '${dashboard.pos.voidedCount} · ${dashboard.pos.voidedTotal.toStringAsFixed(2)} ${dashboard.pos.currency}',
                               surface: surface,
@@ -385,7 +368,7 @@ class _StoreReportsScreenState extends State<StoreReportsScreen> {
                         ],
                       ),
                       const SizedBox(height: 22),
-                      Text('Revenue', style: AppTheme.headlineSmall.copyWith(color: ink, fontSize: 16)),
+                      Text(context.tr('reports.revenue'), style: AppTheme.headlineSmall.copyWith(color: ink, fontSize: 16)),
                       const SizedBox(height: 12),
                       Container(
                         padding: const EdgeInsets.all(14),
@@ -397,10 +380,10 @@ class _StoreReportsScreenState extends State<StoreReportsScreen> {
                         child: RevenueChart(points: series, currency: currency),
                       ),
                       const SizedBox(height: 22),
-                      Text('Order status', style: AppTheme.headlineSmall.copyWith(color: ink, fontSize: 16)),
+                      Text(context.tr('reports.orderStatus'), style: AppTheme.headlineSmall.copyWith(color: ink, fontSize: 16)),
                       const SizedBox(height: 12),
                       if (dashboard.statusBreakdown.isEmpty)
-                        Text('No orders in this range.', style: TextStyle(color: inkFaint))
+                        Text(context.tr('reports.noOrdersRange'), style: TextStyle(color: inkFaint))
                       else
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
@@ -417,7 +400,7 @@ class _StoreReportsScreenState extends State<StoreReportsScreen> {
                                   child: Row(
                                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                     children: [
-                                      Text(_statusLabel(entry.status),
+                                      Text(statusLabel(context, entry.status),
                                           style: TextStyle(fontSize: 13.5, color: ink)),
                                       Text('${entry.orderCount}',
                                           style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: ink)),
@@ -428,10 +411,10 @@ class _StoreReportsScreenState extends State<StoreReportsScreen> {
                           ),
                         ),
                       const SizedBox(height: 22),
-                      Text('Top products', style: AppTheme.headlineSmall.copyWith(color: ink, fontSize: 16)),
+                      Text(context.tr('reports.topProducts'), style: AppTheme.headlineSmall.copyWith(color: ink, fontSize: 16)),
                       const SizedBox(height: 12),
                       if (dashboard.topProducts.isEmpty)
-                        Text('No sales in this range.', style: TextStyle(color: inkFaint))
+                        Text(context.tr('reports.noSalesRange'), style: TextStyle(color: inkFaint))
                       else
                         for (final product in dashboard.topProducts)
                           Padding(
@@ -454,7 +437,7 @@ class _StoreReportsScreenState extends State<StoreReportsScreen> {
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis),
                                         const SizedBox(height: 2),
-                                        Text('${product.unitsSold} sold',
+                                        Text('${product.unitsSold} ${context.tr('reports.sold')}',
                                             style: TextStyle(fontSize: 12, color: inkFaint)),
                                       ],
                                     ),

@@ -5,6 +5,7 @@ import 'package:mr_sales/api/pos_shift_api.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/components/custom_appbar.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
+import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/state/auth_state.dart';
 
 /// Full list of every order rung up during one POS shift, each row tappable
@@ -50,7 +51,7 @@ class _StoreShiftDetailScreenState extends State<StoreShiftDetailScreen> {
     final inkFaint = isDark ? ColorConstant.inkOnDarkSoft : ColorConstant.inkFaint;
 
     return Scaffold(
-      appBar: const CustomAppBar(title: 'Shift details'),
+      appBar: CustomAppBar(title: context.tr('shifts.shiftDetails')),
       body: RefreshIndicator(
         onRefresh: () async => _reload(),
         child: FutureBuilder<PosShiftReport>(
@@ -62,7 +63,7 @@ class _StoreShiftDetailScreenState extends State<StoreShiftDetailScreen> {
             if (snap.hasError) {
               return ListView(children: [
                 const SizedBox(height: 80),
-                Center(child: Text("Couldn't load this shift.", style: TextStyle(color: inkFaint))),
+                Center(child: Text(context.tr('shifts.couldNotLoadShift'), style: TextStyle(color: inkFaint))),
               ]);
             }
             final report = snap.data!;
@@ -78,23 +79,25 @@ class _StoreShiftDetailScreenState extends State<StoreShiftDetailScreen> {
                       children: [
                         Text(
                           s.isRunning
-                              ? 'Running — started ${_fmt(s.startedAt)}'
+                              ? '${context.tr('shifts.runningStarted')} ${_fmt(s.startedAt)}'
                               : '${_fmt(s.startedAt)} → ${_fmt(s.endedAt!)}',
                           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
                         ),
                         const SizedBox(height: 4),
-                        Text('Shift owner: ${report.employeeName ?? '—'}',
+                        Text('${context.tr('shifts.shiftOwner')}: ${report.employeeName ?? '—'}',
                             style: TextStyle(fontSize: 12.5, color: inkFaint)),
                         const SizedBox(height: 8),
                         Wrap(
                           spacing: 16,
                           runSpacing: 6,
                           children: [
-                            _stat('Total', '${s.ordersTotal}', inkFaint),
-                            _stat('Completed', '${s.ordersCompleted}', inkFaint),
-                            _stat('Cancelled', '${s.ordersVoided}', inkFaint),
-                            _stat('Gross', '${s.grossSales.toStringAsFixed(2)} ${s.currency}', inkFaint),
-                            _stat('Net', '${s.netSales.toStringAsFixed(2)} ${s.currency}', inkFaint),
+                            _stat(context.tr('shifts.total'), '${s.ordersTotal}', inkFaint),
+                            _stat(context.tr('shifts.completedLabel'), '${s.ordersCompleted}', inkFaint),
+                            _stat(context.tr('shifts.cancelledLabel'), '${s.ordersVoided}', inkFaint),
+                            _stat(context.tr('shifts.gross'),
+                                '${s.grossSales.toStringAsFixed(2)} ${s.currency}', inkFaint),
+                            _stat(context.tr('shifts.netLabel'),
+                                '${s.netSales.toStringAsFixed(2)} ${s.currency}', inkFaint),
                           ],
                         ),
                       ],
@@ -102,13 +105,13 @@ class _StoreShiftDetailScreenState extends State<StoreShiftDetailScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                Text('ORDERS IN THIS SHIFT',
+                Text(context.tr('shifts.ordersInShift'),
                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: inkFaint, letterSpacing: 0.5)),
                 const SizedBox(height: 8),
                 if (report.orders.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 40),
-                    child: Center(child: Text('No orders in this shift.', style: TextStyle(color: inkFaint))),
+                    child: Center(child: Text(context.tr('shifts.noOrdersInShift'), style: TextStyle(color: inkFaint))),
                   )
                 else
                   ...report.orders.map((o) => _orderCard(o, inkFaint)),
@@ -132,7 +135,7 @@ class _StoreShiftDetailScreenState extends State<StoreShiftDetailScreen> {
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
-        title: Text('Receipt #${o.receiptNumber ?? '—'} · ${o.total.toStringAsFixed(2)}'),
+        title: Text('${context.tr('shifts.receipt')} #${o.receiptNumber ?? '—'} · ${o.total.toStringAsFixed(2)}'),
         subtitle: Text('${o.status} · ${o.paymentMethod} · ${_fmt(o.createdAt)}'),
         trailing: const Icon(Icons.chevron_right_rounded),
         onTap: () => _openOrderDetail(o),
@@ -144,7 +147,7 @@ class _StoreShiftDetailScreenState extends State<StoreShiftDetailScreen> {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Receipt #${o.receiptNumber ?? '—'}'),
+        title: Text('${context.tr('shifts.receipt')} #${o.receiptNumber ?? '—'}'),
         content: FutureBuilder<PosReceipt>(
           future: _orderApi.receipt(o.id),
           builder: (context, snap) {
@@ -152,7 +155,7 @@ class _StoreShiftDetailScreenState extends State<StoreShiftDetailScreen> {
               return const SizedBox(height: 80, child: Center(child: CircularProgressIndicator()));
             }
             if (snap.hasError) {
-              return const Text("Couldn't load the order.");
+              return Text(context.tr('shifts.couldNotLoadOrder'));
             }
             final r = snap.data!;
             return SingleChildScrollView(
@@ -178,7 +181,7 @@ class _StoreShiftDetailScreenState extends State<StoreShiftDetailScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Subtotal'),
+                      Text(context.tr('shifts.subtotal')),
                       Text(r.subtotal.toStringAsFixed(2)),
                     ],
                   ),
@@ -186,14 +189,15 @@ class _StoreShiftDetailScreenState extends State<StoreShiftDetailScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('Discount'),
+                        Text(context.tr('shifts.discount')),
                         Text('-${r.discountTotal.toStringAsFixed(2)}'),
                       ],
                     ),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Total', style: TextStyle(fontWeight: FontWeight.w700)),
+                      Text(context.tr('shifts.total'),
+                          style: const TextStyle(fontWeight: FontWeight.w700)),
                       Text('${r.total.toStringAsFixed(2)} ${r.currency}',
                           style: const TextStyle(fontWeight: FontWeight.w700)),
                     ],
@@ -204,7 +208,7 @@ class _StoreShiftDetailScreenState extends State<StoreShiftDetailScreen> {
           },
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(context.tr('common.close'))),
         ],
       ),
     );
