@@ -343,13 +343,25 @@ class AppStrings {
     'auth.newPasswordHint': 'Please write your new password.',
     'auth.resendCode': ' resend confirmation code.',
 
-    // --- store nav / dashboard ---
+    // --- store + customer nav / dashboard ---
     'nav.chat': 'Chat',
     'nav.orders': 'Orders',
     'nav.categories': 'Categories',
     'nav.reports': 'Reports',
     'nav.settings': 'Settings',
     'nav.shop': 'Shop',
+    'nav.home': 'Home',
+    'nav.cart': 'Cart',
+    'nav.account': 'Account',
+
+    // --- intro / landing screen ---
+    'intro.headline': 'Look Good, Feel Good',
+    'intro.subtitle':
+        'Create your individual & unique style and look amazing everyday.',
+    'intro.men': 'Men',
+    'intro.women': 'Women',
+    'intro.next': 'Next',
+    'intro.skip': 'Skip',
 
     // --- store drawer (slide bar) ---
     'drawer.storeAccount': 'Store account',
@@ -785,6 +797,17 @@ class AppStrings {
     'nav.reports': 'التقارير',
     'nav.settings': 'الإعدادات',
     'nav.shop': 'المتجر',
+    'nav.home': 'الرئيسية',
+    'nav.cart': 'السلة',
+    'nav.account': 'الحساب',
+
+    // --- intro / landing screen ---
+    'intro.headline': 'أطلّ بمظهر رائع، واشعر بالثقة',
+    'intro.subtitle': 'اصنع أسلوبك الخاص والمميّز وأطلّ بمظهر رائع كل يوم.',
+    'intro.men': 'رجال',
+    'intro.women': 'نساء',
+    'intro.next': 'التالي',
+    'intro.skip': 'تخطّي',
 
     // --- store drawer (slide bar) ---
     'drawer.storeAccount': 'حساب المتجر',

@@ -3,13 +3,13 @@ import 'package:fluttertoast/fluttertoast.dart';
 import 'package:mr_sales/account_screen.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/components/custom_text_field.dart';
+import 'package:mr_sales/components/language_picker.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
 import 'package:mr_sales/help_support_screen.dart';
 import 'package:mr_sales/intro_screen.dart';
 import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/state/auth_state.dart';
 import 'package:mr_sales/state/cart_state.dart';
-import 'package:mr_sales/state/locale_notifier.dart';
 import 'package:mr_sales/state/notification_prefs.dart';
 import 'package:mr_sales/theme.dart';
 import 'package:provider/provider.dart';
@@ -51,15 +51,8 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  Future<void> _openLanguageSheet(BuildContext context) {
-    final notifier = context.read<LocaleNotifier>();
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) => _LanguageSheet(notifier: notifier),
-    );
-  }
+  Future<void> _openLanguageSheet(BuildContext context) =>
+      LanguagePickerSheet.show(context);
 
   @override
   Widget build(BuildContext context) {
@@ -260,87 +253,6 @@ class _AppearanceSheet extends StatelessWidget {
                                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: ink)),
                           ),
                           if (notifier.themeMode == option.mode)
-                            const Icon(Icons.check_circle_rounded, size: 19, color: ColorConstant.accent),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// English / العربية picker (V1.0.0.7). English is the default; choosing
-/// Arabic switches every translated string and flips the app to RTL. Same
-/// bottom-sheet shape as [_AppearanceSheet].
-class _LanguageSheet extends StatelessWidget {
-  const _LanguageSheet({required this.notifier});
-
-  final LocaleNotifier notifier;
-
-  static const _options = [
-    (code: 'en', labelKey: 'settings.languageEnglish'),
-    (code: 'ar', labelKey: 'settings.languageArabic'),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: notifier,
-      builder: (context, _) {
-        final isDark = context.theme.brightness == Brightness.dark;
-        final ink = isDark ? ColorConstant.inkOnDark : ColorConstant.ink;
-        final inkFaint = isDark ? ColorConstant.inkOnDarkSoft : ColorConstant.inkFaint;
-        final line = isDark ? ColorConstant.bgDark2 : ColorConstant.line;
-        final current = notifier.locale.languageCode;
-
-        return Container(
-          decoration: BoxDecoration(
-            color: context.theme.scaffoldBackgroundColor,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(context.tr('settings.language'),
-                  style: AppTheme.headlineSmall.copyWith(color: ink)),
-              const SizedBox(height: 4),
-              Text(context.tr('settings.chooseLanguage'),
-                  style: TextStyle(fontSize: 12.5, color: inkFaint)),
-              const SizedBox(height: 16),
-              for (final option in _options)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(14),
-                    onTap: () {
-                      notifier.setLocale(Locale(option.code));
-                      Navigator.pop(context);
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      decoration: BoxDecoration(
-                        border: Border.all(
-                          color: current == option.code ? ColorConstant.accent : line,
-                          width: current == option.code ? 1.5 : 1,
-                        ),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.translate_rounded, size: 19, color: ink),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(context.tr(option.labelKey),
-                                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: ink)),
-                          ),
-                          if (current == option.code)
                             const Icon(Icons.check_circle_rounded, size: 19, color: ColorConstant.accent),
                         ],
                       ),
