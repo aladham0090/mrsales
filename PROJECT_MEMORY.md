@@ -1,6 +1,6 @@
 # Mr.Sales — Project Memory
 
-Last updated: 2026-09-03
+Last updated: 2026-09-16
 
 Logbook of *where we are*. Technical decisions live in `ARCHITECTURE.md`,
 `SUPPLIER_INVENTORY_ARCHITECTURE.md`, and the `V1.0.0.x/` folders; full change
@@ -56,6 +56,11 @@ end-to-end re-run is still pending.
 
 ## In Progress
 
+- **VPS pull pending (2026-09-16):** commit `ad45b67` pushed to
+  `origin/master` — see "Recently Completed" below. Owner needs to pull
+  and run `alembic upgrade head` (migration `d4e8b21f6a97`, untested
+  against a live DB — Docker wasn't available on the dev laptop this
+  session) before the new features work in production.
 - **Mobile rebrand tail** (committed this session): removed the custom
   `LazaIcons` font, replaced with Material `Icons.*` across
   `drawer.dart` / `home_screen.dart` / `product_details.dart` /
@@ -63,6 +68,51 @@ end-to-end re-run is still pending.
   pubspec font block; iOS bundle id → `store.mrsales.app`.
 
 ## Recently Completed
+
+- **`ad45b67` (2026-09-16) — "Enhance" round, version 1.0.8+8.** Built
+  from `Enhance.txt` (owner's freeform feature list), backend-first then
+  UI, across two forked sessions. Backend: `Store.portfolio_notes` +
+  `business_category` (free text, agent-filterable), per-store
+  `cancellation_window_days` void/cancel enforcement, shift-required POS
+  checkout guard (409 if no RUNNING shift), SQL-backed inventory
+  in-stock/low-stock/out-of-stock report endpoints, a shared Excel/PDF
+  export utility (`app/core/report_export.py`, reportlab + openpyxl, no
+  system deps) wired across orders/inventory/purchase-order reports,
+  new `store_connector_settings` table + owner-only toggle endpoint for
+  WhatsApp/Facebook/Instagram/X/TikTok/YouTube plus an n8n-facing inbound
+  webhook contract (`POST /connectors/inbound`, secret-header auth —
+  does NOT yet route into the real chat/agent pipeline, see below), and
+  an HR module (`StoreUser` salary_basis/monthly/daily/hourly fields +
+  manual overtime + a payout endpoint that sums shift-derived overtime
+  and **actually runs payroll, zeroing manual overtime** — not a
+  preview). Migration `d4e8b21f6a97` (chains off `c1f4a90e2d73`), SQL
+  dry-run reviewed but **not applied to any database** — no Postgres
+  was available in the dev environment this session (Docker Desktop
+  wasn't running and starting it was later declined by the owner mid
+  local-run attempt). Mobile: matching UI for all of the above (new
+  Connectors screen, new HR screen, tappable stock-list drill-downs on
+  the inventory dashboard tiles, store profile fields for portfolio/
+  category/cancellation window, dimmed POS checkout button without an
+  open shift, expanded add-product form — SKU, track-inventory toggle,
+  low-stock threshold, reorder point). Also fixed two bugs found along
+  the way: customer "return to orders" after checkout was routing to
+  the shop instead of Orders (mislabeled duplicate of "Continue
+  shopping" in `order_confirmed_screen.dart`), and discovered the
+  existing report-download mechanism only worked on Flutter web — it
+  threw `UnsupportedError` on native Android, so every download button
+  in the previously-shipped app was silently broken; replaced with a
+  real native Save-As flow via `file_picker` (already a dependency).
+  `flutter analyze` clean (only the 3 known pre-existing info
+  deprecations). Nothing built (no `.aab`), nothing applied to a DB —
+  purely source changes, committed and pushed.
+  - **Known gap, deliberately deferred:** the Connectors webhook accepts
+    inbound messages and resolves a store by `whatsapp_number`, but does
+    not yet feed them through the real sales-agent chat pipeline —
+    that pipeline assumes an authenticated `Customer` identity, which an
+    anonymous WhatsApp sender doesn't have. Needs its own design pass.
+  - **Owner's workflow note (repeated from V1.0.0.6/7):** UI work happens
+    first; `web-dist/` is rebuilt only when the owner says the feature
+    work is finished. Not done yet this round.
 
 - **Web go-live (2026-09-03, VPS session).** Pulled the `web-dist/` bundle to
   the VPS, rsynced it to `/var/www/mrsales-web`, wrote the `mrsales-web` nginx
@@ -96,6 +146,11 @@ end-to-end re-run is still pending.
 
 ## Next Steps
 
+0. **VPS (2026-09-16):** `git pull`, then `alembic upgrade head` to
+   apply `d4e8b21f6a97` — watch closely, it's untested against a real
+   DB. Then run the backend test suite if convenient. Web rebuild and
+   `.aab` rebuild are NOT ready yet (UI phase just landed; owner hasn't
+   said the feature work is finished).
 1. ~~Laptop: build the web bundle~~ **DONE** (`b89ba8c`).
 2. ~~VPS: serve the bundle, nginx vhost, TLS, `www` → apex 301~~ **DONE**
    (2026-09-03 — see "Recently Completed"; `https://mrsales.store` is live).
