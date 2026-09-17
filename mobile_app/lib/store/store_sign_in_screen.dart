@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:provider/provider.dart';
+import 'package:mr_sales/admin/admin_dashboard.dart';
 import 'package:mr_sales/components/bottom_nav_button.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/components/custom_appbar.dart';
@@ -17,6 +18,16 @@ import 'package:mr_sales/store/store_register_screen.dart';
 /// the Mr.Sales sales team (Section: founder's decision on registration),
 /// but a real login is still required to reach StoreDashboard with a real
 /// store token.
+///
+/// Also doubles as the platform admin's entry point: there is no separate
+/// admin sign-in link anywhere in the visible UI (by design - the admin
+/// account isn't something a normal user should be able to discover). If
+/// the typed email is the single hardcoded admin address, this screen
+/// tries AuthState.loginAdmin first and routes to AdminDashboard on
+/// success; any other email (or a wrong admin password) falls through to
+/// the normal store login, so a mistyped email never leaks whether the
+/// admin account exists.
+const _kAdminEmail = 'admin@mrsales.store';
 class StoreSignInScreen extends StatefulWidget {
   const StoreSignInScreen({super.key});
 
@@ -40,8 +51,29 @@ class _StoreSignInScreenState extends State<StoreSignInScreen> {
     if (!formKey.currentState!.validate()) return;
     final fallbackErr = context.trOnce('auth.couldNotSignIn');
     final auth = context.read<AuthState>();
+    final email = emailCtrl.text.trim();
+
+    if (email.toLowerCase() == _kAdminEmail) {
+      final adminOk = await auth.loginAdmin(
+        email: email,
+        password: passwordCtrl.text,
+      );
+      if (!mounted) return;
+      if (adminOk) {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (context) => const AdminDashboard()),
+          (route) => false,
+        );
+        return;
+      }
+      // Wrong admin password: fall through to a normal store-login attempt
+      // rather than showing an "admin login failed" error, so this screen
+      // never confirms or denies that admin@mrsales.store is special.
+    }
+
     final ok = await auth.loginStore(
-      email: emailCtrl.text.trim(),
+      email: email,
       password: passwordCtrl.text,
     );
     if (!mounted) return;
