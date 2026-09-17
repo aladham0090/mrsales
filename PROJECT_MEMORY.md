@@ -1,6 +1,6 @@
 # Mr.Sales — Project Memory
 
-Last updated: 2026-09-17 (platform admin command center shipped)
+Last updated: 2026-09-17 (admin login wired to the store sign-in screen)
 
 Logbook of *where we are*. Technical decisions live in `ARCHITECTURE.md`,
 `SUPPLIER_INVENTORY_ARCHITECTURE.md`, and the `V1.0.0.x/` folders; full change
@@ -81,9 +81,12 @@ end-to-end re-run is still pending.
   product photos, SQL reporting, the reporting UI, the add-employee
   salary fix, or the admin command center, all shipped after this
   build. **Rebuild before uploading to Play Console** once the owner
-  is ready to ship what's landed since. (Note: the admin panel is
-  reachable in the Flutter app itself, `/admin-login`, so it WILL ship
-  inside the next `.aab` too, just unlinked from the visible UI.)
+  is ready to ship what's landed since. (Note: the admin login is now
+  reachable through the normal store sign-in screen — typing
+  `admin@mrsales.store` with the correct password there routes to the
+  admin dashboard instead of the store dashboard, see `f529f9b` under
+  "Recently Completed" — so it ships inside the next `.aab` as part of
+  the ordinary store-login flow, not a separate hidden route anymore.)
 - **Multi-location stock (Branches/Warehouses) — explicitly deferred.**
   Owner confirmed stores DO need multi-location support eventually, but
   agreed it's a real architecture project (Product.stock_quantity is
@@ -157,13 +160,31 @@ end-to-end re-run is still pending.
     value, not reconciled payment-gateway data, since no payment
     integration exists — and Security/Audit, the first-ever cross-
     tenant query over the pre-existing `audit_log` table). New
-    `lib/admin/` — login screen + 5-tab dashboard, reachable only via
-    `/admin-login`, not linked from anywhere in the visible UI.
-    English-only by design (single internal operator). No migration
-    needed — queries + config only, no schema change.
+    `lib/admin/` — login screen + 5-tab dashboard. English-only by
+    design (single internal operator). No migration needed — queries +
+    config only, no schema change.
   - `flutter analyze` clean (3 known pre-existing infos only). No live
     Postgres this session — static verification only, same limitation
     as every round today.
+
+- **`f529f9b` (2026-09-17) — admin login now reachable from a visible
+  screen.** The original build made `/admin-login` reachable only by
+  a caller who already knew the route existed — correct for a first
+  pass, but the owner then explicitly asked for it to be reachable
+  from "the same place as stores." Changed
+  `store_sign_in_screen.dart`'s `_submit()`: if the typed email is
+  `admin@mrsales.store`, it now tries `AuthState.loginAdmin` first and
+  routes to `AdminDashboard` on success; any other email, or a wrong
+  admin password, falls through to the normal store-login call
+  unchanged — the screen never reveals whether the admin account
+  exists via its error message. No separate admin sign-in screen
+  or button was added anywhere. Confirmed safe: `AuthState._run()`
+  resets `_error` before every call (no leakage between the two
+  attempts), and the backend's `LoginThrottle` keys admin vs. store
+  login failures under separate prefixes, so this path doesn't create
+  a shared rate-limit bucket either way — verified by reading
+  `app/services/login_throttle.py` directly, not assumed.
+  `flutter analyze` clean.
 
 - **`94a5a36` (2026-09-17) — Reporting UI + add-employee salary gap fix
   (UI only, no backend changes, no version bump).** Owner asked for two
