@@ -1,6 +1,6 @@
 # Mr.Sales — Project Memory
 
-Last updated: 2026-09-17 (web-dist rebuilt for 1.0.9, .aab re-verified clean)
+Last updated: 2026-09-17 (bumped to 1.0.10+10 after 1.0.9 was uploaded with a stale asset)
 
 Logbook of *where we are*. Technical decisions live in `ARCHITECTURE.md`,
 `SUPPLIER_INVENTORY_ARCHITECTURE.md`, and the `V1.0.0.x/` folders; full change
@@ -114,6 +114,40 @@ end-to-end re-run is still pending.
   1.0.9/9. **VPS still needs**: `git pull` + the `rsync -a --delete
   web-dist/ /var/www/mrsales-web/` step from `web-dist/README.md` —
   the live site is still serving 1.0.7 until that happens.
+- **IMPORTANT: the owner already uploaded versionCode 9 to Play
+  Console before the stale-asset issue above was caught and fixed.**
+  Since Play Console can't be told to swap out an uploaded bundle,
+  versionCode 9 is permanently on record there with the
+  `LazaIcons.ttf` leftover baked in (almost certainly harmless in
+  practice — it's an unreferenced, untree-shaken asset, not a code
+  path — but not what was intended to ship). Superseded by
+  versionCode 10 (`2eb28b3`, see below) — the owner has NOT yet
+  uploaded 10 as of this entry. **Lesson reinforced**: always rebuild
+  after any prior upload the owner made from a build this session
+  flagged as even possibly stale, rather than reusing an old
+  artifact — versionCodes are one-way on Play Console, there is no
+  "replace" for an already-uploaded one.
+- **`2eb28b3` (2026-09-17) — bumped to 1.0.10+10, both `.aab` and
+  `web-dist/` rebuilt from a genuinely clean state.** `flutter clean`
+  initially failed to remove `build/` (a lingering Gradle daemon held
+  file locks) — fixed by `gradlew --stop` first, then clean succeeded
+  fully (confirmed `build/` directory gone before rebuilding, not
+  just trusting the clean command's own exit message). Both artifacts
+  rebuilt from scratch and verified before committing: `.aab` (62.2
+  MB, path unchanged) has no stray assets and `jar verified.`;
+  `web-dist/` has 60 files pre-strip (matches the known-clean
+  baseline), version.json reads 1.0.10/10, and `main.dart.js` is
+  **byte-identical** to the 1.0.9 web build (correct and expected —
+  no Dart source changed between these two versions, only the
+  pubspec version number) — only `flutter_bootstrap.js` (an embedded
+  build-id hash that changes every build regardless of source) and
+  `version.json` actually differ in the committed diff. **VPS needs**:
+  `git pull` + the `web-dist/README.md` rsync step to bring the live
+  site to 1.0.10 (it was still on 1.0.7 before this round's
+  `e787f11`, so this is the second web rebuild the VPS needs to pull
+  since Sep 9). **Owner still needs to upload versionCode 10 to Play
+  Console** — this entry is the "ready to upload" build, not yet
+  uploaded as of this entry.
 - **Multi-location stock (Branches/Warehouses) — explicitly deferred.**
   Owner confirmed stores DO need multi-location support eventually, but
   agreed it's a real architecture project (Product.stock_quantity is
