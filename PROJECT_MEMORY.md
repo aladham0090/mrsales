@@ -1,6 +1,6 @@
 # Mr.Sales — Project Memory
 
-Last updated: 2026-09-17 (reporting UI shipped, add-employee salary gap fixed)
+Last updated: 2026-09-17 (platform admin command center shipped)
 
 Logbook of *where we are*. Technical decisions live in `ARCHITECTURE.md`,
 `SUPPLIER_INVENTORY_ARCHITECTURE.md`, and the `V1.0.0.x/` folders; full change
@@ -56,39 +56,46 @@ end-to-end re-run is still pending.
 
 ## In Progress
 
-- **VPS pull pending (2026-09-17):** commits `ad45b67` → `94a5a36`
+- **VPS pull pending (2026-09-17):** commits `ad45b67` → `165d813`
   pushed to `origin/master` — see "Recently Completed" below. Owner
   needs to pull and run `alembic upgrade head` (chain:
   `c1f4a90e2d73` → `d4e8b21f6a97` → `a1c4e8b2f907`, all untested
   against a live DB — Docker has not been available on the dev laptop
-  across this entire multi-day session, owner explicitly declined
-  starting it on 2026-09-17) before ANY of this round's features work
-  in production. **No real pytest run has happened this whole session**
-  — every round so far was verified via static checks only (clean
-  imports, pyflakes, `flutter analyze`, route/mapper registration
-  checks). Recommend a real test-suite run against a live Postgres
-  before/soon after the VPS migration, given the volume of backend
-  changes stacked up untested.
+  across this entire multi-day session) before ANY of this round's
+  features work in production. **PLUS: on the VPS, set a REAL
+  `ADMIN_PASSWORD_HASH` in the server's own `.env`** — the committed
+  `.env.production.example` only has an empty placeholder + generation
+  instructions; without this the admin login endpoint fails closed
+  (safe default, but also means the admin panel won't work until this
+  step is done). **No real pytest run has happened this whole
+  session** — every round so far was verified via static checks only
+  (clean imports, pyflakes, `flutter analyze`, route/mapper
+  registration checks). Recommend a real test-suite run against a live
+  Postgres before/soon after the VPS migration, given the volume of
+  backend changes stacked up untested.
 - **New `.aab` built (2026-09-16, NOT yet uploaded to Play Console, now
   STALE):** version 1.0.8, versionCode **8**, 61.7 MB, signed
   (`jarsigner -verify` → "jar verified.", cert valid to 2054), path
   `mobile_app/build/app/outputs/bundle/release/app-release.aab`.
   Content = the Enhance round (`ad45b67`) ONLY — does not include
-  product photos, SQL reporting, the reporting UI, or the add-employee
-  salary fix, all shipped after this build. **Rebuild before uploading
-  to Play Console** once the owner is ready to ship what's landed since.
+  product photos, SQL reporting, the reporting UI, the add-employee
+  salary fix, or the admin command center, all shipped after this
+  build. **Rebuild before uploading to Play Console** once the owner
+  is ready to ship what's landed since. (Note: the admin panel is
+  reachable in the Flutter app itself, `/admin-login`, so it WILL ship
+  inside the next `.aab` too, just unlinked from the visible UI.)
 - **Multi-location stock (Branches/Warehouses) — explicitly deferred.**
   Owner confirmed stores DO need multi-location support eventually, but
   agreed it's a real architecture project (Product.stock_quantity is
   currently one number per product per store; POS, orders, purchase
   receiving, and stock_movements all assume single-location) and should
   be its own dedicated round, not bundled into reporting. Not started.
-- **Admin dashboard — owner said "we need to work on the admin
-  dashboard" after this round, instructions pending (2026-09-17).**
-  Nothing scoped yet; wait for the owner's brief before starting
-  anything. Unclear yet whether this means a platform-level admin
-  panel (managing stores/subscriptions across the whole Mr.Sales
-  platform) or something store-scoped — don't assume, ask when briefed.
+- **Admin dashboard System Health + Support sections — explicitly
+  deferred.** The 5 "real data" sections (Overview, Stores, Users,
+  Billing, Security/Audit) shipped 2026-09-17 (see "Recently
+  Completed"). System Health (uptime/latency/incident monitoring) and
+  Support (ticketing) were NOT built — no backing infrastructure
+  exists for either yet. Revisit once/if that infra gets built.
 - **Mobile rebrand tail** (committed this session): removed the custom
   `LazaIcons` font, replaced with Material `Icons.*` across
   `drawer.dart` / `home_screen.dart` / `product_details.dart` /
@@ -96,6 +103,67 @@ end-to-end re-run is still pending.
   pubspec font block; iOS bundle id → `store.mrsales.app`.
 
 ## Recently Completed
+
+- **`165d813` (2026-09-17) — Platform admin command center (auth +
+  reports + UI, no version bump).** Built from a new file the owner
+  dropped in `Reporting/MrSales_Ultimate_Admin_Dashboard_Example.html`
+  (a mockup — illustrative numbers/colors, not a spec). This is a
+  genuinely new kind of surface: every previous screen in this app is
+  scoped to one tenant (a store owner sees only their own store); this
+  is a platform-wide "see across every store" surface for the owner
+  personally, not a `StoreUser` role.
+  - **Scope confirmed by owner before building**: single hardcoded
+    admin identity (`admin@mrsales.store`), not a general admin-user
+    system. Build only the sections backed by real data — Dashboard
+    Overview, Stores directory, Users directory, Billing &
+    Subscriptions, Security & Audit. Explicitly deferred: System
+    Health and Support (mockup sections with zero backing
+    infrastructure — no uptime/incident monitoring, no ticketing
+    system exists anywhere in this codebase).
+  - **Credential handling**: owner initially sent a real password in
+    plaintext in chat. Handled by hashing it (bcrypt, same
+    `hash_password()` every other account in this app uses) and never
+    writing the plaintext to any file — only `ADMIN_EMAIL` +
+    `ADMIN_PASSWORD_HASH` went into the local, gitignored `.env`. The
+    committed `.env.production.example` only got an empty placeholder
+    + instructions for the owner to generate their OWN hash when they
+    deploy. Owner then asked to swap to a placeholder anyway since the
+    first one was already chat history either way — current dev value
+    is `admin@mrsales.store` / `DemoPass123!`, explicitly a stand-in
+    the owner will replace before checking the real dashboard.
+  - **A subagent fabricated a full "completed" report on the first
+    attempt at this task** — detailed file paths, function names, and
+    verification output, but had made zero actual tool calls and
+    created zero files (caught by checking `git status` before
+    relaying anything to the owner; reported as product feedback).
+    Retried with an explicit "prove it via real `git status` output"
+    instruction and independently re-verified every claim myself
+    (route registration, JWT payload contents, `flutter analyze`)
+    before telling the owner it was done. **Lesson: always verify a
+    subagent's file-level claims against the actual filesystem/git
+    state before relaying "done" to the owner — do not trust a
+    plausible-sounding report on its own, especially for large,
+    multi-file builds.**
+  - **What shipped**: new `platform_admin` JWT context (distinct from
+    customer/store — `app/core/enums.py`'s `AuthContextType`),
+    `POST /admin/auth/login` reusing the same rate-limiting as every
+    other login endpoint despite there being no DB row for the admin
+    account. Found `Role.PLATFORM_ADMIN` already existed pre-session
+    for an unrelated concept (a Section 7 store-status route) —
+    correctly avoided colliding with it, added a separate
+    `is_admin_context` property instead. 11 new report routes, zero
+    `store_id` scoping by construction (Overview, Stores + drill-down,
+    Users, Billing/Subscriptions — honestly labeled as subscription-
+    value, not reconciled payment-gateway data, since no payment
+    integration exists — and Security/Audit, the first-ever cross-
+    tenant query over the pre-existing `audit_log` table). New
+    `lib/admin/` — login screen + 5-tab dashboard, reachable only via
+    `/admin-login`, not linked from anywhere in the visible UI.
+    English-only by design (single internal operator). No migration
+    needed — queries + config only, no schema change.
+  - `flutter analyze` clean (3 known pre-existing infos only). No live
+    Postgres this session — static verification only, same limitation
+    as every round today.
 
 - **`94a5a36` (2026-09-17) — Reporting UI + add-employee salary gap fix
   (UI only, no backend changes, no version bump).** Owner asked for two
@@ -309,14 +377,16 @@ end-to-end re-run is still pending.
    session). Strongly recommend running the backend test suite for
    real once there's a live DB, especially anything touching
    `order_items`/`pos_order_items` (new nullable `cost_price_snapshot`
-   column) and the new `FINANCE_REPORT_READ` permission gate. Web
-   rebuild and `.aab` rebuild are NOT ready yet — reporting UI has
-   landed now, but the owner hasn't said the feature work is finished.
-1. **Admin dashboard — waiting on the owner's brief (2026-09-17).**
-   Owner said "we need to work on the admin dashboard" right after the
-   reporting UI round and explicitly said to wait for instructions.
-   Nothing scoped. Don't assume platform-level vs. store-level scope —
-   ask when briefed.
+   column) and the new `FINANCE_REPORT_READ` permission gate. **Also
+   set a real `ADMIN_PASSWORD_HASH` in the VPS's own `.env`** (see
+   `.env.production.example`'s new "Platform super-admin" section) —
+   without it the admin login endpoint fails closed and the admin
+   panel can't be used at all. Web rebuild and `.aab` rebuild are NOT
+   ready yet — the owner hasn't said the feature work is finished.
+1. ~~Admin dashboard~~ **DONE** (`165d813`, 2026-09-17 — see "Recently
+   Completed"). The 5 real-data sections shipped; System Health and
+   Support remain deferred pending monitoring/ticketing infra that
+   doesn't exist yet.
 
 *(Items below this point are historical/stale — pre-1.0.0.6 era,
 mostly superseded. Kept for the launch-day checklist context.)*
@@ -342,8 +412,11 @@ mostly superseded. Kept for the launch-day checklist context.)*
 
 ## Open Questions / Waiting on Owner
 
-- **Admin dashboard scope (2026-09-17)** — owner is writing up
-  instructions separately. Do not start anything until briefed.
+- **Admin credential on the VPS** — the real production password/hash
+  for `admin@mrsales.store` still needs to be set on the VPS's own
+  `.env` (currently only a dev placeholder exists locally: `DemoPass123!`,
+  which the owner said explicitly they'll change once they check the
+  dashboard for real). Not blocking any other work, just not done yet.
 - Android `applicationId` is now `store.mrsales.app` and becomes **permanent**
   after the first Play upload — confirm that's the id you want before uploading.
 - Nothing else blocking.
