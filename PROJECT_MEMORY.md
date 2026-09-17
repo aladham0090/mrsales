@@ -1,6 +1,6 @@
 # Mr.Sales — Project Memory
 
-Last updated: 2026-09-17 (1.0.9+9 .aab built, ready for the owner to upload)
+Last updated: 2026-09-17 (web-dist rebuilt for 1.0.9, .aab re-verified clean)
 
 Logbook of *where we are*. Technical decisions live in `ARCHITECTURE.md`,
 `SUPPLIER_INVENTORY_ARCHITECTURE.md`, and the `V1.0.0.x/` folders; full change
@@ -73,11 +73,19 @@ end-to-end re-run is still pending.
   registration checks). Recommend a real test-suite run against a live
   Postgres before/soon after the VPS migration, given the volume of
   backend changes stacked up untested.
-- **New `.aab` built (2026-09-17), owner uploading to Play Console:**
-  version **1.0.9**, versionCode **9**, 62.2 MB, signed with the
-  upload key (`jarsigner -verify` → "jar verified.", cert valid to
-  2054), path `mobile_app/build/app/outputs/bundle/release/app-release.aab`.
-  Version bump committed as `d11425a`. Content = everything through
+- **`.aab` built + rebuilt clean (2026-09-17), owner uploading to Play
+  Console:** version **1.0.9**, versionCode **9**, path
+  `mobile_app/build/app/outputs/bundle/release/app-release.aab`.
+  Version bump committed as `d11425a`. **First build (62.2 MB,
+  01:13) had a stale leftover asset** — `LazaIcons.ttf`, a font
+  deleted from source back in the V1.0.0.6 rebrand, present only
+  because of Flutter's incremental build cache, not the real source.
+  Caught by the owner asking "does the .aab really have the latest
+  version" and checking the actual zip contents rather than trusting
+  the earlier report. **Rebuilt via `flutter clean` + fresh `pub get`
+  + `flutter build appbundle`** (62.2 MB, 03:10) — confirmed no stray
+  assets this time, `jar verified.` (upload key, cert valid to 2054).
+  This second build is the one to trust. Content = everything through
   `f529f9b` — product photos, SQL reporting + its UI, the
   add-employee salary fix, and the admin command center (reachable by
   signing into the normal store screen with `admin@mrsales.store`).
@@ -85,7 +93,27 @@ end-to-end re-run is still pending.
   `alembic upgrade head` for the full migration chain — still
   untested against any live DB across this entire session; (2) VPS
   needs a real `ADMIN_PASSWORD_HASH` set in its own `.env` or admin
-  login fails closed even though it's in this build.
+  login fails closed even though it's in this build. **Lesson: after
+  a long `flutter clean`-free build session, a rebuild's file
+  listing is worth spot-checking against current source (e.g. grep
+  the zip for a deleted asset's filename) before calling a build
+  "verified" — a successful `jarsigner -verify` only proves the
+  signature is valid, not that the bundled assets are current.**
+- **`e787f11` (2026-09-17) — web-dist rebuilt for 1.0.9, first web
+  rebuild since 1.0.7 (Sep 9).** The owner pointed out that most
+  stores log in through the web app, not native Android — so the
+  admin-login-via-store-screen change (and everything else since
+  1.0.7: product photos, SQL reporting, the reporting UI, the
+  add-employee fix) had been live on Android only, not on
+  `https://mrsales.store`, until this rebuild. Built with
+  `flutter build web --release`, verified complete before committing
+  (55 tracked files after stripping `.symbols` + `.last_build_id`,
+  matches the known-clean ~60-file baseline minus those strips — not
+  the truncated ~24-file failure mode noted from a past session).
+  `main.dart.js` grew 4.30 MB → 4.48 MB, `version.json` now reads
+  1.0.9/9. **VPS still needs**: `git pull` + the `rsync -a --delete
+  web-dist/ /var/www/mrsales-web/` step from `web-dist/README.md` —
+  the live site is still serving 1.0.7 until that happens.
 - **Multi-location stock (Branches/Warehouses) — explicitly deferred.**
   Owner confirmed stores DO need multi-location support eventually, but
   agreed it's a real architecture project (Product.stock_quantity is
