@@ -22,6 +22,11 @@ class AuthContextType(StrEnum):
 
     CUSTOMER = "customer"
     STORE_USER = "store_user"
+    # Admin dashboard round: the single hardcoded platform-operator identity
+    # (settings.admin_email / admin_password_hash) — not a `store_users` row,
+    # carries no customer_id/store_id, and is never reachable through the
+    # customer/store login endpoints.
+    PLATFORM_ADMIN = "platform_admin"
 
 
 class TokenType(StrEnum):

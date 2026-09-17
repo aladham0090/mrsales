@@ -5,7 +5,7 @@ import 'package:mr_sales/api/auth_api.dart';
 import 'package:mr_sales/api/auth_storage.dart';
 import 'package:mr_sales/api/entitlements_api.dart';
 
-enum AuthStatus { unknown, signedOut, customer, store }
+enum AuthStatus { unknown, signedOut, customer, store, admin }
 
 /// App-wide session state, following the same ChangeNotifier + Provider
 /// pattern as ThemeNotifier (theme.dart). Owns the ApiClient/AuthApi
@@ -67,9 +67,15 @@ class AuthState extends ChangeNotifier {
     if (context == AuthContext.customer) {
       _customerFirstName = displayName;
       _status = AuthStatus.customer;
-    } else {
+    } else if (context == AuthContext.storeUser) {
       _storeName = displayName;
       _status = AuthStatus.store;
+    } else {
+      // Admin has no refresh token, so a session that has expired since
+      // the app was last open cannot silently restore - the first admin
+      // request 401s and onSessionExpired already routes back to signed
+      // out, same as any other expired session.
+      _status = AuthStatus.admin;
     }
     notifyListeners();
     if (_status == AuthStatus.store) {
@@ -201,6 +207,22 @@ class AuthState extends ChangeNotifier {
     _storeName = result.storeName;
     _status = AuthStatus.store;
     await refreshStoreEntitlements();
+  });
+
+  /// Signs in as the single hardcoded platform admin. Not reachable from
+  /// any normal sign-in screen - only a caller that already knows the
+  /// dedicated admin route gets here. No refresh token: see
+  /// AuthStorage.saveSession.
+  Future<bool> loginAdmin({
+    required String email,
+    required String password,
+  }) => _run(() async {
+    final result = await authApi.loginAdmin(email: email, password: password);
+    await _storage.saveSession(
+      accessToken: result.accessToken,
+      context: AuthContext.admin,
+    );
+    _status = AuthStatus.admin;
   });
 
   /// Changes the current account's password. Returns true on success;

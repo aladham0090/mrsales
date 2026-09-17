@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from app.api.v1 import (
+    admin_routes,
     auth_routes,
     business_report_routes,
     campaign_routes,
@@ -32,6 +33,7 @@ from app.api.v1 import (
 )
 
 api_router = APIRouter()
+api_router.include_router(admin_routes.router)
 api_router.include_router(auth_routes.router)
 api_router.include_router(business_report_routes.router)
 api_router.include_router(business_report_routes.expense_router)

@@ -40,6 +40,13 @@ class Settings(BaseSettings):
     # Never lower this outside automated tests.
     bcrypt_rounds: int = 12
 
+    # Platform super-admin (single hardcoded identity, not a StoreUser role).
+    # Powers the internal-only admin command center — never exposed to
+    # customers or store owners. The hash is generated with hash_password()
+    # at the deployment's configured BCRYPT_ROUNDS; there is no signup flow.
+    admin_email: str = "admin@mrsales.store"
+    admin_password_hash: str = ""
+
     # Business rules
     max_discount_percentage: Decimal = Decimal("70")
     default_currency: str = "EGP"

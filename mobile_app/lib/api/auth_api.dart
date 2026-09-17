@@ -75,6 +75,20 @@ class StoreAuthResult {
   final String role;
 }
 
+/// Result of a successful admin login - mirrors AdminTokenResponse
+/// (app/schemas/admin.py). Flat, not wrapped in tokens/identity like the
+/// other two: there is no refresh token and no store/customer identity to
+/// report, just the single hardcoded admin account.
+class AdminAuthResult {
+  AdminAuthResult({required this.accessToken});
+
+  factory AdminAuthResult.fromJson(Map<String, dynamic> json) {
+    return AdminAuthResult(accessToken: json['access_token'] as String);
+  }
+
+  final String accessToken;
+}
+
 /// Wraps the two identity-context auth flows (Section 6/19). There is
 /// deliberately no combined "login" call - callers pick customer or store.
 class AuthApi {
@@ -181,6 +195,20 @@ class AuthApi {
       authorized: false,
     );
     return StoreAuthResult.fromJson(data as Map<String, dynamic>);
+  }
+
+  /// Logs in as the single hardcoded platform admin. Not linked from any
+  /// normal sign-in screen (Section: admin dashboard round).
+  Future<AdminAuthResult> loginAdmin({
+    required String email,
+    required String password,
+  }) async {
+    final data = await _client.post(
+      '/admin/auth/login',
+      body: {'email': email, 'password': password},
+      authorized: false,
+    );
+    return AdminAuthResult.fromJson(data as Map<String, dynamic>);
   }
 
   Future<void> logout({String? refreshToken}) async {

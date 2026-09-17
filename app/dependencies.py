@@ -256,6 +256,23 @@ def require_permission_allow_query_token(
     return _dependency
 
 
+async def require_admin(auth: CurrentAuth) -> AuthContext:
+    """Admin dashboard round: gate for the single hardcoded super-admin
+    identity. Rejects a customer or store_user token even if presented —
+    `is_admin_context` checks `context_type`, never `role`, so this cannot be
+    satisfied by any `store_users` row (see `AuthContext.is_platform_admin`
+    for that separate, pre-existing Section-7 concept)."""
+    if not auth.is_admin_context:
+        raise ForbiddenException(
+            "This endpoint requires the platform admin session",
+            error_code="ADMIN_CONTEXT_REQUIRED",
+        )
+    return auth
+
+
+AdminAuth = Annotated[AuthContext, Depends(require_admin)]
+
+
 def require_platform_admin() -> Callable[..., Awaitable[AuthContext]]:
     async def _dependency(auth: StoreAuth) -> AuthContext:
         if not auth.is_platform_admin:

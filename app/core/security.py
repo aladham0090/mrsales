@@ -104,7 +104,20 @@ class AuthContext:
 
     @property
     def is_platform_admin(self) -> bool:
+        """A store_user whose role is PLATFORM_ADMIN (Section 7) — e.g. for
+        `POST /stores/{id}/status`. Distinct from `is_admin_context`, which
+        is the separate hardcoded super-admin identity from the admin
+        dashboard round; the two concepts happen to share the word "admin"
+        but are not the same mechanism and are not interchangeable."""
         return self.role is Role.PLATFORM_ADMIN
+
+    @property
+    def is_admin_context(self) -> bool:
+        """The single hardcoded platform-operator identity (admin dashboard
+        round) — settings.admin_email, no store_id/customer_id, never a
+        `store_users` row. See `is_platform_admin` for the pre-existing,
+        different Section-7 concept this is not to be confused with."""
+        return self.context_type is AuthContextType.PLATFORM_ADMIN
 
     def has_permission(self, permission: Permission) -> bool:
         return permission in self.permissions
@@ -172,6 +185,31 @@ def create_access_token(
         payload["sid"] = str(store_id)
     if store_user_id is not None:
         payload["suid"] = str(store_user_id)
+    return _encode(payload)
+
+
+def create_admin_access_token() -> str:
+    """The single hardcoded platform-admin identity's token.
+
+    No refresh token: one operator re-authenticating occasionally does not
+    justify building refresh-rotation for a one-account system. `sub` is a
+    fixed nil UUID rather than a real users.id — there is no admin row in
+    the database (Section: admin dashboard round)."""
+    issued_at = _now()
+    payload: dict[str, Any] = {
+        "sub": str(uuid.UUID(int=0)),
+        "ctx": AuthContextType.PLATFORM_ADMIN.value,
+        "role": Role.PLATFORM_ADMIN.value,
+        "typ": TokenType.ACCESS.value,
+        "vfd": True,
+        "jti": uuid.uuid4().hex,
+        "iat": int(issued_at.timestamp()),
+        "exp": int(
+            (
+                issued_at + timedelta(minutes=settings.jwt_access_token_expire_minutes)
+            ).timestamp()
+        ),
+    }
     return _encode(payload)
 
 
