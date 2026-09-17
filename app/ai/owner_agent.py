@@ -87,5 +87,39 @@ class OwnerAgent:
         return messages
 
 
+_PREVIEW_ROW_LIMIT = 5
+_PREVIEW_COLUMN_LIMIT = 5
+
+
 def _serialize_result(ok: bool, data: dict) -> str:
-    return json.dumps({"ok": ok, **data}, default=str)
+    """Enhance.txt item 6: a report the assistant fetches can be large (the
+    new stock-filter lists in particular). Rather than spend tokens quoting
+    hundreds of rows back to the LLM, any list-shaped field is capped to its
+    first 5 entries — each capped to its first 5 fields, if it's a row of
+    columns — with a note that the full report is available as a download.
+    The AI never recomputes these numbers (`app/schemas/report.py`), so
+    truncating what it *sees* cannot make it invent what it does not."""
+    return json.dumps({"ok": ok, **_truncate_for_preview(data)}, default=str)
+
+
+def _truncate_for_preview(data: dict) -> dict:
+    truncated = dict(data)
+    for key, value in data.items():
+        if isinstance(value, list) and len(value) > _PREVIEW_ROW_LIMIT:
+            preview = [_truncate_row(row) for row in value[:_PREVIEW_ROW_LIMIT]]
+            truncated[key] = preview
+            truncated[f"{key}_truncated"] = True
+            truncated[f"{key}_total_count"] = len(value)
+            truncated[f"{key}_note"] = (
+                f"Showing the first {_PREVIEW_ROW_LIMIT} of {len(value)} rows. "
+                "Tell the customer/owner the full report can be downloaded "
+                "(Excel or PDF) from the matching report screen for the rest."
+            )
+    return truncated
+
+
+def _truncate_row(row: object) -> object:
+    if isinstance(row, dict) and len(row) > _PREVIEW_COLUMN_LIMIT:
+        keys = list(row.keys())[:_PREVIEW_COLUMN_LIMIT]
+        return {k: row[k] for k in keys}
+    return row

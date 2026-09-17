@@ -15,6 +15,8 @@ class StoreFeature {
   static const purchaseOrders = 'purchase_orders';
   static const staff = 'staff';
   static const posOrders = 'pos_orders';
+  static const connectors = 'connectors';
+  static const hr = 'hr';
 }
 
 /// The store's subscription tier and the set of drawer features it unlocks.

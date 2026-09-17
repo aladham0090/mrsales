@@ -21,6 +21,7 @@ from pydantic import Field
 
 from app.ai.tools.base import ToolArgs, ToolResult
 from app.ai.tools.owner_base import OwnerToolContext
+from app.core.enums import StockFilter
 from app.core.exceptions import ProductNotFoundException, SupplierNotFoundException
 from app.repositories.product_repository import ProductRepository
 from app.repositories.supplier_repository import SupplierRepository
@@ -233,6 +234,44 @@ class GetInventoryStatusTool(OwnerTool):
                     "needs_reorder": entry.needs_reorder,
                 }
                 for entry in dashboard.attention_products
+            ],
+        )
+
+
+class GetStockListArgs(ToolArgs):
+    stock_filter: StockFilter = Field(
+        description=(
+            "Which product list to fetch: IN_STOCK, LOW_STOCK, or "
+            "OUT_OF_STOCK."
+        )
+    )
+
+
+class GetStockListTool(OwnerTool):
+    name = "get_stock_list"
+    description = (
+        "Get the actual product list behind one stock status — every "
+        "product that is in stock, low on stock, or out of stock. Use this "
+        "when the owner wants to see WHICH products, not just a count "
+        "(for that, use get_inventory_status instead)."
+    )
+    args_model = GetStockListArgs
+
+    async def run(self, ctx: OwnerToolContext, args: ToolArgs) -> ToolResult:
+        assert isinstance(args, GetStockListArgs)
+        result = await InventoryReportService(ctx.session).stock_by_filter(
+            ctx.auth, args.stock_filter, limit=200
+        )
+        return ToolResult.success(
+            stock_filter=args.stock_filter.value,
+            total=result.total,
+            products=[
+                {
+                    "product_name": entry.product_name,
+                    "sku": entry.sku,
+                    "stock_quantity": str(entry.stock_quantity),
+                }
+                for entry in result.items
             ],
         )
 

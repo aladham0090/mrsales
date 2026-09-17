@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Sequence
+from datetime import datetime
 
 from sqlalchemy import func, select
 
@@ -43,6 +44,25 @@ class PosShiftRepository(TenantRepository[PosShift]):
             stmt = stmt.where(PosShift.employee_user_id == employee_user_id)
         stmt = (
             stmt.order_by(PosShift.started_at.desc()).limit(limit).offset(offset)
+        )
+        return await self._all(stmt)
+
+    async def ended_shifts_in_window(
+        self,
+        store_id: uuid.UUID,
+        employee_user_id: uuid.UUID,
+        *,
+        start: datetime,
+        end: datetime,
+    ) -> Sequence[PosShift]:
+        """Closed shifts for one employee whose `started_at` falls in
+        `[start, end)` — the raw hours HrService sums for overtime."""
+        stmt = select(PosShift).where(
+            PosShift.store_id == store_id,
+            PosShift.employee_user_id == employee_user_id,
+            PosShift.status == ShiftStatus.ENDED,
+            PosShift.started_at >= start,
+            PosShift.started_at < end,
         )
         return await self._all(stmt)
 

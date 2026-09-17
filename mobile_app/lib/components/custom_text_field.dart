@@ -11,6 +11,7 @@ class CustomTextField extends StatefulWidget {
     this.validator,
     this.obscureText = false,
     this.keyboardType,
+    this.maxLines = 1,
   });
 
   final String labelText;
@@ -23,6 +24,7 @@ class CustomTextField extends StatefulWidget {
   /// sign-in / sign-up screens.
   final bool obscureText;
   final TextInputType? keyboardType;
+  final int maxLines;
 
   @override
   State<CustomTextField> createState() => _CustomTextFieldState();
@@ -38,6 +40,7 @@ class _CustomTextFieldState extends State<CustomTextField> {
       validator: widget.validator,
       obscureText: _obscured,
       keyboardType: widget.keyboardType,
+      maxLines: widget.obscureText ? 1 : widget.maxLines,
       textInputAction: widget.textInputAction ?? TextInputAction.next,
       style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
       // Never auto-capitalise a password; keep word-capitalisation for the

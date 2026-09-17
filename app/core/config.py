@@ -45,6 +45,16 @@ class Settings(BaseSettings):
     default_currency: str = "EGP"
     chat_session_inactivity_minutes: int = 30
 
+    # HR (V1.0.0.7 round 2, Enhance.txt item 8). Used only to convert between
+    # monthly/daily/hourly when an owner enters just one of the three — never
+    # to compute what someone is actually owed for a real calendar period,
+    # which HrService does from the salary basis directly.
+    hr_working_days_per_month: Decimal = Decimal("30")
+    hr_standard_hours_per_shift: Decimal = Decimal("8")
+    # A shift beyond this many hours counts the excess as overtime.
+    hr_overtime_threshold_hours: Decimal = Decimal("8")
+    hr_overtime_multiplier: Decimal = Decimal("1.5")
+
     # LLM
     llm_provider: str = "mock"
     llm_api_key: str | None = None
@@ -75,6 +85,13 @@ class Settings(BaseSettings):
     whatsapp_api_key: str | None = None
     whatsapp_from_number: str | None = None
     storage_url: str | None = None
+
+    # V1.0.0.7 round 2 (Enhance.txt item 7): shared secret the owner's n8n
+    # workflow presents (as `X-Connector-Webhook-Secret`) when it calls
+    # `POST /connectors/inbound`. Unset means the route is disabled — an
+    # inbound webhook accepting unauthenticated writes by default would let
+    # anyone forge messages "from" a store's connector.
+    connector_webhook_secret: str | None = None
 
     cors_allow_origins: str = "http://localhost:3000"
     max_request_body_bytes: int = 2 * 1024 * 1024

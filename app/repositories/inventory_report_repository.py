@@ -13,7 +13,12 @@ from datetime import date, datetime
 
 from sqlalchemy import Row, and_, func, or_, select
 
-from app.core.enums import OrderStatus, PurchaseOrderStatus, StockMovementReason
+from app.core.enums import (
+    OrderStatus,
+    PurchaseOrderStatus,
+    StockFilter,
+    StockMovementReason,
+)
 from app.models.order import Order
 from app.models.order_item import OrderItem
 from app.models.product import Product
@@ -137,6 +142,66 @@ class InventoryReportRepository(BaseRepository[Product]):
             .limit(limit)
         )
         return await self._all(stmt)
+
+    @staticmethod
+    def _stock_filter_clause(stock_filter: StockFilter):
+        """Same predicates as `stock_summary`'s per-bucket counts (Section:
+        keep the tile's number and the tile's list in exact agreement)."""
+        if stock_filter is StockFilter.OUT_OF_STOCK:
+            return Product.stock_quantity <= 0
+        if stock_filter is StockFilter.LOW_STOCK:
+            return and_(
+                Product.low_stock_threshold.is_not(None),
+                Product.stock_quantity <= Product.low_stock_threshold,
+                Product.stock_quantity > 0,
+            )
+        # IN_STOCK: tracked, has quantity, not currently flagged low.
+        return and_(
+            Product.stock_quantity > 0,
+            or_(
+                Product.low_stock_threshold.is_(None),
+                Product.stock_quantity > Product.low_stock_threshold,
+            ),
+        )
+
+    async def product_stock_by_filter(
+        self,
+        store_id: uuid.UUID,
+        stock_filter: StockFilter,
+        *,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> Sequence[Product]:
+        """The list behind one inventory dashboard tile (units in stock / low
+        stock / out of stock) — item 5's "tap the tile, see the products"."""
+        stmt = (
+            select(Product)
+            .where(
+                Product.store_id == store_id,
+                Product.deleted_at.is_(None),
+                Product.track_inventory.is_(True),
+                self._stock_filter_clause(stock_filter),
+            )
+            .order_by(Product.stock_quantity.asc(), Product.name.asc())
+            .limit(limit)
+            .offset(offset)
+        )
+        return await self._all(stmt)
+
+    async def count_product_stock_by_filter(
+        self, store_id: uuid.UUID, stock_filter: StockFilter
+    ) -> int:
+        stmt = (
+            select(func.count(Product.id))
+            .where(
+                Product.store_id == store_id,
+                Product.deleted_at.is_(None),
+                Product.track_inventory.is_(True),
+                self._stock_filter_clause(stock_filter),
+            )
+        )
+        result = await self._session.execute(stmt)
+        return int(result.scalar_one() or 0)
 
     async def units_sold_for_product(
         self,

@@ -33,6 +33,8 @@ class StoreFeature(StrEnum):
     PURCHASE_ORDERS = "purchase_orders"
     STAFF = "staff"
     POS_ORDERS = "pos_orders"
+    CONNECTORS = "connectors"
+    HR = "hr"
 
 
 # Visible on the FREE tier (owner decision, 2026-08-31). Store profile stays

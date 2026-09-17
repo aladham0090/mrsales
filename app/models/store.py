@@ -3,10 +3,20 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Index, String, Text
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    Enum,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+)
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -30,6 +40,26 @@ class Store(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # V1.0.0.7 round 2: free-text business category ("electronics", "clothing",
+    # ...), set by the store owner. Lets the sales agent's SQL tools filter
+    # `WHERE business_category = ...` instead of scanning every store, and
+    # keeps the LLM from spending tokens re-deriving what kind of store this
+    # is on every turn. Deliberately free text, not an enum: the owner picks
+    # their own wording rather than being boxed into a fixed platform list.
+    business_category: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    # Free-text portfolio the sales agent reads before selling on this store's
+    # behalf: what it stocks/does, and — just as importantly — what it does
+    # NOT do (the owner's own example: an electronics store that repairs
+    # devices but not RAM/CPUs). Unbounded prose, not a structured field, so
+    # the owner can describe genuine nuance the schema cannot anticipate.
+    portfolio_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # V1.0.0.7 round 2: how many days after an order/POS sale is placed the
+    # store and the customer may still cancel/void it. NULL = no time limit
+    # (the pre-existing behaviour — every store keeps working exactly as
+    # before until an owner opts into a window).
+    cancellation_window_days: Mapped[int | None] = mapped_column(
+        Integer, nullable=True
+    )
     owner_name: Mapped[str] = mapped_column(String(200), nullable=False)
     owner_user_id: Mapped[uuid.UUID] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
@@ -72,9 +102,22 @@ class Store(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         Index("ix_stores_owner_user_id", "owner_user_id"),
         Index("ix_stores_status", "status"),
         Index("ix_stores_is_active", "is_active"),
+        Index("ix_stores_business_category", "business_category"),
+        CheckConstraint(
+            "cancellation_window_days IS NULL OR cancellation_window_days > 0",
+            name="ck_stores_cancellation_window_positive",
+        ),
     )
 
     @property
     def can_transact(self) -> bool:
         """Section 48: only an ACTIVE store accepts new orders."""
         return self.is_active and self.status is StoreStatus.ACTIVE
+
+    def is_within_cancellation_window(self, placed_at: datetime) -> bool:
+        """True when an order/sale placed at `placed_at` may still be
+        cancelled or voided. No configured window means no time limit."""
+        if self.cancellation_window_days is None:
+            return True
+        deadline = placed_at + timedelta(days=self.cancellation_window_days)
+        return datetime.now(timezone.utc) <= deadline

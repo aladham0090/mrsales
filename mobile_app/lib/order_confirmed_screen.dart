@@ -4,8 +4,18 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:mr_sales/api/order_api.dart';
 import 'package:mr_sales/components/bottom_nav_button.dart';
 import 'package:mr_sales/components/custom_appbar.dart';
+import 'package:mr_sales/dashboard.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
 import 'package:mr_sales/l10n/app_strings.dart';
+
+/// Bottom-nav index of the customer Orders tab in [Dashboard]'s PageView
+/// (Chat, Shop, Orders, Settings).
+const _ordersTabIndex = 2;
+
+void _goToOrders(BuildContext context) {
+  dashboardTabRequest.value = _ordersTabIndex;
+  Navigator.popUntil(context, (route) => route.isFirst);
+}
 
 class OrderConfirmedScreen extends StatelessWidget {
   const OrderConfirmedScreen({super.key, required this.order});
@@ -58,7 +68,7 @@ class OrderConfirmedScreen extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 20.0),
                   child: InkWell(
                     borderRadius: const BorderRadius.all(Radius.circular(10.0)),
-                    onTap: () => Navigator.popUntil(context, (route) => route.isFirst),
+                    onTap: () => _goToOrders(context),
                     child: Ink(
                       width: double.infinity,
                       height: 50,

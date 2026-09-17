@@ -15,6 +15,10 @@ class StoreOwnedProduct {
     required this.unitQuantity,
     required this.unitName,
     required this.isActive,
+    required this.stockQuantity,
+    required this.lowStockThreshold,
+    required this.reorderPoint,
+    required this.trackInventory,
   });
 
   factory StoreOwnedProduct.fromJson(Map<String, dynamic> json) => StoreOwnedProduct(
@@ -29,6 +33,16 @@ class StoreOwnedProduct {
     unitQuantity: double.parse(json['unit_quantity'].toString()),
     unitName: json['unit_name'] as String,
     isActive: json['is_active'] as bool,
+    stockQuantity: json['stock_quantity'] == null
+        ? null
+        : double.parse(json['stock_quantity'].toString()),
+    lowStockThreshold: json['low_stock_threshold'] == null
+        ? null
+        : double.parse(json['low_stock_threshold'].toString()),
+    reorderPoint: json['reorder_point'] == null
+        ? null
+        : double.parse(json['reorder_point'].toString()),
+    trackInventory: json['track_inventory'] as bool? ?? true,
   );
 
   final String id;
@@ -42,6 +56,10 @@ class StoreOwnedProduct {
   final double unitQuantity;
   final String unitName;
   final bool isActive;
+  final double? stockQuantity;
+  final double? lowStockThreshold;
+  final double? reorderPoint;
+  final bool trackInventory;
 
   String get formattedPrice => '${price.toStringAsFixed(2)} $currency';
 }
@@ -82,22 +100,30 @@ class StoreProductApi {
   Future<StoreOwnedProduct> create({
     required String name,
     String? description,
+    String? sku,
     required double price,
     String currency = 'EGP',
     double unitQuantity = 1,
     String unitName = 'piece',
     String? categoryId,
+    double? lowStockThreshold,
+    double? reorderPoint,
+    bool trackInventory = true,
   }) async {
     final data = await _client.post(
       '/products',
       body: {
         'name': name,
         if (description != null && description.isNotEmpty) 'description': description,
+        if (sku != null && sku.isNotEmpty) 'sku': sku,
         'price': price,
         'currency': currency,
         'unit_quantity': unitQuantity,
         'unit_name': unitName,
         if (categoryId != null) 'category_id': categoryId,
+        if (lowStockThreshold != null) 'low_stock_threshold': lowStockThreshold,
+        if (reorderPoint != null) 'reorder_point': reorderPoint,
+        'track_inventory': trackInventory,
       },
     );
     return StoreOwnedProduct.fromJson(data as Map<String, dynamic>);
@@ -110,20 +136,28 @@ class StoreProductApi {
     String productId, {
     String? name,
     String? description,
+    String? sku,
     double? price,
     bool? isActive,
     String? categoryId,
     bool clearCategory = false,
+    double? lowStockThreshold,
+    double? reorderPoint,
+    bool? trackInventory,
   }) async {
     final data = await _client.patch(
       '/products/$productId',
       body: {
         if (name != null) 'name': name,
         if (description != null) 'description': description,
+        if (sku != null) 'sku': sku,
         if (price != null) 'price': price,
         if (isActive != null) 'is_active': isActive,
         if (clearCategory) 'category_id': null
         else if (categoryId != null) 'category_id': categoryId,
+        if (lowStockThreshold != null) 'low_stock_threshold': lowStockThreshold,
+        if (reorderPoint != null) 'reorder_point': reorderPoint,
+        if (trackInventory != null) 'track_inventory': trackInventory,
       },
     );
     return StoreOwnedProduct.fromJson(data as Map<String, dynamic>);

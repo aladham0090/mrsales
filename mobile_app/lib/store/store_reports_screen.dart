@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:fluttertoast/fluttertoast.dart';
 import 'package:provider/provider.dart';
 import 'package:mr_sales/api/report_api.dart';
 import 'package:mr_sales/components/colors.dart';
+import 'package:mr_sales/components/report_export_sheet.dart';
 import 'package:mr_sales/components/revenue_chart.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
 import 'package:mr_sales/l10n/app_strings.dart';
-import 'package:mr_sales/platform/open_url.dart';
 import 'package:mr_sales/state/auth_state.dart';
 import 'package:mr_sales/store/store_orders_screen.dart' show statusLabel;
 import 'package:mr_sales/theme.dart';
@@ -50,7 +49,6 @@ class _StoreReportsScreenState extends State<StoreReportsScreen> {
   _RangePreset _range = _RangePreset.last30;
   DateTimeRange? _customRange;
   Future<(SalesDashboard, List<RevenuePoint>)>? _future;
-  bool _exporting = false;
 
   @override
   void didChangeDependencies() {
@@ -112,18 +110,17 @@ class _StoreReportsScreenState extends State<StoreReportsScreen> {
   }
 
   Future<void> _export() async {
-    setState(() => _exporting = true);
-    try {
-      final (start, end) = _window();
-      final url = await _api!.exportOrdersCsvUrl(start: start, end: end);
-      openUrlInNewTab(url);
-    } catch (e) {
-      if (mounted) {
-        Fluttertoast.showToast(msg: context.trOnce('reports.exportFailed'));
-      }
-    } finally {
-      if (mounted) setState(() => _exporting = false);
-    }
+    final (start, end) = _window();
+    await showReportDownloadSheet(
+      context,
+      client: context.read<AuthState>().client,
+      path: '/reports/export/orders',
+      filenameStem: 'orders',
+      query: {
+        'start': start.toIso8601String(),
+        'end': end.toIso8601String(),
+      },
+    );
   }
 
   @override
@@ -167,15 +164,9 @@ class _StoreReportsScreenState extends State<StoreReportsScreen> {
                   ),
                 ),
                 IconButton(
-                  onPressed: _exporting ? null : _export,
-                  icon: _exporting
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Icon(Icons.file_download_outlined, size: 20, color: ink),
-                  tooltip: context.tr('reports.exportCsv'),
+                  onPressed: _export,
+                  icon: Icon(Icons.file_download_outlined, size: 20, color: ink),
+                  tooltip: context.tr('reports.downloadReport'),
                 ),
               ],
             ),

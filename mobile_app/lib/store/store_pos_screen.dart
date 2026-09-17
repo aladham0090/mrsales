@@ -425,7 +425,7 @@ class _StorePosScreenState extends State<StorePosScreen> {
             onQty: _setQty,
             onDigit: _keyDigit,
             onBackspace: _keyBackspace,
-            onCheckout: _cart.isEmpty ? null : _goToPayment,
+            onCheckout: (_cart.isEmpty || _shift?.isRunning != true) ? null : _goToPayment,
             onClearCart: _clearCart,
             onPlusMinus: _keyPlusMinus,
           );

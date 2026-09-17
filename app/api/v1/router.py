@@ -9,9 +9,11 @@ from app.api.v1 import (
     campaign_routes,
     category_routes,
     chat_routes,
+    connector_routes,
     customer_routes,
     delivery_routes,
     discount_routes,
+    hr_routes,
     inventory_routes,
     location_routes,
     order_dispatch_routes,
@@ -33,9 +35,11 @@ api_router.include_router(auth_routes.router)
 api_router.include_router(campaign_routes.router)
 api_router.include_router(category_routes.router)
 api_router.include_router(chat_routes.router)
+api_router.include_router(connector_routes.router)
 api_router.include_router(customer_routes.router)
 api_router.include_router(delivery_routes.router)
 api_router.include_router(discount_routes.router)
+api_router.include_router(hr_routes.router)
 api_router.include_router(inventory_routes.router)
 api_router.include_router(location_routes.router)
 api_router.include_router(order_dispatch_routes.router)

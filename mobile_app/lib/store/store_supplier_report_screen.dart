@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:fluttertoast/fluttertoast.dart';
 import 'package:provider/provider.dart';
 import 'package:mr_sales/api/inventory_report_api.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/components/custom_appbar.dart';
+import 'package:mr_sales/components/report_export_sheet.dart';
 import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
-import 'package:mr_sales/platform/open_url.dart';
 import 'package:mr_sales/state/auth_state.dart';
 import 'package:mr_sales/theme.dart';
 
@@ -39,7 +38,6 @@ class StoreSupplierReportScreen extends StatefulWidget {
 class _StoreSupplierReportScreenState extends State<StoreSupplierReportScreen> {
   InventoryReportApi? _api;
   Future<SupplierSpend>? _future;
-  bool _exporting = false;
 
   @override
   void didChangeDependencies() {
@@ -56,16 +54,12 @@ class _StoreSupplierReportScreenState extends State<StoreSupplierReportScreen> {
     return future;
   }
 
-  Future<void> _export() async {
-    setState(() => _exporting = true);
-    try {
-      openUrlInNewTab(await _api!.exportPurchaseOrdersCsvUrl());
-    } catch (e) {
-      Fluttertoast.showToast(msg: "Couldn't export purchase orders.");
-    } finally {
-      if (mounted) setState(() => _exporting = false);
-    }
-  }
+  Future<void> _export() => showReportDownloadSheet(
+        context,
+        client: context.read<AuthState>().client,
+        path: '/reports/export/purchase-orders',
+        filenameStem: 'purchase-orders',
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -81,15 +75,9 @@ class _StoreSupplierReportScreenState extends State<StoreSupplierReportScreen> {
         title: context.tr('suppliers.report'),
         actions: [
           IconButton(
-            onPressed: _exporting ? null : _export,
-            icon: _exporting
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Icon(Icons.file_download_outlined, size: 20, color: ink),
-            tooltip: 'Export CSV',
+            onPressed: _export,
+            icon: Icon(Icons.file_download_outlined, size: 20, color: ink),
+            tooltip: context.tr('reports.downloadReport'),
           ),
         ],
       ),

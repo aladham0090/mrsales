@@ -16,7 +16,7 @@ from decimal import Decimal
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.enums import OrderStatus
+from app.core.enums import OrderStatus, StockFilter
 from app.core.exceptions import ProductNotFoundException
 from app.core.security import AuthContext
 from app.models.product import Product
@@ -28,6 +28,7 @@ from app.schemas.inventory_report import (
     InventorySummaryResponse,
     MovementTotalEntry,
     ProductStockEntry,
+    ProductStockListResponse,
     ProductUnitsSoldResponse,
     StockMovementEntry,
     StockMovementHistoryResponse,
@@ -69,6 +70,31 @@ class InventoryReportService:
                 currency=settings.default_currency,
             ),
             attention_products=[self._stock_entry(p) for p in attention],
+        )
+
+    async def stock_by_filter(
+        self,
+        auth: AuthContext,
+        stock_filter: StockFilter,
+        *,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> ProductStockListResponse:
+        """Item 5: the report behind tapping "units in stock" / "low stock" /
+        "out of stock" on the inventory dashboard — no stock-value figure
+        here, only the product list, per the owner's spec."""
+        store_id = auth.require_store_id()
+        rows = await self._reports.product_stock_by_filter(
+            store_id, stock_filter, limit=limit, offset=offset
+        )
+        total = await self._reports.count_product_stock_by_filter(
+            store_id, stock_filter
+        )
+        return ProductStockListResponse(
+            items=[self._stock_entry(p) for p in rows],
+            total=total,
+            limit=limit,
+            offset=offset,
         )
 
     async def units_sold_for_product(
@@ -132,29 +158,29 @@ class InventoryReportService:
             movements=[StockMovementEntry.model_validate(m) for m in movements],
         )
 
-    async def export_inventory_csv(self, auth: AuthContext) -> str:
-        """Current stock, one row per product. Built in-memory while the
-        request's session is open, matching `export_orders_csv`."""
+    _INVENTORY_EXPORT_HEADERS = (
+        "product_id",
+        "product_name",
+        "sku",
+        "stock_quantity",
+        "low_stock_threshold",
+        "reorder_point",
+        "track_inventory",
+        "is_out_of_stock",
+        "is_low_stock",
+        "needs_reorder",
+    )
+
+    async def export_inventory_rows(
+        self, auth: AuthContext
+    ) -> tuple[tuple[str, ...], list[list]]:
+        """Header row + current stock, one row per product, for any export
+        format."""
         store_id = auth.require_store_id()
-        buffer = io.StringIO()
-        writer = csv.writer(buffer)
-        writer.writerow(
-            [
-                "product_id",
-                "product_name",
-                "sku",
-                "stock_quantity",
-                "low_stock_threshold",
-                "reorder_point",
-                "track_inventory",
-                "is_out_of_stock",
-                "is_low_stock",
-                "needs_reorder",
-            ]
-        )
+        rows: list[list] = []
         for product in await self._reports.product_stock_rows(store_id):
             entry = self._stock_entry(product)
-            writer.writerow(
+            rows.append(
                 [
                     str(entry.product_id),
                     entry.product_name,
@@ -170,6 +196,51 @@ class InventoryReportService:
                     entry.needs_reorder,
                 ]
             )
+        return self._INVENTORY_EXPORT_HEADERS, rows
+
+    async def export_stock_by_filter_rows(
+        self, auth: AuthContext, stock_filter: StockFilter
+    ) -> tuple[tuple[str, ...], list[list]]:
+        """Header row + every product matching one stock filter, unpaged —
+        the full report behind a dashboard tile's download button."""
+        store_id = auth.require_store_id()
+        rows: list[list] = []
+        for product in await self._reports.product_stock_by_filter(
+            store_id, stock_filter, limit=10_000, offset=0
+        ):
+            entry = self._stock_entry(product)
+            rows.append(
+                [
+                    str(entry.product_id),
+                    entry.product_name,
+                    entry.sku or "",
+                    entry.stock_quantity,
+                    entry.low_stock_threshold
+                    if entry.low_stock_threshold is not None
+                    else "",
+                    entry.reorder_point if entry.reorder_point is not None else "",
+                ]
+            )
+        return (
+            (
+                "product_id",
+                "product_name",
+                "sku",
+                "stock_quantity",
+                "low_stock_threshold",
+                "reorder_point",
+            ),
+            rows,
+        )
+
+    async def export_inventory_csv(self, auth: AuthContext) -> str:
+        """Current stock, one row per product. Built in-memory while the
+        request's session is open, matching `export_orders_csv`."""
+        headers, rows = await self.export_inventory_rows(auth)
+        buffer = io.StringIO()
+        writer = csv.writer(buffer)
+        writer.writerow(headers)
+        writer.writerows(rows)
         return buffer.getvalue()
 
     @staticmethod

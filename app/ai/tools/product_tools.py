@@ -92,18 +92,43 @@ class GetProductDetailsTool(Tool):
 
 class ListStoresArgs(ToolArgs):
     limit: int = Field(default=20, ge=1, le=50)
+    business_category: str | None = Field(
+        default=None,
+        max_length=100,
+        description=(
+            "Optional business category to filter by (e.g. 'electronics', "
+            "'clothing'), as the customer said it. Filtered in SQL, not by "
+            "scanning every store — prefer this over listing everything when "
+            "the customer names a kind of store or product."
+        ),
+    )
 
 
 class ListStoresTool(Tool):
     name = "list_stores"
-    description = "List active stores on the platform."
+    description = (
+        "List active stores on the platform, optionally filtered to one "
+        "business category. Each store includes its portfolio notes, which "
+        "describe what it does and does not sell/do — read those before "
+        "recommending a store for something specific."
+    )
     args_model = ListStoresArgs
 
     async def run(self, ctx: ToolContext, args: ToolArgs) -> ToolResult:
         assert isinstance(args, ListStoresArgs)
-        stores = await StoreService(ctx.session).list_public(limit=args.limit)
+        stores = await StoreService(ctx.session).list_public(
+            limit=args.limit, business_category=args.business_category
+        )
         return ToolResult.success(
-            stores=[{"id": str(s.id), "name": s.name} for s in stores]
+            stores=[
+                {
+                    "id": str(s.id),
+                    "name": s.name,
+                    "business_category": s.business_category,
+                    "portfolio_notes": s.portfolio_notes,
+                }
+                for s in stores
+            ]
         )
 
 

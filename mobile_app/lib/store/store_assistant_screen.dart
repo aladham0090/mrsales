@@ -6,6 +6,7 @@ import 'package:mr_sales/components/custom_appbar.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
 import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/state/auth_state.dart';
+import 'package:mr_sales/store/store_inventory_report_screen.dart';
 import 'package:provider/provider.dart';
 
 /// The store owner's assistant: ask questions about the store's own sales,
@@ -137,6 +138,26 @@ class _StoreAssistantScreenState extends State<StoreAssistantScreen> {
         child: Column(
           children: [
             Expanded(child: _buildBody(surface, line, ink, inkFaint)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 6),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const StoreInventoryReportScreen()),
+                  ),
+                  icon: const Icon(Icons.file_download_outlined, size: 15),
+                  label: Text(context.tr('assistant.fullReports'), style: const TextStyle(fontSize: 12)),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    foregroundColor: ColorConstant.accent,
+                  ),
+                ),
+              ),
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 6, 18, 12),
               child: Column(

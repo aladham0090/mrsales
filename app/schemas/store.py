@@ -21,6 +21,9 @@ class StoreUpdateRequest(_StrictModel):
     email: EmailStr | None = None
     phone: str | None = Field(default=None, min_length=5, max_length=32)
     whatsapp_number: str | None = Field(default=None, min_length=5, max_length=32)
+    business_category: str | None = Field(default=None, max_length=100)
+    portfolio_notes: str | None = Field(default=None, max_length=4000)
+    cancellation_window_days: int | None = Field(default=None, gt=0, le=3650)
 
 
 class StoreStatusChangeRequest(_StrictModel):
@@ -44,6 +47,9 @@ class StoreResponse(BaseModel):
     email: str | None
     phone: str | None
     whatsapp_number: str | None
+    business_category: str | None
+    portfolio_notes: str | None
+    cancellation_window_days: int | None
     status: StoreStatus
     is_active: bool
     is_verified: bool
@@ -60,6 +66,8 @@ class PublicStoreResponse(BaseModel):
     id: uuid.UUID
     name: str
     description: str | None
+    business_category: str | None
+    portfolio_notes: str | None
     is_verified: bool
 
 

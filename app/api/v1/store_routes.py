@@ -59,8 +59,11 @@ async def list_public_stores(
     service: StoreServiceDep,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
+    business_category: Annotated[str | None, Query(max_length=100)] = None,
 ) -> dict:
-    stores = await service.list_public(limit=limit, offset=offset)
+    stores = await service.list_public(
+        limit=limit, offset=offset, business_category=business_category
+    )
     return ok([PublicStoreResponse.model_validate(s) for s in stores])
 
 

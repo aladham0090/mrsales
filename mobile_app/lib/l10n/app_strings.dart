@@ -63,6 +63,12 @@ class AppStrings {
     'reports.loadFailed': 'Couldn\'t load reports.',
     'reports.exportCsv': 'Export CSV',
     'reports.exportFailed': 'Couldn\'t export orders.',
+    'reports.downloadReport': 'Download report',
+    'reports.chooseFormat': 'Choose a format to download.',
+    'reports.formatExcel': 'Excel (.xlsx)',
+    'reports.formatPdf': 'PDF',
+    'reports.downloading': 'Preparing your download...',
+    'reports.downloaded': 'Report saved',
     'reports.days7': '7 days',
     'reports.days30': '30 days',
     'reports.days90': '90 days',
@@ -210,6 +216,7 @@ class AppStrings {
     // --- assistant ---
     'assistant.title': 'Assistant',
     'assistant.newConversation': 'Start a new conversation',
+    'assistant.fullReports': 'Open full reports',
     'assistant.askAboutStore': 'Ask about your store...',
     'assistant.emptyHint':
         'Ask about your sales, stock, or suppliers.\nEvery figure comes straight from your own reports.',
@@ -226,6 +233,10 @@ class AppStrings {
     'inventory.lowStock': 'Low stock',
     'inventory.inStock': 'In stock',
     'inventory.adjust': 'Adjust',
+    'inventory.unitsInStock': 'Units in stock',
+    'inventory.outOfStock': 'Out of stock',
+    'inventory.noProductsInFilter': 'No products match this filter.',
+    'inventory.productCount': '{n} product(s)',
 
     // --- suppliers ---
     'suppliers.title': 'Suppliers',
@@ -277,6 +288,19 @@ class AppStrings {
     'storeProfile.statusSuspended': 'Suspended',
     'storeProfile.statusDeactivated': 'Deactivated',
     'storeProfile.statusPending': 'Pending verification',
+    'storeProfile.businessCategory': 'Business category',
+    'storeProfile.businessCategoryHint':
+        'E.g. Electronics, Clothing, Grocery — helps the AI find your store faster.',
+    'storeProfile.portfolio': 'Store portfolio',
+    'storeProfile.portfolioHint':
+        'Describe what you sell and what you can/can\'t do, in your own words. '
+        'The AI assistant uses this to sell on your behalf.',
+    'storeProfile.cancellationWindow': 'Cancellation window (days)',
+    'storeProfile.cancellationWindowHint':
+        'How many days after an order is placed it can still be cancelled or '
+        'voided. Leave blank for no limit.',
+    'storeProfile.wholeDays': 'Whole days',
+    'storeProfile.wholeDaysRange': '1-3650',
 
     // --- store placeholder (coming soon) ---
     'placeholder.comingSoon': 'Coming soon',
@@ -511,11 +535,13 @@ class AppStrings {
     'drawer.discounts': 'Discounts',
     'drawer.subscription': 'Subscription',
     'drawer.campaigns': 'Campaigns',
+    'drawer.connectors': 'Connectors',
     'drawer.assistant': 'Assistant',
     'drawer.inventory': 'Inventory',
     'drawer.suppliers': 'Suppliers',
     'drawer.purchaseOrders': 'Purchase orders',
     'drawer.staffRoles': 'Staff & roles',
+    'drawer.hr': 'HR',
     'drawer.storeProfile': 'Store profile',
 
     // --- settings ---
@@ -580,6 +606,12 @@ class AppStrings {
     'products.noProductsInCategory':
         'No products in this category yet. Tap + to add one.',
     'products.loadFailed': 'Couldn\'t load products.',
+    'products.skuOptional': 'SKU (optional)',
+    'products.trackInventory': 'Track inventory',
+    'products.trackInventoryHint':
+        'Off for made-to-order items — stock checks are skipped.',
+    'products.lowStockThreshold': 'Low stock alert at',
+    'products.reorderPoint': 'Reorder point',
 
     // --- create order (POS) ---
     'pos.createOrder': 'Create order',
@@ -592,6 +624,69 @@ class AppStrings {
     'pos.noOpenShift': 'No open shift',
     'pos.tapProductToAdd': 'Tap a product to add it',
     'pos.noProducts': 'No products',
+
+    // --- connectors ---
+    'connectors.title': 'Connectors',
+    'connectors.subtitle':
+        'Switch a channel on to let your AI assistant handle messages that '
+        'arrive there on your behalf.',
+    'connectors.loadFailed': 'Couldn\'t load connector settings.',
+    'connectors.updateFailed': 'Couldn\'t update that connector.',
+    'connectors.whatsapp': 'WhatsApp',
+    'connectors.facebook': 'Facebook',
+    'connectors.instagram': 'Instagram',
+    'connectors.x': 'X (Twitter)',
+    'connectors.tiktok': 'TikTok',
+    'connectors.youtube': 'YouTube',
+    'connectors.whatsappHint':
+        'Messages to your store\'s WhatsApp number will be answered by your '
+        'AI assistant once your workflow is connected.',
+
+    // --- HR ---
+    'hr.title': 'HR',
+    'hr.loadFailed': 'Couldn\'t load your team.',
+    'hr.none': 'No team members yet.',
+    'hr.noMatch': 'No employees match your search.',
+    'hr.searchEmployee': 'Search by email',
+    'hr.noSalarySet': 'No salary set',
+    'hr.monthly': 'Monthly',
+    'hr.daily': 'Daily',
+    'hr.hourly': 'Hourly',
+    'hr.salarySection': 'Salary',
+    'hr.salaryBasis': 'Pay basis',
+    'hr.amount': 'Amount',
+    'hr.saveSalary': 'Save salary',
+    'hr.saving': 'Saving...',
+    'hr.salarySaved': 'Salary updated',
+    'hr.salarySaveFailed': 'Couldn\'t update the salary.',
+    'hr.invalidAmount': 'Enter an amount greater than 0',
+    'hr.overtimeSection': 'Manual overtime',
+    'hr.overtimeHint': 'Pending manual overtime for the next payout: {n}h',
+    'hr.manualHoursForPeriod': 'Hours to add',
+    'hr.invalidHours': 'Enter a valid number of hours',
+    'hr.overtimeSaved': 'Overtime recorded',
+    'hr.overtimeSaveFailed': 'Couldn\'t record overtime.',
+    'hr.payoutSection': 'Run payout',
+    'hr.payoutHint':
+        'Computes base pay plus overtime for the period. This is a real '
+        'payroll action: it resets this employee\'s pending manual overtime '
+        'to 0 once run, so only run it once per pay period.',
+    'hr.selectPeriod': 'Select a pay period',
+    'hr.runPayout': 'Run payout',
+    'hr.computing': 'Computing...',
+    'hr.setSalaryFirst': 'Set a salary before running payout.',
+    'hr.payoutFailed': 'Couldn\'t compute the payout.',
+    'hr.confirmPayoutTitle': 'Run payout?',
+    'hr.confirmPayoutBody':
+        'This pays out base pay plus overtime for the selected period and '
+        'resets this employee\'s pending manual overtime hours to 0. This '
+        'cannot be undone.',
+    'hr.payoutResultTitle': 'Payout',
+    'hr.basePay': 'Base pay',
+    'hr.shiftOvertimeHours': 'Shift overtime (hours)',
+    'hr.manualOvertimeHours': 'Manual overtime (hours)',
+    'hr.overtimePay': 'Overtime pay',
+    'hr.totalPay': 'Total pay',
   };
 
   static const Map<String, String> _ar = {
@@ -642,6 +737,12 @@ class AppStrings {
     'reports.loadFailed': 'تعذّر تحميل التقارير.',
     'reports.exportCsv': 'تصدير CSV',
     'reports.exportFailed': 'تعذّر تصدير الطلبات.',
+    'reports.downloadReport': 'تنزيل التقرير',
+    'reports.chooseFormat': 'اختر صيغة التنزيل.',
+    'reports.formatExcel': 'إكسل (.xlsx)',
+    'reports.formatPdf': 'PDF',
+    'reports.downloading': 'جارٍ تجهيز التنزيل...',
+    'reports.downloaded': 'تم حفظ التقرير',
     'reports.days7': '7 أيام',
     'reports.days30': '30 يومًا',
     'reports.days90': '90 يومًا',
@@ -789,6 +890,7 @@ class AppStrings {
     // --- assistant ---
     'assistant.title': 'المساعد',
     'assistant.newConversation': 'بدء محادثة جديدة',
+    'assistant.fullReports': 'فتح التقارير الكاملة',
     'assistant.askAboutStore': 'اسأل عن متجرك...',
     'assistant.emptyHint':
         'اسأل عن مبيعاتك أو مخزونك أو مورديك.\nكل رقم يأتي مباشرة من تقاريرك.',
@@ -805,6 +907,10 @@ class AppStrings {
     'inventory.lowStock': 'مخزون منخفض',
     'inventory.inStock': 'متوفر',
     'inventory.adjust': 'تعديل',
+    'inventory.unitsInStock': 'الوحدات المتوفرة',
+    'inventory.outOfStock': 'نفد المخزون',
+    'inventory.noProductsInFilter': 'لا توجد منتجات مطابقة لهذا الفلتر.',
+    'inventory.productCount': '{n} منتج',
 
     // --- suppliers ---
     'suppliers.title': 'الموردون',
@@ -856,6 +962,19 @@ class AppStrings {
     'storeProfile.statusSuspended': 'موقوف',
     'storeProfile.statusDeactivated': 'مُعطّل',
     'storeProfile.statusPending': 'قيد التوثيق',
+    'storeProfile.businessCategory': 'فئة النشاط التجاري',
+    'storeProfile.businessCategoryHint':
+        'مثال: إلكترونيات، ملابس، بقالة — يساعد الذكاء الاصطناعي على إيجاد متجرك بسرعة أكبر.',
+    'storeProfile.portfolio': 'ملف أعمال المتجر',
+    'storeProfile.portfolioHint':
+        'صف ما تبيعه وما يمكنك/لا يمكنك فعله بكلماتك الخاصة. يستخدم مساعد الذكاء '
+        'الاصطناعي هذا للبيع نيابة عنك.',
+    'storeProfile.cancellationWindow': 'مهلة الإلغاء (أيام)',
+    'storeProfile.cancellationWindowHint':
+        'عدد الأيام بعد إنشاء الطلب التي لا يزال يمكن خلالها إلغاؤه أو إبطاله. '
+        'اتركه فارغًا لعدم وجود حد.',
+    'storeProfile.wholeDays': 'أيام كاملة',
+    'storeProfile.wholeDaysRange': '1-3650',
 
     // --- store placeholder (coming soon) ---
     'placeholder.comingSoon': 'قريبًا',
@@ -1087,11 +1206,13 @@ class AppStrings {
     'drawer.discounts': 'الخصومات',
     'drawer.subscription': 'الاشتراك',
     'drawer.campaigns': 'الحملات',
+    'drawer.connectors': 'القنوات',
     'drawer.assistant': 'المساعد',
     'drawer.inventory': 'المخزون',
     'drawer.suppliers': 'الموردون',
     'drawer.purchaseOrders': 'أوامر الشراء',
     'drawer.staffRoles': 'الموظفون والصلاحيات',
+    'drawer.hr': 'الموارد البشرية',
     'drawer.storeProfile': 'ملف المتجر',
 
     // --- settings ---
@@ -1155,6 +1276,12 @@ class AppStrings {
     'products.noProductsInCategory':
         'لا توجد منتجات في هذه الفئة بعد. اضغط + لإضافة منتج.',
     'products.loadFailed': 'تعذّر تحميل المنتجات.',
+    'products.skuOptional': 'رمز المنتج SKU (اختياري)',
+    'products.trackInventory': 'تتبع المخزون',
+    'products.trackInventoryHint':
+        'أوقفه للمنتجات حسب الطلب — يتم تخطي فحوصات المخزون.',
+    'products.lowStockThreshold': 'تنبيه انخفاض المخزون عند',
+    'products.reorderPoint': 'نقطة إعادة الطلب',
 
     // --- create order (POS) ---
     'pos.createOrder': 'إنشاء طلب',
@@ -1167,6 +1294,69 @@ class AppStrings {
     'pos.noOpenShift': 'لا توجد وردية مفتوحة',
     'pos.tapProductToAdd': 'اضغط على منتج لإضافته',
     'pos.noProducts': 'لا توجد منتجات',
+
+    // --- connectors ---
+    'connectors.title': 'القنوات',
+    'connectors.subtitle':
+        'فعّل قناة للسماح لمساعد الذكاء الاصطناعي بالرد على الرسائل الواردة '
+        'عليها نيابة عنك.',
+    'connectors.loadFailed': 'تعذّر تحميل إعدادات القنوات.',
+    'connectors.updateFailed': 'تعذّر تحديث هذه القناة.',
+    'connectors.whatsapp': 'واتساب',
+    'connectors.facebook': 'فيسبوك',
+    'connectors.instagram': 'إنستغرام',
+    'connectors.x': 'X (تويتر)',
+    'connectors.tiktok': 'تيك توك',
+    'connectors.youtube': 'يوتيوب',
+    'connectors.whatsappHint':
+        'الرسائل الواردة على رقم واتساب متجرك سيتم الرد عليها بواسطة مساعد '
+        'الذكاء الاصطناعي بمجرد ربط سير العمل الخاص بك.',
+
+    // --- HR ---
+    'hr.title': 'الموارد البشرية',
+    'hr.loadFailed': 'تعذّر تحميل فريقك.',
+    'hr.none': 'لا يوجد أعضاء فريق بعد.',
+    'hr.noMatch': 'لا يوجد موظفون مطابقون لبحثك.',
+    'hr.searchEmployee': 'البحث بالبريد الإلكتروني',
+    'hr.noSalarySet': 'لم يتم تحديد راتب',
+    'hr.monthly': 'شهري',
+    'hr.daily': 'يومي',
+    'hr.hourly': 'بالساعة',
+    'hr.salarySection': 'الراتب',
+    'hr.salaryBasis': 'أساس الدفع',
+    'hr.amount': 'المبلغ',
+    'hr.saveSalary': 'حفظ الراتب',
+    'hr.saving': 'جارٍ الحفظ...',
+    'hr.salarySaved': 'تم تحديث الراتب',
+    'hr.salarySaveFailed': 'تعذّر تحديث الراتب.',
+    'hr.invalidAmount': 'أدخل مبلغًا أكبر من 0',
+    'hr.overtimeSection': 'الوقت الإضافي اليدوي',
+    'hr.overtimeHint': 'الوقت الإضافي المعلّق للدفعة القادمة: {n} ساعة',
+    'hr.manualHoursForPeriod': 'الساعات المراد إضافتها',
+    'hr.invalidHours': 'أدخل عدد ساعات صحيح',
+    'hr.overtimeSaved': 'تم تسجيل الوقت الإضافي',
+    'hr.overtimeSaveFailed': 'تعذّر تسجيل الوقت الإضافي.',
+    'hr.payoutSection': 'تشغيل صرف الراتب',
+    'hr.payoutHint':
+        'يحسب الراتب الأساسي بالإضافة إلى الوقت الإضافي للفترة المحددة. هذا '
+        'إجراء رواتب حقيقي: يُصفّر الوقت الإضافي اليدوي المعلّق لهذا الموظف '
+        'بعد التشغيل، لذا شغّله مرة واحدة فقط لكل فترة دفع.',
+    'hr.selectPeriod': 'اختر فترة الدفع',
+    'hr.runPayout': 'تشغيل الصرف',
+    'hr.computing': 'جارٍ الحساب...',
+    'hr.setSalaryFirst': 'حدد راتبًا قبل تشغيل الصرف.',
+    'hr.payoutFailed': 'تعذّر حساب الصرف.',
+    'hr.confirmPayoutTitle': 'تشغيل الصرف؟',
+    'hr.confirmPayoutBody':
+        'سيصرف هذا الراتب الأساسي بالإضافة إلى الوقت الإضافي للفترة المحددة '
+        'ويُصفّر ساعات الوقت الإضافي اليدوي المعلّقة لهذا الموظف. لا يمكن '
+        'التراجع عن هذا.',
+    'hr.payoutResultTitle': 'الصرف',
+    'hr.basePay': 'الراتب الأساسي',
+    'hr.shiftOvertimeHours': 'وقت إضافي من الورديات (ساعات)',
+    'hr.manualOvertimeHours': 'وقت إضافي يدوي (ساعات)',
+    'hr.overtimePay': 'أجر الوقت الإضافي',
+    'hr.totalPay': 'إجمالي الأجر',
   };
 
   static String resolve(String key, String languageCode) {

@@ -75,6 +75,38 @@ class ProductStockEntry {
   final bool needsReorder;
 }
 
+enum StockFilter {
+  inStock('IN_STOCK'),
+  lowStock('LOW_STOCK'),
+  outOfStock('OUT_OF_STOCK');
+
+  const StockFilter(this.value);
+  final String value;
+}
+
+class ProductStockList {
+  ProductStockList({
+    required this.items,
+    required this.total,
+    required this.limit,
+    required this.offset,
+  });
+
+  factory ProductStockList.fromJson(Map<String, dynamic> json) => ProductStockList(
+        items: (json['items'] as List)
+            .map((e) => ProductStockEntry.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        total: json['total'] as int,
+        limit: json['limit'] as int,
+        offset: json['offset'] as int,
+      );
+
+  final List<ProductStockEntry> items;
+  final int total;
+  final int limit;
+  final int offset;
+}
+
 class InventoryDashboard {
   InventoryDashboard({required this.summary, required this.attentionProducts});
 
@@ -206,6 +238,24 @@ class InventoryReportApi {
     return InventoryDashboard.fromJson(data as Map<String, dynamic>);
   }
 
+  /// The report behind tapping an inventory dashboard tile: every product
+  /// matching one stock filter, paged.
+  Future<ProductStockList> stockByFilter(
+    StockFilter filter, {
+    int limit = 50,
+    int offset = 0,
+  }) async {
+    final data = await _client.get(
+      '/reports/inventory/stock',
+      query: {
+        'stock_filter': filter.value,
+        'limit': limit,
+        'offset': offset,
+      },
+    );
+    return ProductStockList.fromJson(data as Map<String, dynamic>);
+  }
+
   Future<SupplierSpend> supplierSpend({
     String? supplierId,
     DateTime? start,
@@ -222,21 +272,4 @@ class InventoryReportApi {
     return SupplierSpend.fromJson(data as Map<String, dynamic>);
   }
 
-  /// CSV export URLs carry the access token as a query param so the link
-  /// works as a plain browser navigation, matching the orders export.
-  Future<Uri> exportInventoryCsvUrl() async {
-    final token = await _client.currentAccessToken;
-    return _client.buildUrl('/reports/export/inventory.csv', {
-      if (token != null) 'access_token': token,
-    });
-  }
-
-  Future<Uri> exportPurchaseOrdersCsvUrl({DateTime? start, DateTime? end}) async {
-    final token = await _client.currentAccessToken;
-    return _client.buildUrl('/reports/export/purchase-orders.csv', {
-      if (token != null) 'access_token': token,
-      if (start != null) 'start': start.toIso8601String(),
-      if (end != null) 'end': end.toIso8601String(),
-    });
-  }
 }

@@ -13,6 +13,13 @@ import 'package:mr_sales/settings_screen.dart';
 
 var dashboardScaffoldKey = GlobalKey<ScaffoldState>();
 
+/// Selects a tab on the (already-mounted) [Dashboard] from a screen that was
+/// pushed on top of it, e.g. "Go to orders" on [OrderConfirmedScreen] after
+/// `Navigator.popUntil(isFirst)` lands back on the dashboard. A plain
+/// `ValueNotifier` rather than a route argument because the dashboard is
+/// never re-pushed - it is already alive underneath.
+final ValueNotifier<int?> dashboardTabRequest = ValueNotifier<int?>(null);
+
 /// Customer bottom-nav shell: Chat, Shop, Orders, Settings.
 ///
 /// No slide-bar drawer on the customer side - that is store-only
@@ -28,6 +35,26 @@ class _DashboardState extends State<Dashboard> {
   final pageController = PageController();
   int selectedIndex = 0;
   bool pop = false;
+
+  @override
+  void initState() {
+    super.initState();
+    dashboardTabRequest.addListener(_onTabRequested);
+  }
+
+  @override
+  void dispose() {
+    dashboardTabRequest.removeListener(_onTabRequested);
+    super.dispose();
+  }
+
+  void _onTabRequested() {
+    final index = dashboardTabRequest.value;
+    if (index == null) return;
+    dashboardTabRequest.value = null;
+    setState(() => selectedIndex = index);
+    pageController.jumpToPage(index);
+  }
 
   List<MrSalesNavItem> _items(BuildContext context) => [
         MrSalesNavItem(

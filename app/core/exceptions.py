@@ -154,6 +154,21 @@ class AIUnavailableException(AppException):
     default_message = "The assistant is temporarily unavailable. Please try again shortly."
 
 
+class NoOpenShiftException(BusinessRuleException):
+    """V1.0.0.7 round 2: a cashier may not ring up a sale without an open
+    shift (Enhance.txt item 3). 409, not 403 — this is a state problem
+    ("open a shift first"), not a permission problem."""
+
+    status_code = status.HTTP_409_CONFLICT
+    error_code = "NO_OPEN_SHIFT"
+    default_message = "Start a shift before creating an order"
+
+
+class OrderNotVoidableException(BusinessRuleException):
+    error_code = "ORDER_NOT_VOIDABLE"
+    default_message = "This order can no longer be cancelled or voided"
+
+
 class SubscriptionRequiredException(ForbiddenException):
     """A free-tier store called a paid-plan-only endpoint (V1.0.0.4).
 

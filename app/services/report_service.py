@@ -159,43 +159,40 @@ class ReportService:
 
         return RevenueTimeseriesResponse(points=points)
 
-    async def export_orders_csv(
+    _ORDER_EXPORT_HEADERS = (
+        "order_id",
+        "created_at",
+        "status",
+        "customer_id",
+        "product_name",
+        "quantity",
+        "unit_price",
+        "discount",
+        "line_total",
+        "order_subtotal",
+        "order_discount_total",
+        "order_delivery_fee",
+        "order_total",
+        "currency",
+    )
+
+    async def export_orders_rows(
         self,
         auth: AuthContext,
         *,
         start: datetime | None = None,
         end: datetime | None = None,
         status: OrderStatus | None = None,
-    ) -> str:
-        """Every order line, one CSV row per item, for the caller's store.
-        Built in-memory: reads happen while the request's session is still
-        open, so the result is a plain string handed back to a thin route
-        rather than a response that outlives the session (Section 32)."""
+    ) -> tuple[tuple[str, ...], list[list]]:
+        """Header row + every order line, for any export format. Reads
+        happen while the request's session is still open (Section 32); the
+        caller (CSV/XLSX/PDF builder) never awaits the DB again."""
         store_id = auth.require_store_id()
-        buffer = io.StringIO()
-        writer = csv.writer(buffer)
-        writer.writerow(
-            [
-                "order_id",
-                "created_at",
-                "status",
-                "customer_id",
-                "product_name",
-                "quantity",
-                "unit_price",
-                "discount",
-                "line_total",
-                "order_subtotal",
-                "order_discount_total",
-                "order_delivery_fee",
-                "order_total",
-                "currency",
-            ]
-        )
+        rows: list[list] = []
         async for row in self._orders.iter_export_rows(
             store_id, start=start, end=end, status=status
         ):
-            writer.writerow(
+            rows.append(
                 [
                     str(row.order_id),
                     row.created_at.isoformat(),
@@ -213,4 +210,22 @@ class ReportService:
                     row.currency,
                 ]
             )
+        return self._ORDER_EXPORT_HEADERS, rows
+
+    async def export_orders_csv(
+        self,
+        auth: AuthContext,
+        *,
+        start: datetime | None = None,
+        end: datetime | None = None,
+        status: OrderStatus | None = None,
+    ) -> str:
+        """Every order line, one CSV row per item, for the caller's store."""
+        headers, rows = await self.export_orders_rows(
+            auth, start=start, end=end, status=status
+        )
+        buffer = io.StringIO()
+        writer = csv.writer(buffer)
+        writer.writerow(headers)
+        writer.writerows(rows)
         return buffer.getvalue()

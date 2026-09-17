@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:fluttertoast/fluttertoast.dart';
 import 'package:provider/provider.dart';
 import 'package:mr_sales/api/inventory_report_api.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/components/custom_appbar.dart';
+import 'package:mr_sales/components/report_export_sheet.dart';
 import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
-import 'package:mr_sales/platform/open_url.dart';
 import 'package:mr_sales/state/auth_state.dart';
+import 'package:mr_sales/store/store_stock_list_screen.dart';
 import 'package:mr_sales/theme.dart';
 
 /// Inventory report: stock on hand, what is out of stock or running low, and
@@ -25,7 +25,6 @@ class _StoreInventoryReportScreenState
     extends State<StoreInventoryReportScreen> {
   InventoryReportApi? _api;
   Future<InventoryDashboard>? _future;
-  bool _exporting = false;
 
   @override
   void didChangeDependencies() {
@@ -42,15 +41,18 @@ class _StoreInventoryReportScreenState
     return future;
   }
 
-  Future<void> _export() async {
-    setState(() => _exporting = true);
-    try {
-      openUrlInNewTab(await _api!.exportInventoryCsvUrl());
-    } catch (e) {
-      Fluttertoast.showToast(msg: "Couldn't export inventory.");
-    } finally {
-      if (mounted) setState(() => _exporting = false);
-    }
+  Future<void> _export() => showReportDownloadSheet(
+        context,
+        client: context.read<AuthState>().client,
+        path: '/reports/export/inventory',
+        filenameStem: 'inventory',
+      );
+
+  void _openStockList(StockFilter filter) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => StoreStockListScreen(filter: filter)),
+    );
   }
 
   @override
@@ -67,15 +69,9 @@ class _StoreInventoryReportScreenState
         title: context.tr('inventory.title'),
         actions: [
           IconButton(
-            onPressed: _exporting ? null : _export,
-            icon: _exporting
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Icon(Icons.file_download_outlined, size: 20, color: ink),
-            tooltip: 'Export CSV',
+            onPressed: _export,
+            icon: Icon(Icons.file_download_outlined, size: 20, color: ink),
+            tooltip: context.tr('reports.downloadReport'),
           ),
         ],
       ),
@@ -120,6 +116,7 @@ class _StoreInventoryReportScreenState
                         line: line,
                         ink: ink,
                         inkFaint: inkFaint,
+                        onTap: () => _openStockList(StockFilter.inStock),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -147,6 +144,7 @@ class _StoreInventoryReportScreenState
                         line: line,
                         ink: ink,
                         inkFaint: inkFaint,
+                        onTap: () => _openStockList(StockFilter.outOfStock),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -158,6 +156,7 @@ class _StoreInventoryReportScreenState
                         line: line,
                         ink: ink,
                         inkFaint: inkFaint,
+                        onTap: () => _openStockList(StockFilter.lowStock),
                       ),
                     ),
                   ],
@@ -251,6 +250,7 @@ class _KpiCard extends StatelessWidget {
     required this.line,
     required this.ink,
     required this.inkFaint,
+    this.onTap,
   });
 
   final String label;
@@ -259,10 +259,11 @@ class _KpiCard extends StatelessWidget {
   final Color line;
   final Color ink;
   final Color inkFaint;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final card = Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: surface,
@@ -272,13 +273,31 @@ class _KpiCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label,
-              style: TextStyle(
-                  fontSize: 11, fontWeight: FontWeight.w600, color: inkFaint)),
+          Row(
+            children: [
+              Expanded(
+                child: Text(label,
+                    style: TextStyle(
+                        fontSize: 11, fontWeight: FontWeight.w600, color: inkFaint)),
+              ),
+              if (onTap != null)
+                Icon(Icons.chevron_right_rounded, size: 16, color: inkFaint),
+            ],
+          ),
           const SizedBox(height: 4),
           Text(value,
               style: AppTheme.headlineSmall.copyWith(color: ink, fontSize: 20)),
         ],
+      ),
+    );
+    if (onTap == null) return card;
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: card,
       ),
     );
   }

@@ -42,6 +42,16 @@ class Permission(StrEnum):
     # dispatch, advance it to picked-up / delivered. Held by the dedicated
     # delivery-agent role and by managers (who watch the board).
     DELIVERY_DISPATCH_HANDLE = "delivery_dispatch:handle"
+    # V1.0.0.7 round 2: turn a store's WhatsApp/social connectors on or off.
+    # Configuring a customer-facing channel is an owner-level decision, same
+    # tier as STORE_MANAGE.
+    CONNECTOR_MANAGE = "connector:manage"
+    # V1.0.0.7 round 2: view/set salaries and overtime, and run payroll
+    # lookups. Salary data is money + sensitive personal data, so it sits at
+    # the same OWNER-only tier as PURCHASE_ORDER_MANAGE — never MANAGER or
+    # EMPLOYEE, even though employees hold POS_SHIFT_MANAGE (their own
+    # shift), which HR reads from but does not expose to them.
+    HR_MANAGE = "hr:manage"
 
 
 # V1.0.0.5: a courier bound to one store. Deliberately NOT a superset of
@@ -86,6 +96,8 @@ _STORE_OWNER: frozenset[Permission] = _STORE_MANAGER | frozenset(
         # Purchasing commits real money, so it sits above the product:write
         # tier: OWNER (+ PLATFORM_ADMIN) only, never MANAGER/EMPLOYEE.
         Permission.PURCHASE_ORDER_MANAGE,
+        Permission.CONNECTOR_MANAGE,
+        Permission.HR_MANAGE,
     }
 )
 
@@ -121,6 +133,8 @@ WRITE_PERMISSIONS: frozenset[Permission] = frozenset(
         Permission.POS_ORDER_CREATE,
         Permission.POS_SHIFT_MANAGE,
         Permission.DELIVERY_DISPATCH_HANDLE,
+        Permission.CONNECTOR_MANAGE,
+        Permission.HR_MANAGE,
     }
 )
 

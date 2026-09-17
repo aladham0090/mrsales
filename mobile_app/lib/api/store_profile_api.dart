@@ -9,6 +9,9 @@ class StoreProfile {
     required this.email,
     required this.phone,
     required this.whatsappNumber,
+    required this.businessCategory,
+    required this.portfolioNotes,
+    required this.cancellationWindowDays,
     required this.status,
     required this.isActive,
     required this.isVerified,
@@ -22,6 +25,9 @@ class StoreProfile {
     email: json['email'] as String?,
     phone: json['phone'] as String?,
     whatsappNumber: json['whatsapp_number'] as String?,
+    businessCategory: json['business_category'] as String?,
+    portfolioNotes: json['portfolio_notes'] as String?,
+    cancellationWindowDays: json['cancellation_window_days'] as int?,
     status: json['status'] as String,
     isActive: json['is_active'] as bool,
     isVerified: json['is_verified'] as bool,
@@ -34,6 +40,9 @@ class StoreProfile {
   final String? email;
   final String? phone;
   final String? whatsappNumber;
+  final String? businessCategory;
+  final String? portfolioNotes;
+  final int? cancellationWindowDays;
   final String status;
   final bool isActive;
   final bool isVerified;
@@ -58,6 +67,10 @@ class StoreProfileApi {
     String? email,
     String? phone,
     String? whatsappNumber,
+    String? businessCategory,
+    String? portfolioNotes,
+    int? cancellationWindowDays,
+    bool clearCancellationWindow = false,
   }) async {
     final data = await _client.patch(
       '/stores/me',
@@ -68,6 +81,12 @@ class StoreProfileApi {
         if (email != null) 'email': email,
         if (phone != null) 'phone': phone,
         if (whatsappNumber != null) 'whatsapp_number': whatsappNumber,
+        if (businessCategory != null) 'business_category': businessCategory,
+        if (portfolioNotes != null) 'portfolio_notes': portfolioNotes,
+        if (clearCancellationWindow)
+          'cancellation_window_days': null
+        else if (cancellationWindowDays != null)
+          'cancellation_window_days': cancellationWindowDays,
       },
     );
     return StoreProfile.fromJson(data as Map<String, dynamic>);

@@ -35,9 +35,20 @@ class StoreRepository(BaseRepository[Store]):
         return await self._all(stmt)
 
     async def list_public(
-        self, *, limit: int = 50, offset: int = 0
+        self,
+        *,
+        limit: int = 50,
+        offset: int = 0,
+        business_category: str | None = None,
     ) -> Sequence[Store]:
-        """Stores visible to customers/AI: active only (Section 48)."""
+        """Stores visible to customers/AI: active only (Section 48).
+
+        `business_category` is matched case-insensitively so the agent's
+        SQL filter cannot be defeated by a store owner's own capitalisation
+        (free text, not an enum — see `Store.business_category`). This is
+        the "search by category in SQL, not by scanning every store" tool
+        the agent uses to keep large catalogues cheap in tokens.
+        """
         stmt = (
             select(Store)
             .where(Store.is_active.is_(True), Store.status == StoreStatus.ACTIVE)
@@ -45,6 +56,10 @@ class StoreRepository(BaseRepository[Store]):
             .limit(limit)
             .offset(offset)
         )
+        if business_category:
+            stmt = stmt.where(
+                func.lower(Store.business_category) == business_category.lower()
+            )
         return await self._all(stmt)
 
 

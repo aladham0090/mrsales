@@ -8,10 +8,12 @@ import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/state/auth_state.dart';
 import 'package:mr_sales/store/store_assistant_screen.dart';
 import 'package:mr_sales/store/store_campaigns_screen.dart';
+import 'package:mr_sales/store/store_connectors_screen.dart';
 import 'package:mr_sales/store/store_discounts_screen.dart';
 import 'package:mr_sales/store/store_inventory_report_screen.dart';
 import 'package:mr_sales/store/store_locations_screen.dart';
 import 'package:mr_sales/store/store_deliveries_screen.dart';
+import 'package:mr_sales/store/store_hr_screen.dart';
 import 'package:mr_sales/store/store_pos_history_screen.dart';
 import 'package:mr_sales/store/store_pos_screen.dart';
 import 'package:mr_sales/store/store_shifts_screen.dart';
@@ -216,6 +218,13 @@ class StoreDrawer extends StatelessWidget {
           ink: ink,
           onTap: () => go(const StoreCampaignsScreen()),
         ),
+      if (ent.can(StoreFeature.connectors))
+        _DrawerTile(
+          icon: Icons.hub_outlined,
+          label: context.tr('drawer.connectors'),
+          ink: ink,
+          onTap: () => go(const StoreConnectorsScreen()),
+        ),
     ];
 
     final insights = <Widget>[
@@ -259,6 +268,13 @@ class StoreDrawer extends StatelessWidget {
           label: context.tr('drawer.staffRoles'),
           ink: ink,
           onTap: () => go(const StoreStaffScreen()),
+        ),
+      if (ent.can(StoreFeature.hr))
+        _DrawerTile(
+          icon: Icons.payments_outlined,
+          label: context.tr('drawer.hr'),
+          ink: ink,
+          onTap: () => go(const StoreHrScreen()),
         ),
       if (ent.can(StoreFeature.storeProfile))
         _DrawerTile(

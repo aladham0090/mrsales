@@ -163,15 +163,4 @@ class ReportApi {
     return points.map((e) => RevenuePoint.fromJson(e as Map<String, dynamic>)).toList();
   }
 
-  /// Builds the CSV export URL, including the access token as a query param
-  /// so the link works as a plain browser navigation (opened in a new tab) -
-  /// the one route in this app that can't rely on an Authorization header.
-  Future<Uri> exportOrdersCsvUrl({DateTime? start, DateTime? end}) async {
-    final token = await _client.currentAccessToken;
-    return _client.buildUrl('/reports/export/orders.csv', {
-      if (token != null) 'access_token': token,
-      if (start != null) 'start': start.toIso8601String(),
-      if (end != null) 'end': end.toIso8601String(),
-    });
-  }
 }

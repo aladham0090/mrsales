@@ -29,7 +29,9 @@ from app.core.enums import (
 )
 from app.core.exceptions import (
     BusinessRuleException,
+    NoOpenShiftException,
     NotFoundException,
+    OrderNotVoidableException,
     ValidationException,
 )
 from app.core.security import AuthContext
@@ -137,17 +139,21 @@ class PosOrderService:
         completes = payload.payment_method in _COMPLETES_ON_CONFIRM
         now = datetime.now(timezone.utc)
 
-        # V1.0.0.5: stamp the sale with the cashier's open shift, if any, so
-        # the shift report is an indexed lookup. No open shift is fine — the
-        # sale still goes through.
+        # V1.0.0.5: stamp the sale with the cashier's open shift so the shift
+        # report is an indexed lookup. V1.0.0.7 round 2 (Enhance.txt item 3):
+        # no open shift, no sale — the cashier must tap "Start shift" first.
+        # The checkout button is dimmed client-side for the same reason, but
+        # that is a UI courtesy only; this is the actual enforcement.
         open_shift = None
         if auth.user_id is not None:
             open_shift = await self._shifts.current_open(store_id, auth.user_id)
+        if open_shift is None:
+            raise NoOpenShiftException()
 
         order = PosOrder(
             store_id=store_id,
             cashier_user_id=auth.user_id,
-            shift_id=open_shift.id if open_shift is not None else None,
+            shift_id=open_shift.id,
             idempotency_key=payload.idempotency_key,
             status=PosOrderStatus.COMPLETED
             if completes
@@ -265,6 +271,15 @@ class PosOrderService:
                 "Only a completed sale can be voided",
                 error_code="POS_ORDER_NOT_VOIDABLE",
                 details={"status": order.status.value},
+            )
+
+        # V1.0.0.7 round 2 (Enhance.txt item 4): once the store's configured
+        # cancellation window has elapsed, not even the store can void a sale.
+        store = await self._stores.get_own_store(auth)
+        if not store.is_within_cancellation_window(order.created_at):
+            raise OrderNotVoidableException(
+                "This sale is past the store's cancellation window",
+                details={"cancellation_window_days": store.cancellation_window_days},
             )
 
         # Restock everything the sale took.

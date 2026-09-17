@@ -42,6 +42,9 @@ class _StoreProfileScreenState extends State<StoreProfileScreen> {
   final emailCtrl = TextEditingController();
   final phoneCtrl = TextEditingController();
   final whatsappCtrl = TextEditingController();
+  final businessCategoryCtrl = TextEditingController();
+  final portfolioNotesCtrl = TextEditingController();
+  final cancellationWindowCtrl = TextEditingController();
 
   bool _saving = false;
   bool _loadedOnce = false;
@@ -61,6 +64,9 @@ class _StoreProfileScreenState extends State<StoreProfileScreen> {
     emailCtrl.dispose();
     phoneCtrl.dispose();
     whatsappCtrl.dispose();
+    businessCategoryCtrl.dispose();
+    portfolioNotesCtrl.dispose();
+    cancellationWindowCtrl.dispose();
     super.dispose();
   }
 
@@ -73,12 +79,17 @@ class _StoreProfileScreenState extends State<StoreProfileScreen> {
     emailCtrl.text = profile.email ?? '';
     phoneCtrl.text = profile.phone ?? '';
     whatsappCtrl.text = profile.whatsappNumber ?? '';
+    businessCategoryCtrl.text = profile.businessCategory ?? '';
+    portfolioNotesCtrl.text = profile.portfolioNotes ?? '';
+    cancellationWindowCtrl.text =
+        profile.cancellationWindowDays?.toString() ?? '';
   }
 
   Future<void> _save() async {
     if (!formKey.currentState!.validate()) return;
     setState(() => _saving = true);
     try {
+      final windowText = cancellationWindowCtrl.text.trim();
       final updated = await _api!.update(
         name: nameCtrl.text.trim(),
         ownerName: ownerNameCtrl.text.trim(),
@@ -87,6 +98,10 @@ class _StoreProfileScreenState extends State<StoreProfileScreen> {
         phone: phoneCtrl.text.trim().isEmpty ? null : phoneCtrl.text.trim(),
         whatsappNumber:
             whatsappCtrl.text.trim().isEmpty ? null : whatsappCtrl.text.trim(),
+        businessCategory: businessCategoryCtrl.text.trim(),
+        portfolioNotes: portfolioNotesCtrl.text.trim(),
+        cancellationWindowDays: windowText.isEmpty ? null : int.parse(windowText),
+        clearCancellationWindow: windowText.isEmpty,
       );
       if (!mounted) return;
       await context.read<AuthState>().updateStoreDisplayName(updated.name);
@@ -200,6 +215,54 @@ class _StoreProfileScreenState extends State<StoreProfileScreen> {
                   CustomTextField(
                     controller: whatsappCtrl,
                     labelText: context.tr('storeProfile.whatsapp'),
+                  ),
+                  CustomTextField(
+                    controller: businessCategoryCtrl,
+                    labelText: context.tr('storeProfile.businessCategory'),
+                  ),
+                  const SizedBox(height: 4),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(
+                      context.tr('storeProfile.businessCategoryHint'),
+                      style: TextStyle(fontSize: 11.5, color: ColorConstant.inkFaint),
+                    ),
+                  ),
+                  CustomTextField(
+                    controller: portfolioNotesCtrl,
+                    labelText: context.tr('storeProfile.portfolio'),
+                    maxLines: 4,
+                  ),
+                  const SizedBox(height: 4),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(
+                      context.tr('storeProfile.portfolioHint'),
+                      style: TextStyle(fontSize: 11.5, color: ColorConstant.inkFaint),
+                    ),
+                  ),
+                  CustomTextField(
+                    controller: cancellationWindowCtrl,
+                    labelText: context.tr('storeProfile.cancellationWindow'),
+                    keyboardType: TextInputType.number,
+                    validator: (v) {
+                      final text = v?.trim() ?? '';
+                      if (text.isEmpty) return null;
+                      final parsed = int.tryParse(text);
+                      if (parsed == null) return context.trOnce('storeProfile.wholeDays');
+                      if (parsed <= 0 || parsed > 3650) {
+                        return context.trOnce('storeProfile.wholeDaysRange');
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 4),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(
+                      context.tr('storeProfile.cancellationWindowHint'),
+                      style: TextStyle(fontSize: 11.5, color: ColorConstant.inkFaint),
+                    ),
                   ),
                   const SizedBox(height: 20),
                   SizedBox(

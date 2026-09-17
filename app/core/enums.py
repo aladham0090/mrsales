@@ -251,6 +251,51 @@ class AuditAction(StrEnum):
     ORDER_DISPATCH_CREATED = "ORDER_DISPATCH_CREATED"
     ORDER_DISPATCH_CLAIMED = "ORDER_DISPATCH_CLAIMED"
     ORDER_DISPATCH_STATUS_CHANGED = "ORDER_DISPATCH_STATUS_CHANGED"
+    CONNECTOR_SETTINGS_UPDATED = "CONNECTOR_SETTINGS_UPDATED"
+    EMPLOYEE_SALARY_SET = "EMPLOYEE_SALARY_SET"
+    EMPLOYEE_OVERTIME_RECORDED = "EMPLOYEE_OVERTIME_RECORDED"
+
+
+class StockFilter(StrEnum):
+    """Which stock-status report to run (Enhance.txt item 5): the three tiles
+    on the inventory dashboard, each backed by its own SQL filter rather than
+    the client filtering a full product list."""
+
+    IN_STOCK = "IN_STOCK"
+    LOW_STOCK = "LOW_STOCK"
+    OUT_OF_STOCK = "OUT_OF_STOCK"
+
+
+class ConnectorPlatform(StrEnum):
+    """A social/messaging channel a store can switch on (Enhance.txt item 7).
+    Each toggle is a boolean column on `store_connectors`; this enum is the
+    single source of truth for which platforms exist."""
+
+    WHATSAPP = "WHATSAPP"
+    FACEBOOK = "FACEBOOK"
+    INSTAGRAM = "INSTAGRAM"
+    X = "X"
+    TIKTOK = "TIKTOK"
+    YOUTUBE = "YOUTUBE"
+
+
+class SalaryBasis(StrEnum):
+    """How a store owner entered an employee's pay (Enhance.txt item 8). The
+    row always stores all three normalised rates; this records which one the
+    owner actually typed, for display ("edit the number you set")."""
+
+    MONTHLY = "MONTHLY"
+    DAILY = "DAILY"
+    HOURLY = "HOURLY"
+
+
+class ReportExportFormat(StrEnum):
+    """Enhance.txt item 6: every report export route accepts a format choice
+    instead of being hard-wired to CSV."""
+
+    CSV = "CSV"
+    XLSX = "XLSX"
+    PDF = "PDF"
 
 
 class LLMModelRole(StrEnum):

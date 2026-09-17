@@ -16,6 +16,7 @@ from app.ai.tools.report_tools import (
     GetInventoryStatusTool,
     GetProductUnitsSoldTool,
     GetSalesSummaryTool,
+    GetStockListTool,
     GetStockMovementHistoryTool,
     GetSupplierSpendTool,
     OwnerTool,
@@ -25,6 +26,7 @@ _DEFAULT_OWNER_TOOLS: tuple[type[OwnerTool], ...] = (
     GetSalesSummaryTool,
     GetProductUnitsSoldTool,
     GetInventoryStatusTool,
+    GetStockListTool,
     GetSupplierSpendTool,
     GetStockMovementHistoryTool,
 )

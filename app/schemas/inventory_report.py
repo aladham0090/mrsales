@@ -53,6 +53,16 @@ class InventoryDashboardResponse(BaseModel):
     attention_products: list[ProductStockEntry]
 
 
+class ProductStockListResponse(BaseModel):
+    """The report behind tapping a dashboard tile: every product matching one
+    stock filter (in stock / low stock / out of stock), paged."""
+
+    items: list[ProductStockEntry]
+    total: int
+    limit: int
+    offset: int
+
+
 class ProductUnitsSoldResponse(BaseModel):
     """Answers "how many units of X have we sold" for both the button and the
     AI path, from the same aggregate."""

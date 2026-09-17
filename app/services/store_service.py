@@ -72,6 +72,15 @@ class StoreService:
             raise StoreNotFoundException()
         return store
 
+    async def get_by_id(self, store_id: uuid.UUID) -> Store:
+        """Plain lookup by id, no ownership check — for internal callers
+        (e.g. OrderService's cancellation-window check) that already know
+        which store an order belongs to and just need its settings."""
+        store = await self._stores.get(store_id)
+        if store is None:
+            raise StoreNotFoundException()
+        return store
+
     async def update_own_store(
         self,
         auth: AuthContext,
@@ -105,9 +114,15 @@ class StoreService:
         return store
 
     async def list_public(
-        self, *, limit: int = 50, offset: int = 0
+        self,
+        *,
+        limit: int = 50,
+        offset: int = 0,
+        business_category: str | None = None,
     ) -> Sequence[Store]:
-        return await self._stores.list_public(limit=limit, offset=offset)
+        return await self._stores.list_public(
+            limit=limit, offset=offset, business_category=business_category
+        )
 
     # --- deactivation / status (Section 48) ---------------------------------
 

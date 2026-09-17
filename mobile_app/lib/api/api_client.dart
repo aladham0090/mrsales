@@ -79,6 +79,49 @@ class ApiClient {
   Future<dynamic> delete(String path, {bool authorized = true}) =>
       _send('DELETE', path, authorized: authorized);
 
+  /// Fetches a non-JSON response body as raw bytes (e.g. a report export in
+  /// Excel/PDF format), using the normal Authorization header rather than
+  /// the `?access_token=` query-param workaround `buildUrl` callers use for
+  /// a plain browser navigation. Native platforms save these bytes directly
+  /// through the file picker; only the web build still opens the URL.
+  ///
+  /// Throws [ApiException] on a non-2xx response, parsing the same JSON
+  /// error envelope every other call uses (export routes still return that
+  /// shape on failure, only success is raw bytes).
+  Future<List<int>> getBytes(String path, {Map<String, dynamic>? query}) async {
+    final uri = _uri(path, query);
+    final headers = await _headers(authorized: true);
+    http.Response response;
+    try {
+      response = await _http.get(uri, headers: headers);
+    } catch (e) {
+      throw ApiConnectionException(
+        'Could not reach the server. Check your connection and try again.',
+      );
+    }
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return response.bodyBytes;
+    }
+    try {
+      final envelope = jsonDecode(response.body) as Map<String, dynamic>;
+      final error = envelope['error'] as Map<String, dynamic>? ?? {};
+      throw ApiException(
+        statusCode: response.statusCode,
+        code: error['code'] as String? ?? 'UNKNOWN_ERROR',
+        message: error['message'] as String? ?? 'Something went wrong.',
+        details: error['details'] as Map<String, dynamic>?,
+      );
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw ApiException(
+        statusCode: response.statusCode,
+        code: 'INVALID_RESPONSE',
+        message: 'The server returned an unexpected response.',
+      );
+    }
+  }
+
   /// Uploads a file as `multipart/form-data`, unwrapping the same envelope and
   /// throwing the same [ApiException]/[ApiConnectionException] as every other
   /// verb, so callers handle bulk-import failures exactly like any other error.

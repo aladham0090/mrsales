@@ -533,16 +533,23 @@ class _ProductFormSheetState extends State<_ProductFormSheet> {
   final formKey = GlobalKey<FormState>();
   final nameCtrl = TextEditingController();
   final descriptionCtrl = TextEditingController();
+  final skuCtrl = TextEditingController();
   final priceCtrl = TextEditingController();
   final unitNameCtrl = TextEditingController(text: 'piece');
+  final lowStockCtrl = TextEditingController();
+  final reorderPointCtrl = TextEditingController();
+  bool _trackInventory = true;
   bool _submitting = false;
 
   @override
   void dispose() {
     nameCtrl.dispose();
     descriptionCtrl.dispose();
+    skuCtrl.dispose();
     priceCtrl.dispose();
     unitNameCtrl.dispose();
+    lowStockCtrl.dispose();
+    reorderPointCtrl.dispose();
     super.dispose();
   }
 
@@ -550,12 +557,18 @@ class _ProductFormSheetState extends State<_ProductFormSheet> {
     if (!formKey.currentState!.validate()) return;
     setState(() => _submitting = true);
     try {
+      final lowStockText = lowStockCtrl.text.trim();
+      final reorderText = reorderPointCtrl.text.trim();
       await widget.api.create(
         name: nameCtrl.text.trim(),
         description: descriptionCtrl.text.trim().isEmpty ? null : descriptionCtrl.text.trim(),
+        sku: skuCtrl.text.trim().isEmpty ? null : skuCtrl.text.trim(),
         price: double.parse(priceCtrl.text.trim()),
         unitName: unitNameCtrl.text.trim().isEmpty ? 'piece' : unitNameCtrl.text.trim(),
         categoryId: widget.categoryId,
+        lowStockThreshold: lowStockText.isEmpty ? null : double.parse(lowStockText),
+        reorderPoint: reorderText.isEmpty ? null : double.parse(reorderText),
+        trackInventory: _trackInventory,
       );
       if (!mounted) return;
       Navigator.pop(context, true);
@@ -579,6 +592,7 @@ class _ProductFormSheetState extends State<_ProductFormSheet> {
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
         child: Form(
           key: formKey,
+          child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -603,6 +617,11 @@ class _ProductFormSheetState extends State<_ProductFormSheet> {
                 decoration: InputDecoration(
                     labelText: context.tr('products.descriptionOptional')),
                 maxLines: 2,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: skuCtrl,
+                decoration: InputDecoration(labelText: context.tr('products.skuOptional')),
               ),
               const SizedBox(height: 12),
               Row(
@@ -630,6 +649,51 @@ class _ProductFormSheetState extends State<_ProductFormSheet> {
                   ),
                 ],
               ),
+              const SizedBox(height: 12),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(context.tr('products.trackInventory'),
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                subtitle: Text(context.tr('products.trackInventoryHint'),
+                    style: TextStyle(fontSize: 11.5, color: ColorConstant.inkFaint)),
+                value: _trackInventory,
+                activeThumbColor: ColorConstant.accent,
+                onChanged: (v) => setState(() => _trackInventory = v),
+              ),
+              if (_trackInventory) ...[
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: lowStockCtrl,
+                        decoration:
+                            InputDecoration(labelText: context.tr('products.lowStockThreshold')),
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        validator: (v) {
+                          final t = v?.trim() ?? '';
+                          if (t.isEmpty) return null;
+                          return double.tryParse(t) == null ? 'Invalid number' : null;
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextFormField(
+                        controller: reorderPointCtrl,
+                        decoration:
+                            InputDecoration(labelText: context.tr('products.reorderPoint')),
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        validator: (v) {
+                          final t = v?.trim() ?? '';
+                          if (t.isEmpty) return null;
+                          return double.tryParse(t) == null ? 'Invalid number' : null;
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 20),
               SizedBox(
                 width: double.infinity,
@@ -642,6 +706,7 @@ class _ProductFormSheetState extends State<_ProductFormSheet> {
                 ),
               ),
             ],
+          ),
           ),
         ),
       ),

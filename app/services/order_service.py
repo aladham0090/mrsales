@@ -31,6 +31,7 @@ from app.core.exceptions import (
     ForbiddenException,
     InvalidStateTransitionException,
     OrderNotFoundException,
+    OrderNotVoidableException,
 )
 from app.core.security import AuthContext
 from app.models.order import Order
@@ -326,6 +327,20 @@ class OrderService:
                 error_code="INVALID_ORDER_TRANSITION",
                 details={"from": previous.value, "to": new_status.value},
             )
+
+        # V1.0.0.7 round 2 (Enhance.txt item 4): once the store's configured
+        # cancellation window has elapsed, neither the store nor the customer
+        # may cancel — both paths (cancel_own_order, update_status_as_store)
+        # funnel through here, so this is the one enforcement point.
+        if new_status is OrderStatus.CANCELLED:
+            store = await self._stores.get_by_id(order.store_id)
+            if not store.is_within_cancellation_window(order.created_at):
+                raise OrderNotVoidableException(
+                    "This order is past the store's cancellation window",
+                    details={
+                        "cancellation_window_days": store.cancellation_window_days
+                    },
+                )
 
         now = datetime.now(timezone.utc)
         order.status = new_status
