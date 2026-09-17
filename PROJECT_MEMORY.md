@@ -1,6 +1,6 @@
 # Mr.Sales — Project Memory
 
-Last updated: 2026-09-16 (product-photo-upload gap logged, new .aab noted)
+Last updated: 2026-09-16 (product-photo-upload + SQL reporting round shipped)
 
 Logbook of *where we are*. Technical decisions live in `ARCHITECTURE.md`,
 `SUPPLIER_INVENTORY_ARCHITECTURE.md`, and the `V1.0.0.x/` folders; full change
@@ -56,32 +56,26 @@ end-to-end re-run is still pending.
 
 ## In Progress
 
-- **VPS pull pending (2026-09-16):** commits `ad45b67` + `2b9cf35` pushed
-  to `origin/master` — see "Recently Completed" below. Owner needs to
-  pull and run `alembic upgrade head` (migration `d4e8b21f6a97`, untested
+- **VPS pull pending (2026-09-16):** commits `ad45b67` → `62ea717`
+  pushed to `origin/master` — see "Recently Completed" below. Owner
+  needs to pull and run `alembic upgrade head` (chain:
+  `c1f4a90e2d73` → `d4e8b21f6a97` → `a1c4e8b2f907`, all untested
   against a live DB — Docker wasn't available on the dev laptop this
-  session) before the new features work in production.
-- **Product photo upload — gap found + being fixed (2026-09-16).** The
-  Enhance round's product-form work exposed that `ProductImage` has
-  never had a real upload path: the model only stores a `storage_url`
-  string, `POST /products/{id}/images` only accepts a pre-existing URL
-  in JSON, and the Flutter add-product form has zero image UI. No
-  object storage was ever wired up. Owner decided: self-hosted on the
-  VPS's own local disk (not S3/any third-party object storage), served
-  back out through FastAPI itself (not nginx), one new multipart
-  `POST /products/{id}/images/upload` endpoint that saves the file +
-  creates the `ProductImage` row in a single call — must work from both
-  the Flutter mobile app and the Flutter web build. In progress as of
-  this entry; see next session/commit for the actual routes, storage
-  path convention, and Flutter picker UI once landed.
+  whole session) before ANY of today's new features work in production.
 - **New `.aab` built (2026-09-16, NOT yet uploaded to Play Console):**
   version 1.0.8, versionCode **8**, 61.7 MB, signed with the upload key
   (`jarsigner -verify` → "jar verified.", cert valid to 2054), path
   `mobile_app/build/app/outputs/bundle/release/app-release.aab`. Content
-  = everything in `ad45b67` (the full Enhance round). Owner still needs
-  to upload it once ready. Note: this build predates the product-photo-
-  upload feature above — if that lands before uploading, rebuild first
-  so the uploaded `.aab` includes it.
+  = the Enhance round (`ad45b67`) only. **This build predates BOTH the
+  product-photo-upload feature AND the SQL reporting round** (both are
+  backend-only so far, no UI wired for reporting yet) — rebuild before
+  uploading once there's UI worth shipping for either.
+- **Multi-location stock (Branches/Warehouses) — explicitly deferred.**
+  Owner confirmed stores DO need multi-location support eventually, but
+  agreed it's a real architecture project (Product.stock_quantity is
+  currently one number per product per store; POS, orders, purchase
+  receiving, and stock_movements all assume single-location) and should
+  be its own dedicated round, not bundled into reporting. Not started.
 - **Mobile rebrand tail** (committed this session): removed the custom
   `LazaIcons` font, replaced with Material `Icons.*` across
   `drawer.dart` / `home_screen.dart` / `product_details.dart` /
@@ -89,6 +83,74 @@ end-to-end re-run is still pending.
   pubspec font block; iOS bundle id → `store.mrsales.app`.
 
 ## Recently Completed
+
+- **`62ea717` (2026-09-16) — Product photo upload + SQL reporting round
+  (backend only, no version bump, no UI).**
+  - **Product photos**: `ProductImage` never had a real upload path
+    (URL-only JSON body, no object storage, no picker UI) — found while
+    testing the Enhance round. Fixed: self-hosted VPS disk storage
+    served through FastAPI itself (not nginx) —
+    `POST/DELETE /products/{id}/images/upload` (single call, saves file
+    + creates the `ProductImage` row), `GET /media/products/{store_id}/
+    {product_id}/{filename}` to serve it back (public, path-traversal
+    guarded). Flutter: new `product_photos_sheet.dart` bottom sheet on
+    each product tile (thumbnail grid, primary badge, delete) using
+    `file_picker` (already a dep) rather than adding `image_picker` —
+    gallery only, no camera capture this round. First upload to an
+    empty product auto-becomes primary; no set-primary PATCH yet (flag
+    as a gap if the owner wants to reorder/re-flag later).
+  - **SQL reporting**: built from `Reporting/MrSales_Reports_Blueprint.html`
+    (owner's HTML mockup of 14 report categories, illustrative data
+    only). Gap-analysis pass first confirmed what the schema already
+    supported vs. needed new tables vs. was an open business-model
+    question — owner then made 3 explicit calls: (1) no customer credit/
+    receivables — that blueprint number was never real, dropped rather
+    than faked; (2) campaigns get manual-entry spend/leads/conversions
+    fields since there's no ad-platform integration — ROAS is computed
+    from whatever's actually entered, clearly labeled manual; (3)
+    multi-location/Branches-Warehouses deferred to its own round (see
+    "In Progress" above) rather than bundled in. Built real SQL-backed
+    reports + one AI tool function per report (10 new tools, 18 total
+    verified registering cleanly) for: Overview, Sales, Purchase,
+    Suppliers (added cost-movement-over-time, on-time-delivery %,
+    payable-aging buckets), Inventory (added stock ledger, aging, a
+    simple documented forecast), Products (added real price-history
+    tracking — `Product.price` previously had zero history), Customers
+    (real repeat-rate/new-vs-returning, no fake receivables), Expenses
+    (brand new CRUD + table — nothing existed before), Profit & Loss
+    (Revenue → COGS → Gross profit → Expenses → Net profit; needed a
+    new `cost_price_snapshot` column on both `order_items` and
+    `pos_order_items` populated at sale time — pre-migration historical
+    orders have NULL cost and are excluded from COGS rather than
+    silently treated as zero-cost, which would have inflated profit),
+    Payments (real payables ledger from `PurchaseOrderPayment` + POS
+    collections by method; receivables side explicitly labeled "not
+    tracked" rather than fabricated), Staff (POS-attributed sales only,
+    labeled as such since customer-facing `Order` has no cashier
+    attribution; no fabricated commissions), Campaigns (manual-entry
+    ROAS per the owner's decision above), and AI Business Insights
+    (rule-based synthesis over the above — inventory risk, supplier
+    cost increases, overdue payables — each citing its source data,
+    built last since it depends on the other reports being real).
+    Every report response carries `total/limit/offset/truncated`; the
+    AI tools cap inline results at 25 rows (owner's requested default,
+    selectable 10/25/100) and point to the existing Excel/PDF export
+    endpoints (from the Enhance round) for anything larger. Financial
+    reports (Expenses/P&L/Payments) gated behind a new owner-only
+    `FINANCE_REPORT_READ` permission; everything else uses the existing
+    manager-level `REPORT_READ`.
+  - **New migration**: `a1c4e8b2f907` (chains off `d4e8b21f6a97`, single
+    head confirmed) — `expenses`, `product_price_history`,
+    `campaign_performance` tables + the two `cost_price_snapshot`
+    columns. SQL dry-run reviewed both directions, **not applied to any
+    database** (same Docker/Postgres unavailability as the rest of
+    today's session — owner must run `alembic upgrade head` on the VPS).
+  - **Incidental fix**: `StoreConnectorSettings` was missing from
+    `app/models/__init__.py` since the Enhance round earlier today —
+    a real bug (SQLAlchemy mapper registration gap), fixed in passing.
+  - **UI phase not started** for the reporting work — that's next,
+    per the owner's explicit "backend much more before touching the
+    UI" instruction for this round.
 
 - **`ad45b67` (2026-09-16) — "Enhance" round, version 1.0.8+8.** Built
   from `Enhance.txt` (owner's freeform feature list), backend-first then
@@ -168,10 +230,13 @@ end-to-end re-run is still pending.
 ## Next Steps
 
 0. **VPS (2026-09-16):** `git pull`, then `alembic upgrade head` to
-   apply `d4e8b21f6a97` — watch closely, it's untested against a real
-   DB. Then run the backend test suite if convenient. Web rebuild and
-   `.aab` rebuild are NOT ready yet (UI phase just landed; owner hasn't
-   said the feature work is finished).
+   apply the full chain up to `a1c4e8b2f907` — watch closely, none of
+   it is tested against a real DB. Then run the backend test suite if
+   convenient, especially anything touching `order_items`/
+   `pos_order_items` (new nullable `cost_price_snapshot` column) and
+   the new `FINANCE_REPORT_READ` permission gate. Web rebuild and
+   `.aab` rebuild are NOT ready yet — reporting UI phase hasn't started,
+   owner wants backend-heavy SQL reporting work done first this round.
 1. ~~Laptop: build the web bundle~~ **DONE** (`b89ba8c`).
 2. ~~VPS: serve the bundle, nginx vhost, TLS, `www` → apex 301~~ **DONE**
    (2026-09-03 — see "Recently Completed"; `https://mrsales.store` is live).
