@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:provider/provider.dart';
 import 'package:mr_sales/api/api_exception.dart';
+import 'package:mr_sales/api/hr_api.dart';
 import 'package:mr_sales/api/staff_api.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/components/custom_appbar.dart';
@@ -22,12 +23,14 @@ class StoreStaffScreen extends StatefulWidget {
 
 class _StoreStaffScreenState extends State<StoreStaffScreen> {
   StaffApi? _api;
+  HrApi? _hrApi;
   Future<List<StoreStaffMember>>? _future;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _api ??= StaffApi(context.read<AuthState>().client);
+    _hrApi ??= HrApi(context.read<AuthState>().client);
     _future ??= _api!.list();
   }
 
@@ -44,10 +47,11 @@ class _StoreStaffScreenState extends State<StoreStaffScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _AddStaffFormSheet(api: _api!),
+      builder: (_) => _AddStaffFormSheet(api: _api!, hrApi: _hrApi!),
     );
     if (added == true) {
-      Fluttertoast.showToast(msg: 'Team member added');
+      if (!mounted) return;
+      Fluttertoast.showToast(msg: context.trOnce('staff.added'));
       await _reload();
     }
   }
@@ -60,13 +64,14 @@ class _StoreStaffScreenState extends State<StoreStaffScreen> {
     } on ApiException catch (e) {
       Fluttertoast.showToast(msg: e.message);
     } catch (e) {
-      Fluttertoast.showToast(msg: "Couldn't change that role.");
+      if (!mounted) return;
+      Fluttertoast.showToast(msg: context.trOnce('staff.changeRoleFailed'));
     }
   }
 
   Future<void> _toggleActive(StoreStaffMember member) async {
     if (!member.isActive) {
-      Fluttertoast.showToast(msg: 'Change their role to reactivate them');
+      Fluttertoast.showToast(msg: context.trOnce('staff.reactivateHint'));
       return;
     }
     try {
@@ -75,7 +80,8 @@ class _StoreStaffScreenState extends State<StoreStaffScreen> {
     } on ApiException catch (e) {
       Fluttertoast.showToast(msg: e.message);
     } catch (e) {
-      Fluttertoast.showToast(msg: "Couldn't remove that team member.");
+      if (!mounted) return;
+      Fluttertoast.showToast(msg: context.trOnce('staff.removeFailed'));
     }
   }
 
@@ -263,9 +269,10 @@ class _StaffTile extends StatelessWidget {
 }
 
 class _AddStaffFormSheet extends StatefulWidget {
-  const _AddStaffFormSheet({required this.api});
+  const _AddStaffFormSheet({required this.api, required this.hrApi});
 
   final StaffApi api;
+  final HrApi hrApi;
 
   @override
   State<_AddStaffFormSheet> createState() => _AddStaffFormSheetState();
@@ -274,12 +281,20 @@ class _AddStaffFormSheet extends StatefulWidget {
 class _AddStaffFormSheetState extends State<_AddStaffFormSheet> {
   final formKey = GlobalKey<FormState>();
   final emailCtrl = TextEditingController();
+  final amountCtrl = TextEditingController();
   String _role = 'STORE_EMPLOYEE';
+  SalaryBasis _salaryBasis = SalaryBasis.monthly;
   bool _submitting = false;
+  bool _savingSalary = false;
+  // Two-step flow: create the member first (backend has no combined
+  // create+salary endpoint), then offer to set their salary in the same
+  // sheet so it isn't left for a separate later HR-screen visit.
+  StoreStaffMember? _createdMember;
 
   @override
   void dispose() {
     emailCtrl.dispose();
+    amountCtrl.dispose();
     super.dispose();
   }
 
@@ -287,7 +302,31 @@ class _AddStaffFormSheetState extends State<_AddStaffFormSheet> {
     if (!formKey.currentState!.validate()) return;
     setState(() => _submitting = true);
     try {
-      await widget.api.add(email: emailCtrl.text.trim(), role: _role);
+      final member = await widget.api.add(email: emailCtrl.text.trim(), role: _role);
+      if (!mounted) return;
+      setState(() => _createdMember = member);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      Fluttertoast.showToast(msg: e.message);
+    } catch (e) {
+      if (!mounted) return;
+      Fluttertoast.showToast(msg: context.trOnce('staff.addFailed'));
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  Future<void> _saveSalaryAndClose() async {
+    final member = _createdMember;
+    if (member == null) return;
+    final amount = double.tryParse(amountCtrl.text.trim());
+    if (amount == null || amount <= 0) {
+      Fluttertoast.showToast(msg: context.trOnce('hr.invalidAmount'));
+      return;
+    }
+    setState(() => _savingSalary = true);
+    try {
+      await widget.hrApi.setSalary(member.id, basis: _salaryBasis, amount: amount);
       if (!mounted) return;
       Navigator.pop(context, true);
     } on ApiException catch (e) {
@@ -295,14 +334,15 @@ class _AddStaffFormSheetState extends State<_AddStaffFormSheet> {
       Fluttertoast.showToast(msg: e.message);
     } catch (e) {
       if (!mounted) return;
-      Fluttertoast.showToast(msg: "Couldn't add that team member.");
+      Fluttertoast.showToast(msg: context.trOnce('hr.salarySaveFailed'));
     } finally {
-      if (mounted) setState(() => _submitting = false);
+      if (mounted) setState(() => _savingSalary = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final member = _createdMember;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: Container(
@@ -311,53 +351,107 @@ class _AddStaffFormSheetState extends State<_AddStaffFormSheet> {
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         ),
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-        child: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Add team member', style: context.headlineSmall),
-              const SizedBox(height: 6),
-              Text(
-                'They must already have a Mr.Sales account with this email.',
-                style: TextStyle(fontSize: 12.5, color: context.theme.hintColor),
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: emailCtrl,
-                decoration: const InputDecoration(labelText: 'Email'),
-                keyboardType: TextInputType.emailAddress,
-                validator: (v) {
-                  if (v == null || v.trim().isEmpty) return 'Required';
-                  if (!v.contains('@')) return 'Enter a valid email';
-                  return null;
-                },
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: _role,
-                decoration: const InputDecoration(labelText: 'Role'),
-                items: const [
-                  DropdownMenuItem(value: 'STORE_MANAGER', child: Text('Manager')),
-                  DropdownMenuItem(value: 'STORE_EMPLOYEE', child: Text('Employee')),
-                  DropdownMenuItem(value: 'STORE_OWNER', child: Text('Owner')),
-                ],
-                onChanged: (v) => setState(() => _role = v ?? 'STORE_EMPLOYEE'),
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: FilledButton(
-                  onPressed: _submitting ? null : _submit,
-                  child: Text(_submitting ? 'Adding...' : 'Add team member'),
-                ),
-              ),
-            ],
-          ),
-        ),
+        child: member == null ? _buildAddForm(context) : _buildSalaryStep(context, member),
       ),
+    );
+  }
+
+  Widget _buildAddForm(BuildContext context) {
+    return Form(
+      key: formKey,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(context.tr('staff.addTitle'), style: context.headlineSmall),
+          const SizedBox(height: 6),
+          Text(
+            context.tr('staff.addHint'),
+            style: TextStyle(fontSize: 12.5, color: context.theme.hintColor),
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: emailCtrl,
+            decoration: InputDecoration(labelText: context.tr('staff.email')),
+            keyboardType: TextInputType.emailAddress,
+            validator: (v) {
+              if (v == null || v.trim().isEmpty) return context.tr('staff.emailRequired');
+              if (!v.contains('@')) return context.tr('staff.emailInvalid');
+              return null;
+            },
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            initialValue: _role,
+            decoration: InputDecoration(labelText: context.tr('staff.role')),
+            items: [
+              DropdownMenuItem(value: 'STORE_MANAGER', child: Text(context.tr('staff.roleManager'))),
+              DropdownMenuItem(value: 'STORE_EMPLOYEE', child: Text(context.tr('staff.roleEmployee'))),
+              DropdownMenuItem(value: 'STORE_OWNER', child: Text(context.tr('staff.roleOwner'))),
+            ],
+            onChanged: (v) => setState(() => _role = v ?? 'STORE_EMPLOYEE'),
+          ),
+          const SizedBox(height: 20),
+          SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: FilledButton(
+              onPressed: _submitting ? null : _submit,
+              child: Text(_submitting ? context.tr('staff.adding') : context.tr('staff.addMember')),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSalaryStep(BuildContext context, StoreStaffMember member) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(context.tr('staff.setSalaryNow'), style: context.headlineSmall),
+        const SizedBox(height: 6),
+        Text(
+          '${member.email} · ${context.tr('staff.setSalaryNowHint')}',
+          style: TextStyle(fontSize: 12.5, color: context.theme.hintColor),
+        ),
+        const SizedBox(height: 16),
+        DropdownButtonFormField<SalaryBasis>(
+          initialValue: _salaryBasis,
+          decoration: InputDecoration(labelText: context.tr('hr.salaryBasis')),
+          items: [
+            DropdownMenuItem(value: SalaryBasis.monthly, child: Text(context.tr('hr.monthly'))),
+            DropdownMenuItem(value: SalaryBasis.daily, child: Text(context.tr('hr.daily'))),
+            DropdownMenuItem(value: SalaryBasis.hourly, child: Text(context.tr('hr.hourly'))),
+          ],
+          onChanged: (v) => setState(() => _salaryBasis = v ?? SalaryBasis.monthly),
+        ),
+        const SizedBox(height: 12),
+        TextFormField(
+          controller: amountCtrl,
+          decoration: InputDecoration(labelText: context.tr('hr.amount')),
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        ),
+        const SizedBox(height: 20),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: _savingSalary ? null : () => Navigator.pop(context, true),
+                child: Text(context.tr('staff.skip')),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton(
+                onPressed: _savingSalary ? null : _saveSalaryAndClose,
+                child: Text(_savingSalary ? context.tr('hr.saving') : context.tr('staff.saveAndContinue')),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

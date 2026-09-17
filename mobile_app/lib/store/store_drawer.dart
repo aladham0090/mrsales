@@ -7,6 +7,7 @@ import 'package:mr_sales/intro_screen.dart';
 import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/state/auth_state.dart';
 import 'package:mr_sales/store/store_assistant_screen.dart';
+import 'package:mr_sales/store/store_business_reports_screen.dart';
 import 'package:mr_sales/store/store_campaigns_screen.dart';
 import 'package:mr_sales/store/store_connectors_screen.dart';
 import 'package:mr_sales/store/store_discounts_screen.dart';
@@ -235,6 +236,12 @@ class StoreDrawer extends StatelessWidget {
           ink: ink,
           onTap: () => go(const StoreAssistantScreen()),
         ),
+      _DrawerTile(
+        icon: Icons.insights_outlined,
+        label: context.tr('drawer.businessReports'),
+        ink: ink,
+        onTap: () => go(const StoreBusinessReportsScreen()),
+      ),
     ];
 
     final stock = <Widget>[

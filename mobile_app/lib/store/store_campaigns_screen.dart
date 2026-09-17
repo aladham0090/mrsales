@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:provider/provider.dart';
 import 'package:mr_sales/api/api_exception.dart';
+import 'package:mr_sales/api/business_report_api.dart';
 import 'package:mr_sales/api/campaign_api.dart';
 import 'package:mr_sales/api/store_product_api.dart';
 import 'package:mr_sales/components/colors.dart';
@@ -307,10 +308,39 @@ class _CampaignDetailScreenState extends State<_CampaignDetailScreen> {
   late Future<Campaign> _future;
   bool _busy = false;
 
+  late final BusinessReportApi _reportApi =
+      BusinessReportApi(context.read<AuthState>().client);
+  Future<CampaignPerformanceList>? _performanceFuture;
+
   @override
   void initState() {
     super.initState();
     _future = widget.api.get(widget.campaignId);
+    _performanceFuture = _reportApi.campaignPerformance(widget.campaignId);
+  }
+
+  Future<void> _reloadPerformance() {
+    final future = _reportApi.campaignPerformance(widget.campaignId);
+    setState(() => _performanceFuture = future);
+    return future;
+  }
+
+  Future<void> _addPerformanceEntry() async {
+    final savedMsg = context.trOnce('bizReports.campaignPerformanceSaved');
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _CampaignPerformanceFormSheet(
+        api: _reportApi,
+        campaignId: widget.campaignId,
+      ),
+    );
+    if (saved == true) {
+      Fluttertoast.showToast(msg: savedMsg);
+      if (!mounted) return;
+      await _reloadPerformance();
+    }
   }
 
   Future<void> _run(Future<Campaign> Function() action, String okMsg) async {
@@ -411,6 +441,70 @@ class _CampaignDetailScreenState extends State<_CampaignDetailScreen> {
                     c.hasMetaKey ? 'On file' : null,
                     inkFaint,
                     ink),
+
+                const SizedBox(height: 20),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    _SectionLabel(context.tr('bizReports.tabPerformance'), color: inkFaint),
+                    TextButton.icon(
+                      onPressed: _addPerformanceEntry,
+                      icon: const Icon(Icons.add, size: 16),
+                      label: Text(context.tr('bizReports.logPerformance')),
+                    ),
+                  ],
+                ),
+                FutureBuilder<CampaignPerformanceList>(
+                  future: _performanceFuture,
+                  builder: (context, snap) {
+                    if (snap.connectionState == ConnectionState.waiting) {
+                      return const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 12),
+                        child: Center(child: CircularProgressIndicator()),
+                      );
+                    }
+                    if (!snap.hasData) {
+                      return Text(context.tr('bizReports.noPerformanceYet'),
+                          style: TextStyle(fontSize: 12.5, color: inkFaint));
+                    }
+                    final perf = snap.data!;
+                    if (perf.entries.isEmpty) {
+                      return Text(context.tr('bizReports.noPerformanceYet'),
+                          style: TextStyle(fontSize: 12.5, color: inkFaint));
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            border: Border.all(color: inkFaint.withValues(alpha: 0.3)),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                '${context.tr('bizReports.totalSpent')}: '
+                                '${perf.totalSpent.toStringAsFixed(2)} ${perf.currency}',
+                                style: TextStyle(fontSize: 12, color: ink),
+                              ),
+                              Text(
+                                perf.overallRoas != null
+                                    ? 'ROAS ${perf.overallRoas!.toStringAsFixed(2)}x'
+                                    : 'ROAS —',
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: ColorConstant.accent),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(context.tr('bizReports.manualEntryNote'),
+                            style: TextStyle(fontSize: 10.5, color: inkFaint, fontStyle: FontStyle.italic)),
+                      ],
+                    );
+                  },
+                ),
 
                 const SizedBox(height: 26),
                 if (_busy)
@@ -995,6 +1089,164 @@ class _ProductPicker extends StatelessWidget {
             }).toList(),
           );
         },
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Manual campaign-performance entry (SQL reporting round item #12). No
+// ad-platform integration exists to pull real spend/leads/conversions in
+// automatically, so the owner logs what a campaign actually did after
+// running it elsewhere (Facebook Ads Manager etc.) - ROAS is computed from
+// whatever is entered here and always shown as a manually-reported figure.
+// ---------------------------------------------------------------------------
+
+class _CampaignPerformanceFormSheet extends StatefulWidget {
+  const _CampaignPerformanceFormSheet({required this.api, required this.campaignId});
+
+  final BusinessReportApi api;
+  final String campaignId;
+
+  @override
+  State<_CampaignPerformanceFormSheet> createState() =>
+      _CampaignPerformanceFormSheetState();
+}
+
+class _CampaignPerformanceFormSheetState
+    extends State<_CampaignPerformanceFormSheet> {
+  final _formKey = GlobalKey<FormState>();
+  final _spentCtrl = TextEditingController();
+  final _leadsCtrl = TextEditingController(text: '0');
+  final _conversionsCtrl = TextEditingController(text: '0');
+  final _revenueCtrl = TextEditingController(text: '0');
+  DateTime _reportedOn = DateTime.now();
+  bool _submitting = false;
+
+  @override
+  void dispose() {
+    _spentCtrl.dispose();
+    _leadsCtrl.dispose();
+    _conversionsCtrl.dispose();
+    _revenueCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _reportedOn,
+      firstDate: DateTime(DateTime.now().year - 2),
+      lastDate: DateTime.now(),
+    );
+    if (picked != null) setState(() => _reportedOn = picked);
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _submitting = true);
+    try {
+      await widget.api.recordCampaignPerformance(
+        widget.campaignId,
+        reportedOn: _reportedOn,
+        amountSpent: double.parse(_spentCtrl.text.trim()),
+        leads: int.tryParse(_leadsCtrl.text.trim()) ?? 0,
+        conversions: int.tryParse(_conversionsCtrl.text.trim()) ?? 0,
+        attributedRevenue: double.tryParse(_revenueCtrl.text.trim()) ?? 0,
+      );
+      if (!mounted) return;
+      Navigator.pop(context, true);
+    } on ApiException catch (e) {
+      Fluttertoast.showToast(msg: e.message);
+    } catch (_) {
+      Fluttertoast.showToast(msg: context.trOnce('bizReports.campaignPerformanceSaveFailed'));
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = context.theme.brightness == Brightness.dark;
+    final inkFaint = isDark ? ColorConstant.inkOnDarkSoft : ColorConstant.inkFaint;
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Container(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.9),
+        decoration: BoxDecoration(
+          color: context.theme.scaffoldBackgroundColor,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+        child: SingleChildScrollView(
+          child: Form(
+            key: _formKey,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(context.tr('bizReports.logPerformance'), style: context.headlineSmall),
+                const SizedBox(height: 4),
+                Text(context.tr('bizReports.manualEntryNote'),
+                    style: TextStyle(fontSize: 12, color: inkFaint)),
+                const SizedBox(height: 16),
+                InkWell(
+                  onTap: _pickDate,
+                  child: InputDecorator(
+                    decoration: InputDecoration(labelText: context.tr('bizReports.reportedOn')),
+                    child: Text(
+                        '${_reportedOn.year}-${_reportedOn.month.toString().padLeft(2, '0')}-${_reportedOn.day.toString().padLeft(2, '0')}'),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _spentCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                  decoration: InputDecoration(labelText: context.tr('bizReports.amountSpent')),
+                  validator: (v) {
+                    final n = double.tryParse((v ?? '').trim());
+                    if (n == null || n < 0) return context.trOnce('hr.invalidAmount');
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _leadsCtrl,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: InputDecoration(labelText: context.tr('bizReports.leads')),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _conversionsCtrl,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: InputDecoration(labelText: context.tr('bizReports.conversions')),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _revenueCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                  decoration: InputDecoration(labelText: context.tr('bizReports.attributedRevenue')),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: _submitting ? null : _submit,
+                    style: FilledButton.styleFrom(backgroundColor: ColorConstant.accent, padding: const EdgeInsets.symmetric(vertical: 14)),
+                    child: _submitting
+                        ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        : Text(context.tr('common.save'), style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.white)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
