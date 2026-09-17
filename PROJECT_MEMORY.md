@@ -1,6 +1,6 @@
 # Mr.Sales — Project Memory
 
-Last updated: 2026-09-16 (product-photo-upload + SQL reporting round shipped)
+Last updated: 2026-09-17 (reporting UI shipped, add-employee salary gap fixed)
 
 Logbook of *where we are*. Technical decisions live in `ARCHITECTURE.md`,
 `SUPPLIER_INVENTORY_ARCHITECTURE.md`, and the `V1.0.0.x/` folders; full change
@@ -56,26 +56,39 @@ end-to-end re-run is still pending.
 
 ## In Progress
 
-- **VPS pull pending (2026-09-16):** commits `ad45b67` → `62ea717`
+- **VPS pull pending (2026-09-17):** commits `ad45b67` → `94a5a36`
   pushed to `origin/master` — see "Recently Completed" below. Owner
   needs to pull and run `alembic upgrade head` (chain:
   `c1f4a90e2d73` → `d4e8b21f6a97` → `a1c4e8b2f907`, all untested
-  against a live DB — Docker wasn't available on the dev laptop this
-  whole session) before ANY of today's new features work in production.
-- **New `.aab` built (2026-09-16, NOT yet uploaded to Play Console):**
-  version 1.0.8, versionCode **8**, 61.7 MB, signed with the upload key
+  against a live DB — Docker has not been available on the dev laptop
+  across this entire multi-day session, owner explicitly declined
+  starting it on 2026-09-17) before ANY of this round's features work
+  in production. **No real pytest run has happened this whole session**
+  — every round so far was verified via static checks only (clean
+  imports, pyflakes, `flutter analyze`, route/mapper registration
+  checks). Recommend a real test-suite run against a live Postgres
+  before/soon after the VPS migration, given the volume of backend
+  changes stacked up untested.
+- **New `.aab` built (2026-09-16, NOT yet uploaded to Play Console, now
+  STALE):** version 1.0.8, versionCode **8**, 61.7 MB, signed
   (`jarsigner -verify` → "jar verified.", cert valid to 2054), path
-  `mobile_app/build/app/outputs/bundle/release/app-release.aab`. Content
-  = the Enhance round (`ad45b67`) only. **This build predates BOTH the
-  product-photo-upload feature AND the SQL reporting round** (both are
-  backend-only so far, no UI wired for reporting yet) — rebuild before
-  uploading once there's UI worth shipping for either.
+  `mobile_app/build/app/outputs/bundle/release/app-release.aab`.
+  Content = the Enhance round (`ad45b67`) ONLY — does not include
+  product photos, SQL reporting, the reporting UI, or the add-employee
+  salary fix, all shipped after this build. **Rebuild before uploading
+  to Play Console** once the owner is ready to ship what's landed since.
 - **Multi-location stock (Branches/Warehouses) — explicitly deferred.**
   Owner confirmed stores DO need multi-location support eventually, but
   agreed it's a real architecture project (Product.stock_quantity is
   currently one number per product per store; POS, orders, purchase
   receiving, and stock_movements all assume single-location) and should
   be its own dedicated round, not bundled into reporting. Not started.
+- **Admin dashboard — owner said "we need to work on the admin
+  dashboard" after this round, instructions pending (2026-09-17).**
+  Nothing scoped yet; wait for the owner's brief before starting
+  anything. Unclear yet whether this means a platform-level admin
+  panel (managing stores/subscriptions across the whole Mr.Sales
+  platform) or something store-scoped — don't assume, ask when briefed.
 - **Mobile rebrand tail** (committed this session): removed the custom
   `LazaIcons` font, replaced with Material `Icons.*` across
   `drawer.dart` / `home_screen.dart` / `product_details.dart` /
@@ -83,6 +96,67 @@ end-to-end re-run is still pending.
   pubspec font block; iOS bundle id → `store.mrsales.app`.
 
 ## Recently Completed
+
+- **`94a5a36` (2026-09-17) — Reporting UI + add-employee salary gap fix
+  (UI only, no backend changes, no version bump).** Owner asked for two
+  things together: build UI for the 13 SQL reports from `62ea717`, and
+  audit every UI surface from the last 2 days of work for completeness
+  — explicitly naming the add-employee "+" form as a check ("make sure
+  the (+) sign to add a new employee is still there with all the new
+  requirements to add a new employee like salary and others").
+  - **Audit found a real gap**: the add-employee form had email + role
+    only — salary was never wired in, because the backend has no
+    combined create-employee-with-salary endpoint (salary is set via a
+    separate `PUT /hr/employees/{id}/salary` call after the employee
+    already exists) and the earlier HR round only wired that into the
+    standalone HR screen. Fixed with an inline second step in the same
+    add sheet: create the employee, then "Set their salary now?" (using
+    the same HR endpoint), with a Skip option since it isn't backend-
+    required at creation. The whole add-employee sheet also had zero
+    i18n before this — added 23 new `staff.*` keys, EN+AR.
+  - **Everything else from the last 2 days' work checked out already
+    working**: store profile fields, shift-gated checkout, the 3
+    distinct inventory stock-tile filters, export-sheet wiring, product
+    photos, the enhanced product form fields (nothing regressed from
+    later commits touching the same file), the orders-navigation fix,
+    and all of today's new routers being registered. Connectors'
+    owner-only gating is enforced **server-side only** — confirmed
+    consistent with how every owner-only feature in this app already
+    works (see reporting UI note below), not a bug.
+  - **Reporting UI**: new `store_business_reports_screen.dart` hub —
+    Overview, Products/slow-movers, Customers, Expenses (with add/
+    delete CRUD — nothing existed to enter an expense from before this),
+    Profit & Loss, Payments, Staff, AI Insights (a static evidence-cited
+    panel, not routed through the assistant chat — a judgement call,
+    reasoned as more discoverable). Sales/Purchase/Inventory/Suppliers
+    were left as their existing dedicated screens rather than
+    duplicated into the hub. **Campaigns performance** (manual spend/
+    leads/conversions/ROAS entry) went into the existing campaign-
+    detail screen instead of the hub — reads better next to the
+    campaign it's reporting on. Every list view has the 10/25/100
+    inline row picker (owner's requested default: 25) and a "Download
+    full report" prompt via the existing Excel/PDF export sheet once
+    truncated. No charting library existed in `pubspec.yaml` — rather
+    than add one, generalized the app's existing hand-rolled
+    `RevenueChart` into a reusable `LabeledBarChart`.
+  - **Important finding for later**: this app has **no client-side role
+    concept anywhere** — `AuthState` exposes no role field. So the
+    financial report tabs (Expenses/P&L/Payments, server-gated behind
+    `FINANCE_REPORT_READ`) are shown to every store user and only show
+    a locked-state message if the server rejects the call — they are
+    NOT hidden from non-owner staff client-side. This matches how every
+    other owner-only feature in this app already works (HR, Connectors,
+    etc.) so it's not a regression, but if the owner ever wants a
+    cleaner "don't even show the tab to a cashier" experience, that
+    needs a real client-side role concept added — doesn't exist today.
+  - New drawer tile "Business Reports" in the Insights section — did
+    NOT reuse the existing bottom-nav "Reports" tab, since that's
+    specifically the sales dashboard, a different screen.
+  - `flutter analyze` clean (3 known pre-existing infos only). **No
+    live Postgres available this session — static verification only**,
+    same limitation noted above under "In Progress."
+  - **Left incomplete**: no edit-in-place for an expense once created
+    (create/delete only — no backend PATCH exists yet for expenses).
 
 - **`62ea717` (2026-09-16) — Product photo upload + SQL reporting round
   (backend only, no version bump, no UI).**
@@ -229,14 +303,24 @@ end-to-end re-run is still pending.
 
 ## Next Steps
 
-0. **VPS (2026-09-16):** `git pull`, then `alembic upgrade head` to
-   apply the full chain up to `a1c4e8b2f907` — watch closely, none of
-   it is tested against a real DB. Then run the backend test suite if
-   convenient, especially anything touching `order_items`/
-   `pos_order_items` (new nullable `cost_price_snapshot` column) and
-   the new `FINANCE_REPORT_READ` permission gate. Web rebuild and
-   `.aab` rebuild are NOT ready yet — reporting UI phase hasn't started,
-   owner wants backend-heavy SQL reporting work done first this round.
+0. **VPS (2026-09-17):** `git pull`, then `alembic upgrade head` to
+   apply the full chain up to `a1c4e8b2f907` — watch closely, NONE of
+   it is tested against a real DB (no Docker across this whole
+   session). Strongly recommend running the backend test suite for
+   real once there's a live DB, especially anything touching
+   `order_items`/`pos_order_items` (new nullable `cost_price_snapshot`
+   column) and the new `FINANCE_REPORT_READ` permission gate. Web
+   rebuild and `.aab` rebuild are NOT ready yet — reporting UI has
+   landed now, but the owner hasn't said the feature work is finished.
+1. **Admin dashboard — waiting on the owner's brief (2026-09-17).**
+   Owner said "we need to work on the admin dashboard" right after the
+   reporting UI round and explicitly said to wait for instructions.
+   Nothing scoped. Don't assume platform-level vs. store-level scope —
+   ask when briefed.
+
+*(Items below this point are historical/stale — pre-1.0.0.6 era,
+mostly superseded. Kept for the launch-day checklist context.)*
+
 1. ~~Laptop: build the web bundle~~ **DONE** (`b89ba8c`).
 2. ~~VPS: serve the bundle, nginx vhost, TLS, `www` → apex 301~~ **DONE**
    (2026-09-03 — see "Recently Completed"; `https://mrsales.store` is live).
@@ -258,6 +342,8 @@ end-to-end re-run is still pending.
 
 ## Open Questions / Waiting on Owner
 
+- **Admin dashboard scope (2026-09-17)** — owner is writing up
+  instructions separately. Do not start anything until briefed.
 - Android `applicationId` is now `store.mrsales.app` and becomes **permanent**
   after the first Play upload — confirm that's the id you want before uploading.
 - Nothing else blocking.
