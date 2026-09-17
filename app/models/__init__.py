@@ -7,12 +7,15 @@ autogeneration and for test-time table creation.
 from app.database.base import Base
 from app.models.audit_log import AuditLog
 from app.models.campaign import Campaign, CampaignProduct
+from app.models.campaign_performance import CampaignPerformance
 from app.models.category import Category
 from app.models.chat_message import ChatMessage
 from app.models.chat_session import ChatSession
+from app.models.connector import StoreConnectorSettings
 from app.models.customer import Customer
 from app.models.delivery import StoreDeliverySettings
 from app.models.discount import Discount, SessionDiscountStep
+from app.models.expense import Expense
 from app.models.location import StoreLocation
 from app.models.order import Order
 from app.models.order_dispatch import OrderDispatch
@@ -21,6 +24,7 @@ from app.models.owner_chat import OwnerChatMessage, OwnerChatSession
 from app.models.pos_order import PosOrder, PosOrderItem
 from app.models.pos_shift import PosShift
 from app.models.product import Product, ProductImage
+from app.models.product_price_history import ProductPriceHistory
 from app.models.store_cash_movement import StoreCashMovement
 from app.models.purchase_order import (
     PurchaseOrder,
@@ -38,12 +42,14 @@ __all__ = [
     "Base",
     "AuditLog",
     "Campaign",
+    "CampaignPerformance",
     "CampaignProduct",
     "Category",
     "ChatMessage",
     "ChatSession",
     "Customer",
     "Discount",
+    "Expense",
     "Order",
     "OrderDispatch",
     "OrderItem",
@@ -54,6 +60,7 @@ __all__ = [
     "PosShift",
     "Product",
     "ProductImage",
+    "ProductPriceHistory",
     "ProductSupplier",
     "PurchaseOrder",
     "PurchaseOrderItem",
@@ -62,6 +69,7 @@ __all__ = [
     "StockMovement",
     "Store",
     "StoreCashMovement",
+    "StoreConnectorSettings",
     "StoreDeliverySettings",
     "StoreLocation",
     "StoreUser",

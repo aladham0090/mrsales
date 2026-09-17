@@ -22,3 +22,7 @@ htmlcov/
 mobile_app/.git-laza-template-backup/
 Read only.txt
 TERMS_AND_CONDITIONS_DRAFT.txt
+
+# Uploaded product photos (local-disk storage, Enhance.txt follow-up).
+# Real uploads live only on the VPS's disk, never in git.
+/uploads/

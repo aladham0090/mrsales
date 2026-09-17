@@ -6,6 +6,7 @@ from fastapi import APIRouter
 
 from app.api.v1 import (
     auth_routes,
+    business_report_routes,
     campaign_routes,
     category_routes,
     chat_routes,
@@ -32,6 +33,9 @@ from app.api.v1 import (
 
 api_router = APIRouter()
 api_router.include_router(auth_routes.router)
+api_router.include_router(business_report_routes.router)
+api_router.include_router(business_report_routes.expense_router)
+api_router.include_router(business_report_routes.campaign_performance_router)
 api_router.include_router(campaign_routes.router)
 api_router.include_router(category_routes.router)
 api_router.include_router(chat_routes.router)
@@ -49,6 +53,7 @@ api_router.include_router(pos_order_routes.router)
 api_router.include_router(pos_shift_routes.router)
 api_router.include_router(pricing_routes.router)
 api_router.include_router(product_routes.router)
+api_router.include_router(product_routes.media_router)
 api_router.include_router(purchase_order_routes.router)
 api_router.include_router(report_routes.router)
 api_router.include_router(store_routes.router)

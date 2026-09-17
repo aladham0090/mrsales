@@ -38,6 +38,7 @@ from app.core.security import AuthContext
 from app.models.pos_order import PosOrder, PosOrderItem
 from app.models.store_cash_movement import StoreCashMovement
 from app.repositories.audit_repository import AuditRepository
+from app.repositories.cost_pricing import current_unit_costs
 from app.repositories.pos_order_repository import (
     PosOrderRepository,
     StoreCashMovementRepository,
@@ -150,6 +151,13 @@ class PosOrderService:
         if open_shift is None:
             raise NoOpenShiftException()
 
+        # Same COGS-snapshot rule as OrderService._create_order_row: a
+        # product with no supplier link keeps cost_price_snapshot NULL,
+        # excluded from P&L's COGS rather than assumed zero.
+        costs = await current_unit_costs(
+            self._session, store_id, [line.product_id for line in quote.lines]
+        )
+
         order = PosOrder(
             store_id=store_id,
             cashier_user_id=auth.user_id,
@@ -173,6 +181,7 @@ class PosOrderService:
                 quantity=line.quantity,
                 discount_snapshot=line.discount_amount,
                 line_total=line.line_total,
+                cost_price_snapshot=costs.get(line.product_id),
             )
             for line in quote.lines
         ]

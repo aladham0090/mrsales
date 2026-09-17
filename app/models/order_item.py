@@ -45,6 +45,15 @@ class OrderItem(UUIDPrimaryKeyMixin, Base):
         Numeric(12, 2), nullable=False, default=Decimal("0.00")
     )
     line_total: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    # SQL reporting round: the product's per-unit supplier cost at the moment
+    # of sale, so Profit & Loss can compute real COGS instead of joining
+    # today's (possibly since-changed) cost price. NULL for every order
+    # placed before this column existed, and for a sale with no cost on file
+    # at all (no supplier link) — the P&L report excludes NULL rows from COGS
+    # rather than treating them as zero cost, which would overstate profit.
+    cost_price_snapshot: Mapped[Decimal | None] = mapped_column(
+        Numeric(12, 2), nullable=True
+    )
 
     order: Mapped[Order] = relationship("Order", back_populates="items")
 
@@ -53,6 +62,10 @@ class OrderItem(UUIDPrimaryKeyMixin, Base):
         CheckConstraint("unit_price_snapshot >= 0", name="ck_order_items_price_non_negative"),
         CheckConstraint("discount_snapshot >= 0", name="ck_order_items_discount_non_negative"),
         CheckConstraint("line_total >= 0", name="ck_order_items_line_total_non_negative"),
+        CheckConstraint(
+            "cost_price_snapshot IS NULL OR cost_price_snapshot >= 0",
+            name="ck_order_items_cost_non_negative",
+        ),
         CheckConstraint(
             "line_total = (unit_price_snapshot * quantity) - discount_snapshot",
             name="ck_order_items_line_total_consistent",

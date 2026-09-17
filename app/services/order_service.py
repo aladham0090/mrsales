@@ -37,6 +37,7 @@ from app.core.security import AuthContext
 from app.models.order import Order
 from app.models.order_item import OrderItem
 from app.repositories.audit_repository import AuditRepository
+from app.repositories.cost_pricing import current_unit_costs
 from app.repositories.order_repository import OrderItemRepository, OrderRepository
 from app.schemas.order import OrderCreateRequest
 from app.services.customer_service import CustomerService
@@ -161,6 +162,17 @@ class OrderService:
             store_id=payload.store_id, discount_ids=quote.consumed_discount_ids
         )
 
+        # Snapshot each line's current cost so Profit & Loss can compute real
+        # COGS later without joining a supplier cost that may since have
+        # changed. A product with no supplier link is simply absent — its
+        # line keeps cost_price_snapshot NULL, excluded from COGS rather than
+        # assumed zero (see OrderItem.cost_price_snapshot).
+        costs = await current_unit_costs(
+            self._session,
+            payload.store_id,
+            [line.product_id for line in quote.lines],
+        )
+
         order = Order(
             customer_id=customer_id,
             session_id=payload.session_id,
@@ -182,6 +194,7 @@ class OrderService:
                 quantity=line.quantity,
                 discount_snapshot=line.discount_amount,
                 line_total=line.line_total,
+                cost_price_snapshot=costs.get(line.product_id),
             )
             for line in quote.lines
         ]

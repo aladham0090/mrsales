@@ -10,6 +10,7 @@ import 'package:mr_sales/extensions/context_extension.dart';
 import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/state/auth_state.dart';
 import 'package:mr_sales/store/import_result_sheet.dart';
+import 'package:mr_sales/store/product_photos_sheet.dart';
 import 'package:mr_sales/theme.dart';
 
 /// Store products list, scoped to one category (V1.0.0.7). Reached by
@@ -274,6 +275,7 @@ class _StoreProductsScreenState extends State<StoreProductsScreen> {
                         padding: const EdgeInsets.only(bottom: 10),
                         child: _ProductTile(
                           product: product,
+                          api: _api!,
                           surface: surface,
                           line: line,
                           ink: ink,
@@ -427,6 +429,7 @@ class _ImportButton extends StatelessWidget {
 class _ProductTile extends StatelessWidget {
   const _ProductTile({
     required this.product,
+    required this.api,
     required this.surface,
     required this.line,
     required this.ink,
@@ -436,6 +439,7 @@ class _ProductTile extends StatelessWidget {
   });
 
   final StoreOwnedProduct product;
+  final StoreProductApi api;
   final Color surface;
   final Color line;
   final Color ink;
@@ -475,6 +479,16 @@ class _ProductTile extends StatelessWidget {
                     style: TextStyle(fontSize: 12, color: inkFaint)),
               ],
             ),
+          ),
+          IconButton(
+            onPressed: () => showProductPhotosSheet(
+              context,
+              api: api,
+              productId: product.id,
+              productName: product.name,
+            ),
+            icon: Icon(Icons.photo_camera_outlined, size: 19, color: inkFaint),
+            tooltip: context.tr('products.photos'),
           ),
           IconButton(
             onPressed: onToggleActive,

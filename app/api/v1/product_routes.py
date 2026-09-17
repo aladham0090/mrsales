@@ -6,8 +6,9 @@ from decimal import Decimal
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile, status
 
+from app.core import product_image_storage
 from app.core.permissions import Permission
 from app.dependencies import ClientIp, DbSession, StoreAuth, require_permission
 from app.schemas.common import ERROR_RESPONSES, PagedResult, SuccessResponse, ok
@@ -19,10 +20,20 @@ from app.schemas.product import (
     ProductUpdateRequest,
     PublicProductResponse,
 )
+from app.core.config import settings
 from app.services.bulk_import_service import BulkImportService
 from app.services.product_service import ProductService
 
 router = APIRouter(prefix="/products", tags=["products"], responses=ERROR_RESPONSES)
+
+# Separate, unauthenticated router: product photo files. Kept out of
+# `/products/{product_id}/...` on purpose so its path segments never have to
+# be disambiguated against the authenticated image routes below (an
+# `{image_id}` vs. a `{filename}` segment in the same position would be
+# ambiguous to route on). Registered in app/api/v1/router.py under the same
+# `/api/v1` prefix as everything else, so a served photo's full URL is e.g.
+# `{api_base}/media/products/{store_id}/{product_id}/{filename}`.
+media_router = APIRouter(prefix="/media/products", tags=["products"])
 
 
 def get_product_service(session: DbSession) -> ProductService:
@@ -252,3 +263,76 @@ async def list_product_images(
 ) -> dict:
     images = await service.list_images(auth, product_id)
     return ok([ProductImageResponse.model_validate(i) for i in images])
+
+
+@router.post(
+    "/{product_id}/images/upload",
+    status_code=status.HTTP_201_CREATED,
+    response_model=SuccessResponse[ProductImageResponse],
+    summary="Upload a photo file and attach it to a product",
+    description=(
+        "Multipart upload (JPEG/PNG/WEBP, "
+        f"max {settings.product_image_max_bytes // (1024 * 1024)}MB). Saves "
+        "the file to the server's local disk and creates the image row in "
+        "one call — for a caller that already has a hosted URL, use POST "
+        "`/{product_id}/images` instead."
+    ),
+)
+async def upload_product_image(
+    product_id: UUID,
+    service: ProductServiceDep,
+    auth: Annotated[
+        StoreAuth, Depends(require_permission(Permission.PRODUCT_WRITE))
+    ],
+    file: Annotated[UploadFile, File(description="A .jpg, .png, or .webp file")],
+    is_primary: Annotated[bool, Form()] = False,
+) -> dict:
+    data = await file.read()
+    image = await service.upload_image(
+        auth,
+        product_id,
+        content_type=file.content_type,
+        data=data,
+        is_primary=is_primary,
+    )
+    return ok(ProductImageResponse.model_validate(image), message="Image uploaded")
+
+
+@router.delete(
+    "/{product_id}/images/{image_id}",
+    response_model=SuccessResponse[None],
+    summary="Remove an image from a product",
+)
+async def delete_product_image(
+    product_id: UUID,
+    image_id: UUID,
+    service: ProductServiceDep,
+    auth: Annotated[
+        StoreAuth, Depends(require_permission(Permission.PRODUCT_DELETE))
+    ],
+) -> dict:
+    await service.delete_image(auth, product_id, image_id)
+    return ok(None, message="Image removed")
+
+
+@media_router.get(
+    "/{store_id}/{product_id}/{filename}",
+    summary="Fetch a locally-stored product photo",
+    description=(
+        "Public — no auth — the same as any product photo on a storefront. "
+        "Only serves files this API itself saved via the upload route above."
+    ),
+)
+async def serve_product_image(
+    store_id: UUID, product_id: UUID, filename: str
+) -> Response:
+    path = product_image_storage.resolve_for_read(
+        store_id=store_id, product_id=product_id, filename=filename
+    )
+    if not path.is_file():
+        return Response(status_code=status.HTTP_404_NOT_FOUND)
+    return Response(
+        content=path.read_bytes(),
+        media_type=product_image_storage.content_type_for_filename(filename),
+        headers={"Cache-Control": "public, max-age=31536000, immutable"},
+    )

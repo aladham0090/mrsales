@@ -10,14 +10,23 @@ import csv
 import io
 import uuid
 from datetime import datetime, timezone
+from decimal import Decimal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.exceptions import SupplierNotFoundException
+from app.core.exceptions import ProductNotFoundException, SupplierNotFoundException
 from app.core.security import AuthContext
 from app.repositories.inventory_report_repository import SupplierReportRepository
+from app.repositories.product_repository import ProductRepository
 from app.repositories.supplier_repository import SupplierRepository
+from app.schemas.business_report import (
+    AgingBucket,
+    CostMovementPoint,
+    OnTimeDeliveryResponse,
+    OutstandingAgingResponse,
+    SupplierCostMovementResponse,
+)
 from app.schemas.inventory_report import (
     OutstandingPurchaseOrderEntry,
     SupplierSpendEntry,
@@ -30,6 +39,7 @@ class SupplierReportService:
         self._session = session
         self._reports = SupplierReportRepository(session)
         self._suppliers = SupplierRepository(session)
+        self._products = ProductRepository(session)
 
     async def spend_summary(
         self,
@@ -158,3 +168,89 @@ class SupplierReportService:
         writer.writerow(headers)
         writer.writerows(rows)
         return buffer.getvalue()
+
+    # --- report #4 extensions: cost movement / on-time / aging (SQL round) --
+
+    async def cost_movement(
+        self,
+        auth: AuthContext,
+        product_id: uuid.UUID,
+        *,
+        supplier_id: uuid.UUID | None = None,
+        limit: int = 25,
+    ) -> SupplierCostMovementResponse:
+        store_id = auth.require_store_id()
+        product = await self._products.get_for_store(product_id, store_id)
+        if product is None:
+            raise ProductNotFoundException()
+        if supplier_id is not None:
+            supplier = await self._suppliers.get_for_store(supplier_id, store_id)
+            if supplier is None:
+                raise SupplierNotFoundException()
+
+        rows = await self._reports.cost_movement(
+            store_id, product_id, supplier_id=supplier_id, limit=limit
+        )
+        return SupplierCostMovementResponse(
+            product_id=product_id,
+            points=[
+                CostMovementPoint(
+                    purchase_order_created_at=row.created_at,
+                    po_number=row.po_number,
+                    supplier_id=row.supplier_id,
+                    supplier_name=row.supplier_name,
+                    unit_cost=row.unit_cost,
+                )
+                for row in rows
+            ],
+        )
+
+    async def on_time_delivery(
+        self,
+        auth: AuthContext,
+        *,
+        supplier_id: uuid.UUID | None = None,
+        start: datetime | None = None,
+        end: datetime | None = None,
+    ) -> OnTimeDeliveryResponse:
+        store_id = auth.require_store_id()
+        if supplier_id is not None:
+            supplier = await self._suppliers.get_for_store(supplier_id, store_id)
+            if supplier is None:
+                raise SupplierNotFoundException()
+
+        row = await self._reports.on_time_delivery_rate(
+            store_id, supplier_id=supplier_id, start=start, end=end
+        )
+        received = int(row.received_with_expectation or 0)
+        on_time = int(row.on_time_count or 0)
+        return OnTimeDeliveryResponse(
+            received_with_expectation=received,
+            on_time_count=on_time,
+            on_time_rate=(
+                (Decimal(on_time) / Decimal(received)).quantize(Decimal("0.0001"))
+                if received
+                else None
+            ),
+        )
+
+    async def outstanding_aging(
+        self, auth: AuthContext
+    ) -> OutstandingAgingResponse:
+        store_id = auth.require_store_id()
+        today = datetime.now(timezone.utc).date()
+        buckets = await self._reports.outstanding_aging_buckets(store_id, as_of=today)
+        labels = {
+            "current": "Current",
+            "d1_30": "1-30 days",
+            "d31_60": "31-60 days",
+            "d61_90": "61-90 days",
+            "d90_plus": "90+ days",
+        }
+        return OutstandingAgingResponse(
+            currency=settings.default_currency,
+            as_of=today,
+            buckets=[
+                AgingBucket(label=labels[key], amount=buckets[key]) for key in labels
+            ],
+        )

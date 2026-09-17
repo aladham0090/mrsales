@@ -118,6 +118,11 @@ class PurchaseOrderNotFoundException(NotFoundException):
     default_message = "Purchase order was not found"
 
 
+class ExpenseNotFoundException(NotFoundException):
+    error_code = "EXPENSE_NOT_FOUND"
+    default_message = "Expense was not found"
+
+
 class ProductOutOfStockException(ConflictException):
     error_code = "PRODUCT_OUT_OF_STOCK"
     default_message = "A product in this order is out of stock"
@@ -167,6 +172,13 @@ class NoOpenShiftException(BusinessRuleException):
 class OrderNotVoidableException(BusinessRuleException):
     error_code = "ORDER_NOT_VOIDABLE"
     default_message = "This order can no longer be cancelled or voided"
+
+
+class InvalidImageUploadException(ValidationException):
+    """Product photo upload: wrong content-type or over the size cap."""
+
+    error_code = "INVALID_IMAGE_UPLOAD"
+    default_message = "That file can't be used as a product photo"
 
 
 class SubscriptionRequiredException(ForbiddenException):

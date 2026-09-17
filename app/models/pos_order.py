@@ -157,6 +157,13 @@ class PosOrderItem(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         Numeric(12, 2), nullable=False, default=Decimal("0.00")
     )
     line_total: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    # SQL reporting round: same purpose as OrderItem.cost_price_snapshot — the
+    # supplier cost at ring-up time, for real POS-side COGS in Profit & Loss.
+    # NULL for receipts rung up before this column existed or with no cost on
+    # file; P&L excludes NULL rows from COGS rather than assuming zero.
+    cost_price_snapshot: Mapped[Decimal | None] = mapped_column(
+        Numeric(12, 2), nullable=True
+    )
 
     pos_order: Mapped[PosOrder] = relationship("PosOrder", back_populates="items")
 
@@ -174,6 +181,10 @@ class PosOrderItem(UUIDPrimaryKeyMixin, TimestampMixin, Base):
         CheckConstraint(
             "line_total = (unit_price_snapshot * quantity) - discount_snapshot",
             name="ck_pos_order_items_line_total_consistent",
+        ),
+        CheckConstraint(
+            "cost_price_snapshot IS NULL OR cost_price_snapshot >= 0",
+            name="ck_pos_order_items_cost_non_negative",
         ),
         Index("ix_pos_order_items_pos_order_id", "pos_order_id"),
         Index("ix_pos_order_items_product_id", "product_id"),

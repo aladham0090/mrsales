@@ -52,6 +52,14 @@ class Permission(StrEnum):
     # EMPLOYEE, even though employees hold POS_SHIFT_MANAGE (their own
     # shift), which HR reads from but does not expose to them.
     HR_MANAGE = "hr:manage"
+    # SQL reporting round: expenses, Profit & Loss, and the payables/receivables
+    # payments report all expose real money figures beyond what REPORT_READ
+    # already shows (sales/inventory/purchasing volume). Same OWNER-only tier
+    # as HR_MANAGE / PURCHASE_ORDER_MANAGE.
+    FINANCE_REPORT_READ = "finance_report:read"
+    # Entering/editing an expense is itself a financial record, same tier as
+    # reading the reports built from it.
+    EXPENSE_MANAGE = "expense:manage"
 
 
 # V1.0.0.5: a courier bound to one store. Deliberately NOT a superset of
@@ -98,6 +106,8 @@ _STORE_OWNER: frozenset[Permission] = _STORE_MANAGER | frozenset(
         Permission.PURCHASE_ORDER_MANAGE,
         Permission.CONNECTOR_MANAGE,
         Permission.HR_MANAGE,
+        Permission.FINANCE_REPORT_READ,
+        Permission.EXPENSE_MANAGE,
     }
 )
 
@@ -135,6 +145,7 @@ WRITE_PERMISSIONS: frozenset[Permission] = frozenset(
         Permission.DELIVERY_DISPATCH_HANDLE,
         Permission.CONNECTOR_MANAGE,
         Permission.HR_MANAGE,
+        Permission.EXPENSE_MANAGE,
     }
 )
 

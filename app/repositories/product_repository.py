@@ -305,3 +305,19 @@ class ProductImageRepository(BaseRepository[ProductImage]):
             .offset(offset)
         )
         return await self._all(stmt)
+
+    async def count_for_product(self, product_id: uuid.UUID) -> int:
+        stmt = select(func.count()).select_from(ProductImage).where(
+            ProductImage.product_id == product_id
+        )
+        return await self._count(stmt)
+
+    async def clear_primary(self, product_id: uuid.UUID) -> None:
+        """Unset `is_primary` on every image of a product (Section: images
+        are ordered/curated by the owner; a new primary photo replaces the
+        old one rather than leaving two 'primary' rows)."""
+        await self._session.execute(
+            update(ProductImage)
+            .where(ProductImage.product_id == product_id)
+            .values(is_primary=False)
+        )

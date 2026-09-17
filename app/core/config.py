@@ -94,7 +94,15 @@ class Settings(BaseSettings):
     connector_webhook_secret: str | None = None
 
     cors_allow_origins: str = "http://localhost:3000"
-    max_request_body_bytes: int = 2 * 1024 * 1024
+    max_request_body_bytes: int = 6 * 1024 * 1024
+
+    # Product photo uploads (Enhance.txt follow-up): self-hosted on local
+    # disk, not third-party object storage. Files live under
+    # `{product_upload_dir}/{store_id}/{product_id}/{uuid}.{ext}` and are
+    # served back out by product_routes.serve_product_image — never by
+    # nginx directly, so this path need not be web-server-reachable.
+    product_upload_dir: str = "uploads/products"
+    product_image_max_bytes: int = 5 * 1024 * 1024
 
     # Google Sign-In (Section: OAuth). The mobile app's OAuth client ID -
     # every Google ID token we accept must have been issued for this audience.

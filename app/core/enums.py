@@ -254,6 +254,11 @@ class AuditAction(StrEnum):
     CONNECTOR_SETTINGS_UPDATED = "CONNECTOR_SETTINGS_UPDATED"
     EMPLOYEE_SALARY_SET = "EMPLOYEE_SALARY_SET"
     EMPLOYEE_OVERTIME_RECORDED = "EMPLOYEE_OVERTIME_RECORDED"
+    EXPENSE_CREATED = "EXPENSE_CREATED"
+    EXPENSE_UPDATED = "EXPENSE_UPDATED"
+    EXPENSE_DELETED = "EXPENSE_DELETED"
+    PRODUCT_PRICE_CHANGED = "PRODUCT_PRICE_CHANGED"
+    CAMPAIGN_PERFORMANCE_RECORDED = "CAMPAIGN_PERFORMANCE_RECORDED"
 
 
 class StockFilter(StrEnum):
@@ -287,6 +292,19 @@ class SalaryBasis(StrEnum):
     MONTHLY = "MONTHLY"
     DAILY = "DAILY"
     HOURLY = "HOURLY"
+
+
+class ExpenseStatus(StrEnum):
+    """Lifecycle of a manually-entered business expense (SQL reporting round).
+
+    PENDING  — entered, not yet reviewed.
+    APPROVED — counted in Profit & Loss and the Expenses report.
+    REJECTED — kept for the record but excluded from P&L totals.
+    """
+
+    PENDING = "PENDING"
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
 
 
 class ReportExportFormat(StrEnum):

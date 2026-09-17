@@ -13,11 +13,23 @@ from app.ai.providers.base import ToolSpec
 from app.ai.tools.base import ToolResult
 from app.ai.tools.owner_base import OwnerToolContext
 from app.ai.tools.report_tools import (
+    GetBusinessInsightsTool,
+    GetCustomersReportTool,
+    GetExecutiveOverviewTool,
+    GetExpensesReportTool,
+    GetInventoryForecastTool,
     GetInventoryStatusTool,
+    GetPaymentsReportTool,
+    GetProductPerformanceTool,
     GetProductUnitsSoldTool,
+    GetProfitAndLossTool,
     GetSalesSummaryTool,
+    GetSlowMoversTool,
+    GetStaffReportTool,
+    GetStockLedgerTool,
     GetStockListTool,
     GetStockMovementHistoryTool,
+    GetSupplierReliabilityTool,
     GetSupplierSpendTool,
     OwnerTool,
 )
@@ -29,6 +41,19 @@ _DEFAULT_OWNER_TOOLS: tuple[type[OwnerTool], ...] = (
     GetStockListTool,
     GetSupplierSpendTool,
     GetStockMovementHistoryTool,
+    # SQL reporting round: one tool per blueprint report.
+    GetExecutiveOverviewTool,
+    GetProductPerformanceTool,
+    GetSlowMoversTool,
+    GetInventoryForecastTool,
+    GetCustomersReportTool,
+    GetExpensesReportTool,
+    GetProfitAndLossTool,
+    GetPaymentsReportTool,
+    GetStaffReportTool,
+    GetSupplierReliabilityTool,
+    GetStockLedgerTool,
+    GetBusinessInsightsTool,
 )
 
 

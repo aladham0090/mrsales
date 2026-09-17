@@ -15,14 +15,17 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.enums import AuditAction
+from app.core import product_image_storage
 from app.core.exceptions import (
     CategoryNotFoundException,
     ConflictException,
+    NotFoundException,
     ProductNotFoundException,
     ValidationException,
 )
 from app.core.security import AuthContext
 from app.models.product import Product, ProductImage
+from app.models.product_price_history import ProductPriceHistory
 from app.repositories.audit_repository import AuditRepository
 from app.repositories.category_repository import CategoryRepository
 from app.repositories.product_repository import (
@@ -137,7 +140,33 @@ class ProductService:
         if "category_id" in values and values["category_id"] is not None:
             await self._assert_category_owned(store_id, values["category_id"])
 
+        # SQL reporting round: Product.price had zero history before this —
+        # every change was silently lossy. Capture it here, the one place a
+        # price can change, before the new value overwrites the old one.
+        old_price = product.price
+        new_price = values.get("price")
+
         await self._products.update_fields(product, values)
+
+        if new_price is not None and new_price != old_price:
+            self._session.add(
+                ProductPriceHistory(
+                    product_id=product.id,
+                    old_price=old_price,
+                    new_price=new_price,
+                    changed_by_user_id=auth.user_id,
+                )
+            )
+            await self._audit.record(
+                action=AuditAction.PRODUCT_PRICE_CHANGED,
+                actor_user_id=auth.user_id,
+                store_id=store_id,
+                entity_type="product",
+                entity_id=product.id,
+                metadata={"old_price": str(old_price), "new_price": str(new_price)},
+                ip_address=ip_address,
+            )
+
         await self._audit.record(
             action=AuditAction.PRODUCT_UPDATED,
             actor_user_id=auth.user_id,
@@ -233,6 +262,62 @@ class ProductService:
         store_id = auth.require_store_id()
         await self._get_owned(product_id, store_id)
         return await self._images.list_for_product(product_id, store_id)
+
+    async def upload_image(
+        self,
+        auth: AuthContext,
+        product_id: uuid.UUID,
+        *,
+        content_type: str | None,
+        data: bytes,
+        is_primary: bool,
+    ) -> ProductImage:
+        """Save an uploaded file to local disk and attach it in one call
+        (Enhance.txt follow-up — the JSON-body `add_image` above still exists
+        for a caller that already has a hosted URL; this is the multipart
+        path for an actual photo picked on a phone or a browser)."""
+        store_id = auth.require_store_id()
+        await self._get_owned(product_id, store_id)
+        storage_url, _ = await product_image_storage.save_upload(
+            store_id=store_id,
+            product_id=product_id,
+            content_type=content_type,
+            data=data,
+        )
+        if is_primary:
+            await self._images.clear_primary(product_id)
+        sort_order = await self._images.count_for_product(product_id)
+        image = ProductImage(
+            product_id=product_id,
+            storage_url=storage_url,
+            sort_order=sort_order,
+            is_primary=is_primary,
+        )
+        await self._images.add_and_flush(image)
+        await self._session.commit()
+        return image
+
+    async def delete_image(
+        self, auth: AuthContext, product_id: uuid.UUID, image_id: uuid.UUID
+    ) -> None:
+        store_id = auth.require_store_id()
+        await self._get_owned(product_id, store_id)
+        image = await self._images.get_for_store(image_id, store_id)
+        if image is None or image.product_id != product_id:
+            raise NotFoundException("Image was not found")
+        # Only ever unlink files this module wrote (storage_url matches its
+        # own `products/{store}/{product}/{file}` convention) — an image
+        # attached via the older JSON-URL endpoint may point anywhere and is
+        # not ours to touch on disk.
+        expected_prefix = f"media/products/{store_id}/{product_id}/"
+        if image.storage_url.startswith(expected_prefix):
+            product_image_storage.delete_file(
+                store_id=store_id,
+                product_id=product_id,
+                filename=image.storage_url[len(expected_prefix) :],
+            )
+        await self._images.hard_delete(image_id)
+        await self._session.commit()
 
     # --- customer / AI read path -------------------------------------------
 

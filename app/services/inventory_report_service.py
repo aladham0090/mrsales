@@ -10,7 +10,7 @@ from __future__ import annotations
 import csv
 import io
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,9 +20,26 @@ from app.core.enums import OrderStatus, StockFilter
 from app.core.exceptions import ProductNotFoundException
 from app.core.security import AuthContext
 from app.models.product import Product
-from app.repositories.inventory_report_repository import InventoryReportRepository
+from app.repositories.inventory_report_repository import (
+    InventoryReportRepository,
+    ProductsReportRepository,
+)
 from app.repositories.inventory_repository import StockMovementRepository
 from app.repositories.product_repository import ProductRepository
+from app.schemas.business_report import (
+    ForecastResponse,
+    PriceChangeEntry,
+    ProductPerformanceEntry,
+    ProductPerformanceResponse,
+    ProductPriceHistoryResponse,
+    ReplenishmentSuggestion,
+    SlowMoverEntry,
+    SlowMoversResponse,
+    StockAgingEntry,
+    StockAgingResponse,
+    StockLedgerEntry,
+    StockLedgerResponse,
+)
 from app.schemas.inventory_report import (
     InventoryDashboardResponse,
     InventorySummaryResponse,
@@ -51,6 +68,7 @@ class InventoryReportService:
         self._reports = InventoryReportRepository(session)
         self._movements = StockMovementRepository(session)
         self._products = ProductRepository(session)
+        self._products_report = ProductsReportRepository(session)
 
     async def dashboard(self, auth: AuthContext) -> InventoryDashboardResponse:
         store_id = auth.require_store_id()
@@ -242,6 +260,295 @@ class InventoryReportService:
         writer.writerow(headers)
         writer.writerows(rows)
         return buffer.getvalue()
+
+    # --- report #5 extensions: ledger / aging / forecast (SQL round) --------
+
+    async def stock_ledger(
+        self,
+        auth: AuthContext,
+        *,
+        start: datetime | None = None,
+        end: datetime | None = None,
+        limit: int = 25,
+        offset: int = 0,
+    ) -> StockLedgerResponse:
+        store_id = auth.require_store_id()
+        rows = await self._reports.stock_ledger(
+            store_id, start=start, end=end, limit=limit, offset=offset
+        )
+        total = await self._reports.count_stock_ledger(store_id, start=start, end=end)
+        return StockLedgerResponse(
+            items=[
+                StockLedgerEntry(
+                    id=row.id,
+                    product_id=row.product_id,
+                    product_name=row.product_name,
+                    quantity_delta=row.quantity_delta,
+                    reason=row.reason,
+                    resulting_quantity=row.resulting_quantity,
+                    created_at=row.created_at,
+                )
+                for row in rows
+            ],
+            total=total,
+            limit=limit,
+            offset=offset,
+            truncated=total > offset + len(rows),
+        )
+
+    async def stock_aging(
+        self, auth: AuthContext, *, limit: int = 25, offset: int = 0
+    ) -> StockAgingResponse:
+        store_id = auth.require_store_id()
+        rows = await self._reports.stock_aging(store_id, limit=limit, offset=offset)
+        now = datetime.now(timezone.utc)
+        items = [
+            StockAgingEntry(
+                product_id=row.product_id,
+                product_name=row.product_name,
+                stock_quantity=row.stock_quantity,
+                last_inbound_at=row.last_inbound_at,
+                days_since_inbound=(
+                    (now - row.last_inbound_at).days
+                    if row.last_inbound_at is not None
+                    else None
+                ),
+            )
+            for row in rows
+        ]
+        # `stock_aging`'s query already scopes to tracked, non-deleted
+        # products; a dedicated count call would just repeat that predicate,
+        # so this page reports what it fetched rather than a second query
+        # purely to detect a same-size next page.
+        return StockAgingResponse(
+            items=items,
+            total=len(items) + offset,
+            limit=limit,
+            offset=offset,
+            truncated=len(items) == limit,
+        )
+
+    async def forecast(
+        self,
+        auth: AuthContext,
+        *,
+        lookback_days: int = 30,
+        forecast_horizon_days: int = 14,
+    ) -> ForecastResponse:
+        """Section 5's simple forecast: current stock + confirmed incoming
+        minus expected demand over the horizon, flagged when it goes
+        negative. Demand is estimated from the trailing `lookback_days` of
+        actual sales, scaled to a daily rate — a deliberately simple model,
+        not a statistical one."""
+        store_id = auth.require_store_id()
+        demand_rows = await self._reports.recent_demand_rate(
+            store_id, lookback_days=lookback_days
+        )
+        incoming = await self._reports.incoming_by_product(store_id)
+
+        at_risk: list[ReplenishmentSuggestion] = []
+        for row in demand_rows:
+            product_id = row["product_id"]
+            product = await self._products.get_for_store(product_id, store_id)
+            if product is None or not product.track_inventory:
+                continue
+            daily_demand = Decimal(row["units_sold"]) / Decimal(lookback_days)
+            if daily_demand <= _ZERO:
+                continue
+            product_incoming = incoming.get(product_id, _ZERO)
+            projected = (
+                product.stock_quantity
+                + product_incoming
+                - daily_demand * forecast_horizon_days
+            )
+            if projected < _ZERO:
+                at_risk.append(
+                    ReplenishmentSuggestion(
+                        product_id=product_id,
+                        product_name=product.name,
+                        current_stock=product.stock_quantity,
+                        incoming=product_incoming,
+                        average_daily_demand=daily_demand.quantize(Decimal("0.01")),
+                        forecast_horizon_days=forecast_horizon_days,
+                        projected_stock=projected.quantize(Decimal("0.01")),
+                        suggested_reorder_qty=(-projected).quantize(Decimal("1")),
+                    )
+                )
+
+        at_risk.sort(key=lambda r: r.projected_stock)
+        return ForecastResponse(
+            lookback_days=lookback_days,
+            forecast_horizon_days=forecast_horizon_days,
+            at_risk=at_risk,
+        )
+
+    # --- report #6: Products (SQL round) -------------------------------------
+
+    async def product_performance(
+        self,
+        auth: AuthContext,
+        *,
+        start: datetime | None = None,
+        end: datetime | None = None,
+        limit: int = 25,
+        offset: int = 0,
+    ) -> ProductPerformanceResponse:
+        store_id = auth.require_store_id()
+        rows = await self._products_report.product_performance(
+            store_id, start=start, end=end, limit=limit, offset=offset
+        )
+        return ProductPerformanceResponse(
+            currency=settings.default_currency,
+            items=[
+                ProductPerformanceEntry(
+                    product_id=row["product_id"],
+                    product_name=row["product_name"],
+                    sku=row["sku"],
+                    units_sold=row["units_sold"],
+                    revenue=row["revenue"],
+                    cogs=row["cogs"],
+                    gross_profit=row["gross_profit"],
+                )
+                for row in rows
+            ],
+            total=len(rows) + offset,
+            limit=limit,
+            offset=offset,
+            truncated=len(rows) == limit,
+        )
+
+    async def slow_movers(
+        self,
+        auth: AuthContext,
+        *,
+        idle_days: int = 30,
+        limit: int = 25,
+        offset: int = 0,
+    ) -> SlowMoversResponse:
+        store_id = auth.require_store_id()
+        rows = await self._products_report.slow_movers(
+            store_id, idle_days=idle_days, limit=limit, offset=offset
+        )
+        return SlowMoversResponse(
+            items=[
+                SlowMoverEntry(
+                    product_id=row.product_id,
+                    product_name=row.product_name,
+                    stock_quantity=row.stock_quantity,
+                    last_sale_at=row.last_sale_at,
+                    idle_days_threshold=idle_days,
+                )
+                for row in rows
+            ],
+            total=len(rows) + offset,
+            limit=limit,
+            offset=offset,
+            truncated=len(rows) == limit,
+        )
+
+    _PRODUCT_PERFORMANCE_EXPORT_HEADERS = (
+        "product_id",
+        "product_name",
+        "sku",
+        "units_sold",
+        "revenue",
+        "cogs",
+        "gross_profit",
+    )
+
+    async def export_product_performance_rows(
+        self,
+        auth: AuthContext,
+        *,
+        start: datetime | None = None,
+        end: datetime | None = None,
+    ) -> tuple[tuple[str, ...], list[list]]:
+        store_id = auth.require_store_id()
+        rows = await self._products_report.product_performance(
+            store_id, start=start, end=end, limit=10_000, offset=0
+        )
+        return self._PRODUCT_PERFORMANCE_EXPORT_HEADERS, [
+            [
+                str(r["product_id"]),
+                r["product_name"],
+                r["sku"] or "",
+                r["units_sold"],
+                r["revenue"],
+                r["cogs"],
+                r["gross_profit"],
+            ]
+            for r in rows
+        ]
+
+    _SLOW_MOVERS_EXPORT_HEADERS = (
+        "product_id",
+        "product_name",
+        "stock_quantity",
+        "last_sale_at",
+    )
+
+    async def export_slow_movers_rows(
+        self, auth: AuthContext, *, idle_days: int = 30
+    ) -> tuple[tuple[str, ...], list[list]]:
+        store_id = auth.require_store_id()
+        rows = await self._products_report.slow_movers(
+            store_id, idle_days=idle_days, limit=10_000, offset=0
+        )
+        return self._SLOW_MOVERS_EXPORT_HEADERS, [
+            [
+                str(row.product_id),
+                row.product_name,
+                row.stock_quantity,
+                row.last_sale_at.isoformat() if row.last_sale_at else "",
+            ]
+            for row in rows
+        ]
+
+    _STOCK_LEDGER_EXPORT_HEADERS = (
+        "product_name",
+        "quantity_delta",
+        "reason",
+        "resulting_quantity",
+        "created_at",
+    )
+
+    async def export_stock_ledger_rows(
+        self,
+        auth: AuthContext,
+        *,
+        start: datetime | None = None,
+        end: datetime | None = None,
+    ) -> tuple[tuple[str, ...], list[list]]:
+        store_id = auth.require_store_id()
+        rows = await self._reports.stock_ledger(
+            store_id, start=start, end=end, limit=10_000, offset=0
+        )
+        return self._STOCK_LEDGER_EXPORT_HEADERS, [
+            [
+                row.product_name,
+                row.quantity_delta,
+                row.reason.value,
+                row.resulting_quantity,
+                row.created_at.isoformat(),
+            ]
+            for row in rows
+        ]
+
+    async def price_history(
+        self, auth: AuthContext, product_id: uuid.UUID, *, limit: int = 25
+    ) -> ProductPriceHistoryResponse:
+        store_id = auth.require_store_id()
+        product = await self._products.get_for_store(product_id, store_id)
+        if product is None:
+            raise ProductNotFoundException()
+        rows = await self._products_report.price_history_for_product(
+            store_id, product_id, limit=limit
+        )
+        return ProductPriceHistoryResponse(
+            product_id=product.id,
+            product_name=product.name,
+            changes=[PriceChangeEntry.model_validate(r) for r in rows],
+        )
 
     @staticmethod
     def _stock_entry(product: Product) -> ProductStockEntry:

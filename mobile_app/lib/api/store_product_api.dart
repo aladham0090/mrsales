@@ -64,6 +64,27 @@ class StoreOwnedProduct {
   String get formattedPrice => '${price.toStringAsFixed(2)} $currency';
 }
 
+class ProductImage {
+  ProductImage({
+    required this.id,
+    required this.storageUrl,
+    required this.sortOrder,
+    required this.isPrimary,
+  });
+
+  factory ProductImage.fromJson(Map<String, dynamic> json) => ProductImage(
+    id: json['id'] as String,
+    storageUrl: json['storage_url'] as String,
+    sortOrder: json['sort_order'] as int,
+    isPrimary: json['is_primary'] as bool,
+  );
+
+  final String id;
+  final String storageUrl;
+  final int sortOrder;
+  final bool isPrimary;
+}
+
 /// Wraps the store-side product CRUD endpoints (Section 9/10). Every call is
 /// scoped to the authenticated store user's own store_id server-side - no
 /// route here ever takes a store id.
@@ -71,6 +92,12 @@ class StoreProductApi {
   StoreProductApi(this._client);
 
   final ApiClient _client;
+
+  /// Resolves a [ProductImage.storageUrl] (relative, e.g.
+  /// `media/products/{store}/{product}/{file}`) into a fully-qualified URL
+  /// the current build's configured API base can actually fetch, the same
+  /// way every other relative resource in this app is resolved.
+  Uri imageUrl(String storageUrl) => _client.buildUrl('/$storageUrl');
 
   Future<List<StoreOwnedProduct>> list({
     int limit = 50,
@@ -196,5 +223,35 @@ class StoreProductApi {
     } on ApiException catch (e) {
       throw ImportFailure.fromApiException(e);
     }
+  }
+
+  Future<List<ProductImage>> listImages(String productId) async {
+    final data = await _client.get('/products/$productId/images');
+    return (data as List)
+        .map((e) => ProductImage.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// Uploads a photo file (JPEG/PNG/WEBP) and attaches it to [productId] in
+  /// one call. Takes bytes rather than a path so it works identically on web
+  /// and native.
+  Future<ProductImage> uploadImage(
+    String productId, {
+    required String filename,
+    required List<int> bytes,
+    bool isPrimary = false,
+  }) async {
+    final data = await _client.postMultipart(
+      '/products/$productId/images/upload',
+      field: 'file',
+      filename: filename,
+      bytes: bytes,
+      fields: {'is_primary': isPrimary.toString()},
+    );
+    return ProductImage.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<void> deleteImage(String productId, String imageId) async {
+    await _client.delete('/products/$productId/images/$imageId');
   }
 }
