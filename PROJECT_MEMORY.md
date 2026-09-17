@@ -1,6 +1,6 @@
 # Mr.Sales — Project Memory
 
-Last updated: 2026-09-17 (admin login wired to the store sign-in screen)
+Last updated: 2026-09-17 (1.0.9+9 .aab built, ready for the owner to upload)
 
 Logbook of *where we are*. Technical decisions live in `ARCHITECTURE.md`,
 `SUPPLIER_INVENTORY_ARCHITECTURE.md`, and the `V1.0.0.x/` folders; full change
@@ -73,20 +73,19 @@ end-to-end re-run is still pending.
   registration checks). Recommend a real test-suite run against a live
   Postgres before/soon after the VPS migration, given the volume of
   backend changes stacked up untested.
-- **New `.aab` built (2026-09-16, NOT yet uploaded to Play Console, now
-  STALE):** version 1.0.8, versionCode **8**, 61.7 MB, signed
-  (`jarsigner -verify` → "jar verified.", cert valid to 2054), path
-  `mobile_app/build/app/outputs/bundle/release/app-release.aab`.
-  Content = the Enhance round (`ad45b67`) ONLY — does not include
-  product photos, SQL reporting, the reporting UI, the add-employee
-  salary fix, or the admin command center, all shipped after this
-  build. **Rebuild before uploading to Play Console** once the owner
-  is ready to ship what's landed since. (Note: the admin login is now
-  reachable through the normal store sign-in screen — typing
-  `admin@mrsales.store` with the correct password there routes to the
-  admin dashboard instead of the store dashboard, see `f529f9b` under
-  "Recently Completed" — so it ships inside the next `.aab` as part of
-  the ordinary store-login flow, not a separate hidden route anymore.)
+- **New `.aab` built (2026-09-17), owner uploading to Play Console:**
+  version **1.0.9**, versionCode **9**, 62.2 MB, signed with the
+  upload key (`jarsigner -verify` → "jar verified.", cert valid to
+  2054), path `mobile_app/build/app/outputs/bundle/release/app-release.aab`.
+  Version bump committed as `d11425a`. Content = everything through
+  `f529f9b` — product photos, SQL reporting + its UI, the
+  add-employee salary fix, and the admin command center (reachable by
+  signing into the normal store screen with `admin@mrsales.store`).
+  **Before this is reliable in production**: (1) VPS needs
+  `alembic upgrade head` for the full migration chain — still
+  untested against any live DB across this entire session; (2) VPS
+  needs a real `ADMIN_PASSWORD_HASH` set in its own `.env` or admin
+  login fails closed even though it's in this build.
 - **Multi-location stock (Branches/Warehouses) — explicitly deferred.**
   Owner confirmed stores DO need multi-location support eventually, but
   agreed it's a real architecture project (Product.stock_quantity is
