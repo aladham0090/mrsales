@@ -1,7 +1,7 @@
 name: mr_sales
 description: Mr.Sales customer app - AI conversational shopping (Flutter UI skeleton).
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
-version: 1.0.9+9
+version: 1.0.10+10
 
 environment:
   sdk: '>=3.1.0 <4.0.0'
