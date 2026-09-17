@@ -1,6 +1,6 @@
 # Mr.Sales — Project Memory
 
-Last updated: 2026-09-16
+Last updated: 2026-09-16 (product-photo-upload gap logged, new .aab noted)
 
 Logbook of *where we are*. Technical decisions live in `ARCHITECTURE.md`,
 `SUPPLIER_INVENTORY_ARCHITECTURE.md`, and the `V1.0.0.x/` folders; full change
@@ -56,11 +56,32 @@ end-to-end re-run is still pending.
 
 ## In Progress
 
-- **VPS pull pending (2026-09-16):** commit `ad45b67` pushed to
-  `origin/master` — see "Recently Completed" below. Owner needs to pull
-  and run `alembic upgrade head` (migration `d4e8b21f6a97`, untested
+- **VPS pull pending (2026-09-16):** commits `ad45b67` + `2b9cf35` pushed
+  to `origin/master` — see "Recently Completed" below. Owner needs to
+  pull and run `alembic upgrade head` (migration `d4e8b21f6a97`, untested
   against a live DB — Docker wasn't available on the dev laptop this
   session) before the new features work in production.
+- **Product photo upload — gap found + being fixed (2026-09-16).** The
+  Enhance round's product-form work exposed that `ProductImage` has
+  never had a real upload path: the model only stores a `storage_url`
+  string, `POST /products/{id}/images` only accepts a pre-existing URL
+  in JSON, and the Flutter add-product form has zero image UI. No
+  object storage was ever wired up. Owner decided: self-hosted on the
+  VPS's own local disk (not S3/any third-party object storage), served
+  back out through FastAPI itself (not nginx), one new multipart
+  `POST /products/{id}/images/upload` endpoint that saves the file +
+  creates the `ProductImage` row in a single call — must work from both
+  the Flutter mobile app and the Flutter web build. In progress as of
+  this entry; see next session/commit for the actual routes, storage
+  path convention, and Flutter picker UI once landed.
+- **New `.aab` built (2026-09-16, NOT yet uploaded to Play Console):**
+  version 1.0.8, versionCode **8**, 61.7 MB, signed with the upload key
+  (`jarsigner -verify` → "jar verified.", cert valid to 2054), path
+  `mobile_app/build/app/outputs/bundle/release/app-release.aab`. Content
+  = everything in `ad45b67` (the full Enhance round). Owner still needs
+  to upload it once ready. Note: this build predates the product-photo-
+  upload feature above — if that lands before uploading, rebuild first
+  so the uploaded `.aab` includes it.
 - **Mobile rebrand tail** (committed this session): removed the custom
   `LazaIcons` font, replaced with Material `Icons.*` across
   `drawer.dart` / `home_screen.dart` / `product_details.dart` /
