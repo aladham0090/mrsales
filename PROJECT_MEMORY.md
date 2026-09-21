@@ -1,6 +1,6 @@
 # Mr.Sales — Project Memory
 
-Last updated: 2026-09-21 (Items/Batches/Combos, chat-agent fixes, WhatsApp/Telegram connectors, payment-photo-verification checkout — commit `c3b8f31`, deployed live to the VPS same day)
+Last updated: 2026-09-21 (bumped to 1.0.11+11 for Play Console upload, commit `3552054`, on top of `c3b8f31`'s Items/Batches/Combos + chat-agent fixes + WhatsApp/Telegram connectors + payment-photo-verification checkout, already deployed live to the VPS)
 
 Logbook of *where we are*. Technical decisions live in `ARCHITECTURE.md`,
 `SUPPLIER_INVENTORY_ARCHITECTURE.md`, and the `V1.0.0.x/` folders; full change
@@ -24,10 +24,11 @@ are built and working.
 Shipped V1.0.0.1 → V1.0.0.10+, plus product photos, SQL reporting, a
 platform admin command center, and (this round) Items/Batches/Combos,
 WhatsApp/Telegram connectors, and payment-photo-verification checkout.
-DB migrations at head `dbad327e86fa`. Mobile app still at version
-1.0.10+10 (unbumped this round per owner's explicit instruction — the
-.aab was rebuilt to match the new source but the version number itself
-was deliberately left alone; see "Recently Completed").
+DB migrations at head `dbad327e86fa`, live on the VPS. Mobile app now
+at version **1.0.11+11** (bumped specifically so the owner can upload
+a fresh versionCode to Play Console — versionCode 10 was built twice
+but never uploaded; web-dist stays at 1.0.10/10, unaffected by this
+Android-only bump).
 
 **Backend is deployed and LIVE** at `https://api.mrsales.store` — nginx →
 uvicorn on `127.0.0.1:8000`, stack from `docker-compose.prod.yml` (compose
@@ -84,17 +85,19 @@ end-to-end re-run is still pending.
   needs to add real Meta Business (access token, phone_number_id,
   verify_token) and Telegram BotFather (bot token) credentials via
   `PUT /connectors/settings` — no UI exists for this yet, API-only.
-- **`.aab` rebuilt to match (2026-09-21, not yet uploaded):** version
-  **1.0.10**, versionCode **10** (unchanged — owner explicitly said not
-  to bump), path `mobile_app/build/app/outputs/bundle/release/
-  app-release.aab`, 62.2 MB. Built from a genuinely clean state
-  (`flutter clean` confirmed `build/` gone, fresh `pub get`, fresh
-  `flutter build appbundle`). `jarsigner -verify`: `jar verified.`
-  Checked specifically for the `LazaIcons.ttf`-style stale-asset
-  failure mode from a past session — absent; only the two expected
-  standard fonts are bundled. This versionCode 10 was already built
-  once before (see git history) but never uploaded, so re-emitting it
-  from fresh source is safe (no Play Console collision).
+- **`.aab` bumped to 1.0.11+11 and rebuilt — READY TO UPLOAD, not yet
+  uploaded (2026-09-21, commit `3552054`).** Owner explicitly asked for
+  a versionCode bump this time (unlike the same-day `c3b8f31` round,
+  which stayed at 1.0.10/10). Path: `mobile_app/build/app/outputs/
+  bundle/release/app-release.aab`, 62.2 MB. Built from a genuinely
+  clean state (`flutter clean` confirmed `build/` gone, fresh
+  `pub get`, fresh `flutter build appbundle`). `jarsigner -verify`:
+  `jar verified.` Checked specifically for the `LazaIcons.ttf`-style
+  stale-asset failure mode from a past session — absent; only the two
+  expected standard fonts are bundled. `web-dist/` was deliberately
+  NOT rebuilt for this bump — it stays at 1.0.10/10 (this was an
+  Android-only version increment, no source changed beyond
+  `pubspec.yaml`'s version line).
 - **Multi-location stock (Branches/Warehouses) — explicitly deferred.**
   Owner confirmed stores DO need multi-location support eventually, but
   agreed it's a real architecture project (Product.stock_quantity is
