@@ -1,6 +1,6 @@
 # Mr.Sales — Project Memory
 
-Last updated: 2026-09-21 (bumped to 1.0.11+11 for Play Console upload, commit `3552054`, on top of `c3b8f31`'s Items/Batches/Combos + chat-agent fixes + WhatsApp/Telegram connectors + payment-photo-verification checkout, already deployed live to the VPS)
+Last updated: 2026-09-21 (Items/Batches/Combos UI + Cashier/Delivery role picker + combo checkout math, bumped to 1.0.12+12, commit `4b94e15` — committed locally, NOT yet pushed, owner is testing first)
 
 Logbook of *where we are*. Technical decisions live in `ARCHITECTURE.md`,
 `SUPPLIER_INVENTORY_ARCHITECTURE.md`, and the `V1.0.0.x/` folders; full change
@@ -22,13 +22,12 @@ provider layer (mock for tests; Gemini via `openai_compatible` in production)
 are built and working.
 
 Shipped V1.0.0.1 → V1.0.0.10+, plus product photos, SQL reporting, a
-platform admin command center, and (this round) Items/Batches/Combos,
+platform admin command center, Items/Batches/Combos (backend + UI),
 WhatsApp/Telegram connectors, and payment-photo-verification checkout.
-DB migrations at head `dbad327e86fa`, live on the VPS. Mobile app now
-at version **1.0.11+11** (bumped specifically so the owner can upload
-a fresh versionCode to Play Console — versionCode 10 was built twice
-but never uploaded; web-dist stays at 1.0.10/10, unaffected by this
-Android-only bump).
+DB migrations at head `dbad327e86fa`, live on the VPS (backend round
+only — the newest UI-only commit below has no new migration). Mobile
+app + web now both at version **1.0.12+12** (commit `4b94e15`,
+committed locally, NOT pushed — the owner is testing before push).
 
 **Backend is deployed and LIVE** at `https://api.mrsales.store` — nginx →
 uvicorn on `127.0.0.1:8000`, stack from `docker-compose.prod.yml` (compose
@@ -85,19 +84,61 @@ end-to-end re-run is still pending.
   needs to add real Meta Business (access token, phone_number_id,
   verify_token) and Telegram BotFather (bot token) credentials via
   `PUT /connectors/settings` — no UI exists for this yet, API-only.
-- **`.aab` bumped to 1.0.11+11 and rebuilt — READY TO UPLOAD, not yet
-  uploaded (2026-09-21, commit `3552054`).** Owner explicitly asked for
-  a versionCode bump this time (unlike the same-day `c3b8f31` round,
-  which stayed at 1.0.10/10). Path: `mobile_app/build/app/outputs/
-  bundle/release/app-release.aab`, 62.2 MB. Built from a genuinely
-  clean state (`flutter clean` confirmed `build/` gone, fresh
-  `pub get`, fresh `flutter build appbundle`). `jarsigner -verify`:
-  `jar verified.` Checked specifically for the `LazaIcons.ttf`-style
-  stale-asset failure mode from a past session — absent; only the two
-  expected standard fonts are bundled. `web-dist/` was deliberately
-  NOT rebuilt for this bump — it stays at 1.0.10/10 (this was an
-  Android-only version increment, no source changed beyond
-  `pubspec.yaml`'s version line).
+- **Items/Batches/Combos UI + Cashier/Delivery role picker + combo
+  checkout math — committed locally as `4b94e15`, NOT pushed
+  (2026-09-21).** The owner asked why no UI existed for Items/Batches/
+  Combos (the prior round only built backend service-layer code, never
+  HTTP routes or screens) and why Delivery/Cashier weren't selectable
+  when adding an employee. Built in one pass:
+  - **New backend HTTP routes** for Items/Batches/Combos
+    (`item_routes.py`, `batch_routes.py`, `combo_routes.py`) — these
+    genuinely never existed before. Caught and fixed a real bug before
+    it shipped: `BatchResponse`/`ComboResponse` referenced ORM
+    attribute names that don't exist (`Batch.recipe_lines` vs the
+    schema's `recipe`, `Combo.items` vs `components`) — would have
+    500'd on first use; fixed with explicit response builders instead
+    of relying on `model_validate`'s implicit field matching.
+  - **`Role.STORE_CASHIER` was missing from `StoreService`'s
+    assignable-role allowlist** (`STORE_DELIVERY_AGENT` was already
+    there from V1.0.0.5) — would have been rejected server-side even
+    with a UI dropdown offering it. Fixed.
+  - **POS checkout can now sell Combos.** `PosOrderCreateRequest`
+    gained an optional `combos` list; each combo expands into its
+    component product lines merged into the same
+    `PricingService.quote_cart` call already used for plain items
+    (`PricingService` itself untouched), then a post-pricing step
+    applies the combo's own price as a discount distributed
+    proportionally across its component lines. A product that is both
+    in the plain cart and a combo component correctly splits into two
+    separate `PosOrderItem` rows (one per price) rather than an
+    approximated blended discount. Verified with 3 standalone unit
+    tests (no DB): a shared component between plain cart and combo, two
+    combos sharing a component, and a component that already carried a
+    real store discount — all landed exactly on the correct totals,
+    no money created or destroyed.
+  - **New mobile screens**: Items (drawer entry), Batches (recipe
+    builder + "Produce" action), Combos (component picker). The "+"
+    inside a category now asks Product / Batch / Combo before creating
+    anything. POS cashier screen gained a combos row (tap to add/
+    remove) alongside the existing keypad-driven product cart.
+  - **Bumped to 1.0.12+12**; both `web-dist` and the `.aab` rebuilt
+    from a clean state to match (`flutter clean` confirmed, fresh
+    `pub get`, fresh build). `jarsigner -verify`: `jar verified.`,
+    62.5 MB, no stale assets (checked specifically for the
+    `LazaIcons.ttf`-style failure mode). `web-dist` diff: `main.dart.js`
+    (+53.5 KB, real new code), `version.json`, `flutter_bootstrap.js`
+    (build-id, always changes), and `MaterialIcons-Regular.otf` (grew
+    slightly — new icons like `kitchen_outlined`/`blender_outlined`
+    entered the tree-shaken subset).
+  - **`flutter analyze`: clean** (only the 3 known pre-existing infos)
+    — but only after fixing 3 new warnings (unused constructor
+    parameters on two small row classes) and 3 new infos (missing
+    `mounted` guards after an `await` in three delete-confirmation
+    flows) that this pass surfaced.
+  - **NOT tested against a live database this round** — Docker was
+    paused on the laptop; the owner said they will test directly
+    rather than have it unpaused. Commit is local-only, not pushed,
+    pending that testing.
 - **Multi-location stock (Branches/Warehouses) — explicitly deferred.**
   Owner confirmed stores DO need multi-location support eventually, but
   agreed it's a real architecture project (Product.stock_quantity is
