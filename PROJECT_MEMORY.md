@@ -1,6 +1,6 @@
 # Mr.Sales — Project Memory
 
-Last updated: 2026-09-21 (Items/Batches/Combos, chat-agent fixes, WhatsApp/Telegram connectors, payment-photo-verification checkout — commit `c3b8f31`)
+Last updated: 2026-09-21 (Items/Batches/Combos, chat-agent fixes, WhatsApp/Telegram connectors, payment-photo-verification checkout — commit `c3b8f31`, deployed live to the VPS same day)
 
 Logbook of *where we are*. Technical decisions live in `ARCHITECTURE.md`,
 `SUPPLIER_INVENTORY_ARCHITECTURE.md`, and the `V1.0.0.x/` folders; full change
@@ -58,23 +58,32 @@ end-to-end re-run is still pending.
 
 ## In Progress
 
-- **VPS deploy pending for everything in commit `c3b8f31`
-  (2026-09-21):** pushed to `origin/master` on the laptop this
-  session — not yet pulled/deployed to the VPS as of this entry (not
-  verified from this session; check `git log` on the box). Needs, in
-  order: (1) `git pull`; (2) `alembic upgrade head` — migration chain
-  now ends at `dbad327e86fa` (adds `3a6e4ea961e0` Items/Batches/Combos,
-  `f6a11e264164` WhatsApp/Telegram connector fields, `dbad327e86fa`
-  order payment_method + verification table — all three were run
-  clean against the dev laptop's Postgres this session, but never
-  against the VPS's real data); (3) `rsync` step from
-  `web-dist/README.md` to publish the new web bundle (still 1.0.10/10,
-  version deliberately unbumped — only `main.dart.js` content
-  changed); (4) if WhatsApp/Telegram are to be used for real, the
-  store owner still needs to add real Meta Business (access token,
-  phone_number_id, verify_token) and Telegram BotFather (bot token)
-  credentials via `PUT /connectors/settings` — no UI exists for this
-  yet, API-only.
+- **VPS deploy of commit `c3b8f31` — DONE (2026-09-21, from the VPS
+  session itself, not the laptop).** DB backed up first
+  (`pg_dump` → `/root/backups/mrsales/pre_c3b8f31_deploy_20260921_010045.sql`,
+  420K, outside the repo). Rebuilt the `mrsales-api` Docker image from
+  the pulled code, ran `alembic upgrade head` via a throwaway
+  `docker compose run --rm api` container (kept the live container
+  untouched until migrations were confirmed clean), then recreated
+  `mrsales-api-1` with the new image. DB confirmed at head
+  `dbad327e86fa`. Verified live: `/health` (local + public) OK,
+  new routes present in `/openapi.json` (`/connectors/inbound`,
+  `/connectors/settings`, `/orders/{id}/payment-verification`,
+  `/webhooks/whatsapp`, `/webhooks/telegram/{bot_token}` — Items/
+  Batches/Combos correctly has no HTTP routes, service-layer only as
+  designed), and a real demo-customer login round-tripped a valid JWT
+  against the live DB. Then published the web bundle: `rsync -a
+  --delete web-dist/ /var/www/mrsales-web/` (bundle was confirmed
+  stale — `main.dart.js`/`flutter_bootstrap.js` differed from the repo
+  before publishing), `chown www-data`. Re-verified after publish:
+  apex 200, `www` and plain-HTTP 301 to the apex, deep-link
+  (`/orders`) 200 not 404, same-origin login through the
+  `mrsales.store` proxy 200 with no CORS headers. Still 1.0.10+10,
+  version deliberately unbumped — only web content changed. If
+  WhatsApp/Telegram are to be used for real, the store owner still
+  needs to add real Meta Business (access token, phone_number_id,
+  verify_token) and Telegram BotFather (bot token) credentials via
+  `PUT /connectors/settings` — no UI exists for this yet, API-only.
 - **`.aab` rebuilt to match (2026-09-21, not yet uploaded):** version
   **1.0.10**, versionCode **10** (unchanged — owner explicitly said not
   to bump), path `mobile_app/build/app/outputs/bundle/release/
@@ -463,18 +472,15 @@ end-to-end re-run is still pending.
 
 ## Next Steps
 
-0. **VPS (2026-09-17):** `git pull`, then `alembic upgrade head` to
-   apply the full chain up to `a1c4e8b2f907` — watch closely, NONE of
-   it is tested against a real DB (no Docker across this whole
-   session). Strongly recommend running the backend test suite for
-   real once there's a live DB, especially anything touching
-   `order_items`/`pos_order_items` (new nullable `cost_price_snapshot`
-   column) and the new `FINANCE_REPORT_READ` permission gate. **Also
-   set a real `ADMIN_PASSWORD_HASH` in the VPS's own `.env`** (see
-   `.env.production.example`'s new "Platform super-admin" section) —
-   without it the admin login endpoint fails closed and the admin
-   panel can't be used at all. Web rebuild and `.aab` rebuild are NOT
-   ready yet — the owner hasn't said the feature work is finished.
+0. ~~VPS deploy up to `a1c4e8b2f907`~~ **DONE**, and superseded by the
+   full `c3b8f31` deploy (DB head now `dbad327e86fa`, web bundle
+   published) — see "In Progress" above. **Still open: set a real
+   `ADMIN_PASSWORD_HASH` in the VPS's own `.env`** (see
+   `.env.production.example`'s "Platform super-admin" section) —
+   without it the admin login endpoint fails closed. Also still open:
+   real WhatsApp/Telegram credentials via `PUT /connectors/settings`,
+   and the `.aab` (built, `jarsigner`-verified) has not been uploaded
+   to Play yet.
 1. ~~Admin dashboard~~ **DONE** (`165d813`, 2026-09-17 — see "Recently
    Completed"). The 5 real-data sections shipped; System Health and
    Support remain deferred pending monitoring/ticketing infra that
