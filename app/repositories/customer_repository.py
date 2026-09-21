@@ -27,3 +27,13 @@ class CustomerRepository(BaseRepository[Customer]):
             Customer.id == customer_id, Customer.is_active.is_(True)
         )
         return await self._first(stmt)
+
+    async def get_by_connector_identity(
+        self, connector_identity: str
+    ) -> Customer | None:
+        """Finds the shadow customer for a WhatsApp/Telegram sender, e.g.
+        "whatsapp:+201234567" or "telegram:987654321" (connector round)."""
+        stmt = select(Customer).where(
+            Customer.connector_identity == connector_identity
+        )
+        return await self._first(stmt)

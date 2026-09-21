@@ -27,7 +27,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.core.enums import OrderStatus
+from app.core.enums import OrderStatus, PaymentMethod
 from app.database.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 
 if TYPE_CHECKING:
@@ -63,6 +63,21 @@ class Order(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     total: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     currency: Mapped[str] = mapped_column(String(3), nullable=False, default="EGP")
     shipping_address: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Payment-photo-verification round: CASH keeps today's behaviour (goes
+    # straight to "order confirmed" — no verification exists for it). CARD
+    # stays a demo stub, same as the POS card path. A WALLET_* method must
+    # pass `OrderPaymentVerification` before the customer app treats this
+    # order as confirmed; the backend row itself is still created as PENDING
+    # immediately either way (Section 16's existing behaviour, unchanged).
+    payment_method: Mapped[PaymentMethod] = mapped_column(
+        Enum(PaymentMethod, name="payment_method"),
+        nullable=False,
+        default=PaymentMethod.CASH,
+        server_default=PaymentMethod.CASH.value,
+    )
+    payment_verified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     completed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )

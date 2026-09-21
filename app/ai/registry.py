@@ -13,10 +13,12 @@ from pydantic import ValidationError
 from app.ai.providers.base import ToolSpec
 from app.ai.tools.base import Tool, ToolContext, ToolResult
 from app.ai.tools.cart_tools import GetOrderStatusTool, PlaceOrderTool, QuoteCartTool
+from app.ai.tools.combo_tools import ListCombosTool
 from app.ai.tools.discount_tools import AdvanceDiscountStepTool, ListActiveDiscountsTool
 from app.ai.tools.product_tools import (
     FindNearbyStoresTool,
     GetProductDetailsTool,
+    ListCategoriesTool,
     ListStoresTool,
     SearchProductsTool,
 )
@@ -25,9 +27,11 @@ from app.ai.tools.session_tools import GetDeliveryQuoteTool, SelectStoreTool
 _DEFAULT_TOOLS: tuple[type[Tool], ...] = (
     SearchProductsTool,
     GetProductDetailsTool,
+    ListCategoriesTool,
     ListStoresTool,
     FindNearbyStoresTool,
     ListActiveDiscountsTool,
+    ListCombosTool,
     AdvanceDiscountStepTool,
     SelectStoreTool,
     GetDeliveryQuoteTool,

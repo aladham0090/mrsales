@@ -335,6 +335,8 @@ class ProductService:
         store_id: uuid.UUID | None = None,
         max_price: Decimal | None = None,
         city: str | None = None,
+        category_id: uuid.UUID | None = None,
+        business_category: str | None = None,
         limit: int = 20,
         offset: int = 0,
     ) -> Sequence[Product]:
@@ -343,9 +345,16 @@ class ProductService:
             store_id=store_id,
             max_price=max_price,
             city=city,
+            category_id=category_id,
+            business_category=business_category,
             limit=limit,
             offset=offset,
         )
+
+    async def list_categories_public(self, store_id: uuid.UUID) -> Sequence:
+        """Active categories of one store, for the agent to look up a
+        category id before narrowing a search to it."""
+        return await self._products.list_categories_public(store_id)
 
     # --- internals ----------------------------------------------------------
 

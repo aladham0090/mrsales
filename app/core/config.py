@@ -111,6 +111,19 @@ class Settings(BaseSettings):
     product_upload_dir: str = "uploads/products"
     product_image_max_bytes: int = 5 * 1024 * 1024
 
+    # Payment-photo-verification round: same self-hosted-disk convention as
+    # product photos, its own directory since these are customer payment
+    # receipts, not catalog content.
+    payment_photo_upload_dir: str = "uploads/payment_photos"
+    payment_photo_max_bytes: int = 5 * 1024 * 1024
+    # Optional pre-step before the LLM examines a payment photo: Google
+    # Cloud Vision OCR extracts raw text first, which is included alongside
+    # the image in the LLM call. Off by default — the LLM already accepts
+    # the image directly and can read it without OCR — so this works with
+    # zero configuration; a key can be dropped in later purely to improve
+    # extraction accuracy on hard-to-read photos, with no flow change.
+    google_vision_api_key: str | None = None
+
     # Google Sign-In (Section: OAuth). The mobile app's OAuth client ID -
     # every Google ID token we accept must have been issued for this audience.
     google_oauth_client_id: str = (

@@ -50,9 +50,25 @@ class ToolCallRequest:
 
 
 @dataclass(frozen=True, slots=True)
+class ImagePart:
+    """One inline image attached to a USER message (payment-photo-verification
+    round). `data` is the raw image bytes, base64-encoded on the wire by the
+    provider — never a URL, since a customer's payment photo is never
+    publicly hosted."""
+
+    data: bytes
+    media_type: str  # e.g. "image/jpeg", "image/png"
+
+
+@dataclass(frozen=True, slots=True)
 class LLMMessage:
     role: LLMRole
     content: str | None = None
+    # Present only on a USER message that attaches an image (e.g. asking the
+    # model to examine a payment screenshot). Every existing caller
+    # (SalesAgent, OwnerAgent) leaves this empty and is completely
+    # unaffected — it is additive, not a replacement for `content`.
+    images: tuple[ImagePart, ...] = field(default_factory=tuple)
     # Present only on an ASSISTANT message that requested tool calls.
     tool_calls: tuple[ToolCallRequest, ...] = field(default_factory=tuple)
     # Present only on a TOOL message: which call this result answers.

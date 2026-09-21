@@ -185,6 +185,7 @@ class OrderService:
             total=quote.total,
             currency=quote.currency,
             shipping_address=payload.shipping_address,
+            payment_method=payload.payment_method,
         )
         order.items = [
             OrderItem(

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, File, Query, UploadFile, status
 from uuid import UUID
 
 from app.core.enums import OrderStatus
@@ -19,7 +19,9 @@ from app.core.permissions import Permission
 from app.dependencies import ClientIp, CustomerAuth, DbSession, StoreAuth, require_permission
 from app.schemas.common import ERROR_RESPONSES, PagedResult, SuccessResponse, ok
 from app.schemas.order import OrderCreateRequest, OrderResponse, OrderStatusUpdateRequest
+from app.schemas.order_payment_verification import OrderPaymentVerificationResponse
 from app.services.order_service import OrderService
+from app.services.payment_verification_service import PaymentVerificationService
 
 router = APIRouter(tags=["orders"], responses=ERROR_RESPONSES)
 
@@ -28,7 +30,14 @@ def get_order_service(session: DbSession) -> OrderService:
     return OrderService(session)
 
 
+def get_payment_verification_service(session: DbSession) -> PaymentVerificationService:
+    return PaymentVerificationService(session)
+
+
 OrderServiceDep = Annotated[OrderService, Depends(get_order_service)]
+PaymentVerificationServiceDep = Annotated[
+    PaymentVerificationService, Depends(get_payment_verification_service)
+]
 
 
 # --- customer-facing --------------------------------------------------------
@@ -99,6 +108,52 @@ async def cancel_own_order(
 ) -> dict:
     order = await service.cancel_own_order(auth, order_id, ip_address=ip)
     return ok(OrderResponse.model_validate(order), message="Order cancelled")
+
+
+@router.post(
+    "/orders/{order_id}/payment-photo",
+    status_code=status.HTTP_201_CREATED,
+    response_model=SuccessResponse[OrderPaymentVerificationResponse],
+    summary="Submit a wallet-transfer payment photo for verification",
+    description=(
+        "Only valid for an order placed with WALLET_INSTAPAY or "
+        "WALLET_VODAFONE. Runs verification synchronously and returns the "
+        "result — PASSED means the order now counts as confirmed "
+        "(`Order.payment_verified_at` is set); FAILED includes a "
+        "customer-facing reason and the customer may retry with a new photo."
+    ),
+)
+async def submit_order_payment_photo(
+    order_id: UUID,
+    service: PaymentVerificationServiceDep,
+    auth: CustomerAuth,
+    ip: ClientIp,
+    file: Annotated[UploadFile, File(description="A .jpg, .png, or .webp file")],
+) -> dict:
+    data = await file.read()
+    outcome = await service.submit_photo(
+        auth, order_id, content_type=file.content_type, data=data, ip_address=ip
+    )
+    return ok(
+        OrderPaymentVerificationResponse.model_validate(outcome.verification),
+        message="Payment photo submitted",
+    )
+
+
+@router.get(
+    "/orders/{order_id}/payment-verification",
+    response_model=SuccessResponse[OrderPaymentVerificationResponse | None],
+    summary="Get the latest payment verification attempt for the caller's order",
+)
+async def get_order_payment_verification(
+    order_id: UUID, service: PaymentVerificationServiceDep, auth: CustomerAuth
+) -> dict:
+    verification = await service.get_latest(auth, order_id)
+    return ok(
+        OrderPaymentVerificationResponse.model_validate(verification)
+        if verification is not None
+        else None
+    )
 
 
 # --- store-facing ------------------------------------------------------

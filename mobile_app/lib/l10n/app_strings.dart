@@ -467,6 +467,39 @@ class AppStrings {
     'cart.placingOrder': 'Placing order...',
     'cart.orderFailed': 'Couldn\'t place the order.',
 
+    // --- customer: checkout payment method ---
+    'checkoutPay.title': 'Payment method',
+    'checkoutPay.amountDue': 'Amount due',
+    'checkoutPay.cash': 'Cash on delivery',
+    'checkoutPay.cashSub': 'Pay the delivery agent when your order arrives',
+    'checkoutPay.instapayTitle': 'InstaPay',
+    'checkoutPay.vodafoneTitle': 'Vodafone Cash',
+    'checkoutPay.walletSub': 'Transfer now, then confirm with a photo',
+    'checkoutPay.cardTitle': 'Card',
+    'checkoutPay.cardSub': 'Card payment (coming soon)',
+    'checkoutPay.cardComingSoon': 'Card payments are coming soon.',
+    'checkoutPay.cardRecordedBody':
+        'Your order has been recorded and is awaiting card payment support.',
+    'checkoutPay.orderFailed': 'Couldn\'t place the order.',
+
+    // --- customer: payment photo verification ---
+    'payVerify.title': 'Confirm your payment',
+    'payVerify.instructions':
+        'Transfer the amount below, then upload a screenshot of your payment confirmation so we can verify it.',
+    'payVerify.transferTo': 'Transfer to this number:',
+    'payVerify.addPhoto': 'Upload payment photo',
+    'payVerify.retakePhoto': 'Upload a different photo',
+    'payVerify.verifying': 'Checking your payment...',
+    'payVerify.verifyingBody':
+        'This usually takes a few seconds. Please don\'t close this screen.',
+    'payVerify.passed': 'Payment verified',
+    'payVerify.passedBody': 'Your order is confirmed.',
+    'payVerify.failed': 'We couldn\'t verify this payment',
+    'payVerify.tryAgain': 'Try again',
+    'payVerify.photoTooLarge': 'That photo is too large.',
+    'payVerify.uploadFailed': 'Couldn\'t upload the photo. Please try again.',
+    'payVerify.continueButton': 'Continue',
+
     // --- customer: my cards ---
     'cards.title': 'My Cards',
     'cards.none': 'No saved cards yet.',
@@ -1259,6 +1292,38 @@ class AppStrings {
     'cart.placeOrder': 'إتمام الطلب',
     'cart.placingOrder': 'جارٍ إتمام الطلب...',
     'cart.orderFailed': 'تعذّر إتمام الطلب.',
+
+    // --- customer: checkout payment method ---
+    'checkoutPay.title': 'طريقة الدفع',
+    'checkoutPay.amountDue': 'المبلغ المطلوب',
+    'checkoutPay.cash': 'الدفع عند الاستلام',
+    'checkoutPay.cashSub': 'ادفع لمندوب التوصيل عند وصول طلبك',
+    'checkoutPay.instapayTitle': 'إنستاباي',
+    'checkoutPay.vodafoneTitle': 'فودافون كاش',
+    'checkoutPay.walletSub': 'حوّل الآن، ثم أكّد بصورة',
+    'checkoutPay.cardTitle': 'بطاقة',
+    'checkoutPay.cardSub': 'الدفع بالبطاقة (قريبًا)',
+    'checkoutPay.cardComingSoon': 'الدفع بالبطاقة سيتوفر قريبًا.',
+    'checkoutPay.cardRecordedBody':
+        'تم تسجيل طلبك وهو في انتظار دعم الدفع بالبطاقة.',
+    'checkoutPay.orderFailed': 'تعذّر إتمام الطلب.',
+
+    // --- customer: payment photo verification ---
+    'payVerify.title': 'تأكيد الدفع',
+    'payVerify.instructions':
+        'حوّل المبلغ أدناه، ثم ارفع لقطة شاشة لتأكيد الدفع حتى نتحقق منها.',
+    'payVerify.transferTo': 'حوّل إلى هذا الرقم:',
+    'payVerify.addPhoto': 'رفع صورة الدفع',
+    'payVerify.retakePhoto': 'رفع صورة أخرى',
+    'payVerify.verifying': 'جارٍ التحقق من الدفع...',
+    'payVerify.verifyingBody': 'عادةً ما يستغرق هذا بضع ثوانٍ. الرجاء عدم إغلاق هذه الشاشة.',
+    'payVerify.passed': 'تم تأكيد الدفع',
+    'payVerify.passedBody': 'تم تأكيد طلبك.',
+    'payVerify.failed': 'تعذّر التحقق من هذا الدفع',
+    'payVerify.tryAgain': 'حاول مرة أخرى',
+    'payVerify.photoTooLarge': 'هذه الصورة كبيرة جدًا.',
+    'payVerify.uploadFailed': 'تعذّر رفع الصورة. الرجاء المحاولة مرة أخرى.',
+    'payVerify.continueButton': 'متابعة',
 
     // --- customer: my cards ---
     'cards.title': 'بطاقاتي',

@@ -9,6 +9,7 @@ this class does not hard-code a vendor). Selected only when
 
 from __future__ import annotations
 
+import base64
 import json
 import uuid
 
@@ -149,7 +150,23 @@ def _rate_limit_error(response: httpx.Response) -> RateLimitException:
 
 def _to_wire_message(message: LLMMessage) -> dict:
     wire: dict = {"role": message.role.value}
-    if message.content is not None:
+    if message.images:
+        # OpenAI-compatible multimodal shape: content becomes a list of
+        # parts instead of a bare string. Images are inlined as base64 data
+        # URIs, never a hosted URL (payment photos are never public).
+        parts: list[dict] = []
+        if message.content:
+            parts.append({"type": "text", "text": message.content})
+        for image in message.images:
+            encoded = base64.b64encode(image.data).decode("ascii")
+            parts.append(
+                {
+                    "type": "image_url",
+                    "image_url": {"url": f"data:{image.media_type};base64,{encoded}"},
+                }
+            )
+        wire["content"] = parts
+    elif message.content is not None:
         wire["content"] = message.content
     if message.tool_calls:
         wire["tool_calls"] = [

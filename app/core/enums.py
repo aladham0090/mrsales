@@ -14,6 +14,13 @@ class Role(StrEnum):
     # is deliberately NOT a superset of STORE_EMPLOYEE (no product/POS access);
     # it only sees and works the store's delivery dispatch queue.
     STORE_DELIVERY_AGENT = "STORE_DELIVERY_AGENT"
+    # Items/Batches/Combos round: a named alias for the till-facing tier of
+    # STORE_EMPLOYEE (POS_ORDER_CREATE + POS_SHIFT_MANAGE), added so the
+    # owner can pick "Cashier" explicitly when adding an employee instead of
+    # the generic "Employee" label. Permission enforcement is wired in a
+    # later round (see PROJECT_MEMORY.md) — for now it carries the same
+    # permission set as STORE_EMPLOYEE.
+    STORE_CASHIER = "STORE_CASHIER"
     CUSTOMER = "CUSTOMER"
 
 
@@ -122,12 +129,34 @@ class PosOrderStatus(StrEnum):
 
 
 class PaymentMethod(StrEnum):
-    """How an in-store POS order was (or will be) paid (V1.0.0.4)."""
+    """How an order was (or will be) paid (V1.0.0.4; reused for customer
+    delivery orders in the payment-photo-verification round). CASH and CARD
+    behave the same on both order types (CASH completes immediately, CARD is
+    a demo stub); WALLET_* additionally requires a passed
+    `OrderPaymentVerification` on a customer order before it counts as
+    confirmed, but completes immediately as before on a POS sale."""
 
     CASH = "CASH"
     CARD = "CARD"
     WALLET_INSTAPAY = "WALLET_INSTAPAY"
     WALLET_VODAFONE = "WALLET_VODAFONE"
+
+
+class PaymentVerificationStatus(StrEnum):
+    """One customer-submitted payment photo's review outcome
+    (payment-photo-verification round).
+
+    PENDING  — uploaded, extraction/verification not finished yet.
+    PASSED   — payment id/amount/date matched the order and the photo was
+               not flagged as AI-edited; the order counts as confirmed.
+    FAILED   — a field did not match, was missing, or the photo was flagged
+               as possibly AI-edited/fabricated; the customer may retry with
+               a new photo.
+    """
+
+    PENDING = "PENDING"
+    PASSED = "PASSED"
+    FAILED = "FAILED"
 
 
 class CashMovementDirection(StrEnum):
@@ -264,6 +293,21 @@ class AuditAction(StrEnum):
     EXPENSE_DELETED = "EXPENSE_DELETED"
     PRODUCT_PRICE_CHANGED = "PRODUCT_PRICE_CHANGED"
     CAMPAIGN_PERFORMANCE_RECORDED = "CAMPAIGN_PERFORMANCE_RECORDED"
+    ITEM_CREATED = "ITEM_CREATED"
+    ITEM_UPDATED = "ITEM_UPDATED"
+    ITEM_DEACTIVATED = "ITEM_DEACTIVATED"
+    BATCH_CREATED = "BATCH_CREATED"
+    BATCH_UPDATED = "BATCH_UPDATED"
+    BATCH_DEACTIVATED = "BATCH_DEACTIVATED"
+    BATCH_PRODUCED = "BATCH_PRODUCED"
+    COMBO_CREATED = "COMBO_CREATED"
+    COMBO_UPDATED = "COMBO_UPDATED"
+    COMBO_DEACTIVATED = "COMBO_DEACTIVATED"
+    CONNECTOR_SHADOW_CUSTOMER_CREATED = "CONNECTOR_SHADOW_CUSTOMER_CREATED"
+    CONNECTOR_MESSAGE_HANDLED = "CONNECTOR_MESSAGE_HANDLED"
+    ORDER_PAYMENT_PHOTO_SUBMITTED = "ORDER_PAYMENT_PHOTO_SUBMITTED"
+    ORDER_PAYMENT_VERIFIED = "ORDER_PAYMENT_VERIFIED"
+    ORDER_PAYMENT_VERIFICATION_FAILED = "ORDER_PAYMENT_VERIFICATION_FAILED"
 
 
 class StockFilter(StrEnum):
@@ -282,6 +326,7 @@ class ConnectorPlatform(StrEnum):
     single source of truth for which platforms exist."""
 
     WHATSAPP = "WHATSAPP"
+    TELEGRAM = "TELEGRAM"
     FACEBOOK = "FACEBOOK"
     INSTAGRAM = "INSTAGRAM"
     X = "X"

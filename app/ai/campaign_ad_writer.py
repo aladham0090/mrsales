@@ -17,6 +17,7 @@ import json
 import re
 from dataclasses import dataclass
 
+from app.ai.json_extraction import extract_json_object
 from app.ai.prompts.campaign_ad import (
     CAMPAIGN_AD_SYSTEM_PROMPT,
     build_campaign_brief,
@@ -140,7 +141,7 @@ def _default_hashtags(brief: CampaignBrief) -> list[str]:
 
 
 def _parse_creative(raw: str) -> AdCreative | None:
-    blob = _extract_json_object(raw)
+    blob = extract_json_object(raw)
     if blob is None:
         return None
     try:
@@ -169,26 +170,6 @@ def _parse_creative(raw: str) -> AdCreative | None:
     if not creative.headline or not creative.primary_text:
         return None
     return _clamp(creative)
-
-
-def _extract_json_object(raw: str) -> str | None:
-    """Pull the first balanced `{...}` out of a possibly-fenced response."""
-    text = raw.strip()
-    if text.startswith("```"):
-        text = re.sub(r"^```[a-zA-Z]*\n?", "", text)
-        text = re.sub(r"\n?```$", "", text).strip()
-    start = text.find("{")
-    if start == -1:
-        return None
-    depth = 0
-    for i in range(start, len(text)):
-        if text[i] == "{":
-            depth += 1
-        elif text[i] == "}":
-            depth -= 1
-            if depth == 0:
-                return text[start : i + 1]
-    return None
 
 
 def _clamp(creative: AdCreative) -> AdCreative:

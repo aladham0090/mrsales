@@ -44,9 +44,17 @@ class Discount(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     store_id: Mapped[uuid.UUID] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("stores.id", ondelete="CASCADE"), nullable=False
     )
-    # NULL product_id => store-wide discount (Section 9 checkout-cart rule).
+    # NULL product_id AND NULL combo_id => store-wide discount (Section 9
+    # checkout-cart rule). At most one of product_id/combo_id may be set —
+    # enforced by ck_discounts_single_target below. There is deliberately no
+    # item_id column: Items can never carry a discount (Items/Batches/Combos
+    # round), so "discount an Item" is structurally impossible, not just
+    # unsupported by the service layer.
     product_id: Mapped[uuid.UUID | None] = mapped_column(
         PGUUID(as_uuid=True), ForeignKey("products.id", ondelete="CASCADE"), nullable=True
+    )
+    combo_id: Mapped[uuid.UUID | None] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("combos.id", ondelete="CASCADE"), nullable=True
     )
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -96,8 +104,13 @@ class Discount(UUIDPrimaryKeyMixin, TimestampMixin, Base):
             name="ck_discounts_ladder_complete",
         ),
         CheckConstraint("max_step IS NULL OR max_step >= 0", name="ck_discounts_max_step_non_negative"),
+        CheckConstraint(
+            "product_id IS NULL OR combo_id IS NULL",
+            name="ck_discounts_single_target",
+        ),
         Index("ix_discounts_store_id", "store_id"),
         Index("ix_discounts_product_id", "product_id"),
+        Index("ix_discounts_combo_id", "combo_id"),
         Index("ix_discounts_is_active", "is_active"),
         Index("ix_discounts_store_active_window", "store_id", "is_active", "start_at"),
     )

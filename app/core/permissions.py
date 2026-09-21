@@ -120,6 +120,9 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.STORE_OWNER: _STORE_OWNER,
     Role.STORE_MANAGER: _STORE_MANAGER,
     Role.STORE_EMPLOYEE: _STORE_EMPLOYEE,
+    # Same permission set as STORE_EMPLOYEE for now (see Role.STORE_CASHIER)
+    # — a distinct tier for Cashier permissions is a later round.
+    Role.STORE_CASHIER: _STORE_EMPLOYEE,
     Role.STORE_DELIVERY_AGENT: _STORE_DELIVERY_AGENT,
     Role.CUSTOMER: frozenset(),  # customers own no store-side permission
 }

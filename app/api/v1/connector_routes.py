@@ -25,7 +25,7 @@ from app.schemas.connector import (
     ConnectorSettingsRequest,
     ConnectorSettingsResponse,
 )
-from app.services.connector_service import ConnectorService
+from app.services.connector_service import ConnectorService, to_settings_response
 
 router = APIRouter(prefix="/connectors", tags=["connectors"], responses=ERROR_RESPONSES)
 
@@ -57,7 +57,7 @@ async def get_connector_settings(
     ],
 ) -> dict:
     row = await service.get_settings(auth)
-    return ok(ConnectorSettingsResponse.model_validate(row))
+    return ok(to_settings_response(row))
 
 
 @router.put(
@@ -79,9 +79,7 @@ async def update_connector_settings(
 ) -> dict:
     values = payload.model_dump(exclude_unset=True)
     row = await service.update_settings(auth, values)
-    return ok(
-        ConnectorSettingsResponse.model_validate(row), message="Connectors updated"
-    )
+    return ok(to_settings_response(row), message="Connectors updated")
 
 
 # --- n8n-facing webhook ------------------------------------------------------

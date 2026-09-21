@@ -26,14 +26,35 @@ class SearchProductsArgs(ToolArgs):
     store_id: UUID | None = None
     max_price: Decimal | None = Field(default=None, ge=0)
     city: str | None = Field(default=None, max_length=120)
+    category_id: UUID | None = Field(
+        default=None,
+        description=(
+            "Narrow to one store's own category (call list_categories on "
+            "that store_id first to get its category ids). Only meaningful "
+            "together with store_id — a category belongs to one store."
+        ),
+    )
+    business_category: str | None = Field(
+        default=None,
+        max_length=100,
+        description=(
+            "Narrow to every store tagged with this business category "
+            "(e.g. 'electronics'), as the customer said it, independent of "
+            "store_id. Prefer this over a bare keyword when the customer "
+            "names a kind of shop rather than a specific product."
+        ),
+    )
 
 
 class SearchProductsTool(Tool):
     name = "search_products"
     description = (
         "Search products across active stores by keyword, optionally "
-        "filtered by store, maximum price, or city. Use this whenever the "
-        "customer asks about a product, category, or item availability."
+        "filtered by store, maximum price, city, a store's own category, "
+        "or a platform-wide business category. Always narrow with "
+        "category_id or business_category when the customer's request "
+        "implies a kind of product (e.g. laptops -> electronics) instead "
+        "of returning everything and filtering in the reply."
     )
     args_model = SearchProductsArgs
 
@@ -45,6 +66,8 @@ class SearchProductsTool(Tool):
             store_id=args.store_id,
             max_price=args.max_price,
             city=args.city,
+            category_id=args.category_id,
+            business_category=args.business_category,
             limit=10,
         )
         if not products:
@@ -60,6 +83,29 @@ class SearchProductsTool(Tool):
                 }
                 for p in products
             ]
+        )
+
+
+class ListCategoriesArgs(ToolArgs):
+    store_id: UUID
+
+
+class ListCategoriesTool(Tool):
+    name = "list_categories"
+    description = (
+        "List one store's active product categories (id + name). Call this "
+        "before search_products' category_id when you know which store the "
+        "customer wants but not that store's category ids."
+    )
+    args_model = ListCategoriesArgs
+
+    async def run(self, ctx: ToolContext, args: ToolArgs) -> ToolResult:
+        assert isinstance(args, ListCategoriesArgs)
+        categories = await ProductService(ctx.session).list_categories_public(
+            args.store_id
+        )
+        return ToolResult.success(
+            categories=[{"id": str(c.id), "name": c.name} for c in categories]
         )
 
 

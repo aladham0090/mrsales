@@ -30,6 +30,8 @@ from app.api.v1 import (
     store_routes,
     subscription_routes,
     supplier_routes,
+    telegram_webhook_routes,
+    whatsapp_webhook_routes,
 )
 
 api_router = APIRouter()
@@ -61,3 +63,5 @@ api_router.include_router(report_routes.router)
 api_router.include_router(store_routes.router)
 api_router.include_router(subscription_routes.router)
 api_router.include_router(supplier_routes.router)
+api_router.include_router(telegram_webhook_routes.router)
+api_router.include_router(whatsapp_webhook_routes.router)

@@ -17,6 +17,7 @@ from sqlalchemy import Select, func, or_, select, update
 from sqlalchemy.orm import selectinload
 
 from app.core.enums import StoreStatus
+from app.models.category import Category
 from app.models.location import StoreLocation
 from app.models.product import Product, ProductImage
 from app.models.store import Store
@@ -166,6 +167,8 @@ class ProductRepository(TenantRepository[Product]):
         store_id: uuid.UUID | None = None,
         max_price: Decimal | None = None,
         city: str | None = None,
+        category_id: uuid.UUID | None = None,
+        business_category: str | None = None,
         limit: int = 20,
         offset: int = 0,
     ) -> Sequence[Product]:
@@ -173,6 +176,11 @@ class ProductRepository(TenantRepository[Product]):
 
         Deliberately parameterised SQLAlchemy constructs only — this path is
         reachable from an LLM tool call, so no string interpolation is allowed.
+
+        `category_id` narrows to one store's own category (only meaningful
+        together with `store_id` — a category is store-scoped). `business_category`
+        narrows to every active store tagged with that free-text label (the
+        agent's chat-wide "electronics" style filter), independent of `store_id`.
         """
         stmt = (
             select(Product)
@@ -197,9 +205,34 @@ class ProductRepository(TenantRepository[Product]):
                     )
                 )
             )
+        if category_id is not None:
+            stmt = stmt.where(Product.category_id == category_id)
+        if business_category:
+            stmt = stmt.where(
+                func.lower(Store.business_category) == business_category.strip().lower()
+            )
         stmt = self._apply_search(stmt, query)
         stmt = stmt.order_by(Product.price.asc(), Product.name.asc())
         stmt = stmt.limit(limit).offset(offset)
+        return await self._all(stmt)
+
+    async def list_categories_public(
+        self, store_id: uuid.UUID
+    ) -> Sequence[Category]:
+        """Active categories of one active store — lets the agent look up a
+        category's id before narrowing `search_public` to it."""
+        stmt = (
+            select(Category)
+            .join(Store, Store.id == Category.store_id)
+            .where(
+                Category.store_id == store_id,
+                Category.is_active.is_(True),
+                Category.deleted_at.is_(None),
+                Store.is_active.is_(True),
+                Store.status == StoreStatus.ACTIVE,
+            )
+            .order_by(Category.sort_order.asc(), Category.name.asc())
+        )
         return await self._all(stmt)
 
     async def list_for_pricing(

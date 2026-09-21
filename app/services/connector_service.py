@@ -24,16 +24,43 @@ from app.core.security import AuthContext
 from app.models.connector import StoreConnectorSettings
 from app.repositories.audit_repository import AuditRepository
 from app.repositories.connector_repository import ConnectorRepository
-from app.schemas.connector import ConnectorInboundRequest, ConnectorInboundResponse
+from app.schemas.connector import (
+    ConnectorInboundRequest,
+    ConnectorInboundResponse,
+    ConnectorSettingsResponse,
+)
 
 _PLATFORM_ENABLED_FIELD = {
     ConnectorPlatform.WHATSAPP: "whatsapp_enabled",
+    ConnectorPlatform.TELEGRAM: "telegram_enabled",
     ConnectorPlatform.FACEBOOK: "facebook_enabled",
     ConnectorPlatform.INSTAGRAM: "instagram_enabled",
     ConnectorPlatform.X: "x_enabled",
     ConnectorPlatform.TIKTOK: "tiktok_enabled",
     ConnectorPlatform.YOUTUBE: "youtube_enabled",
 }
+
+
+def to_settings_response(row: StoreConnectorSettings) -> ConnectorSettingsResponse:
+    """Builds the public response, deriving the two `*_configured` booleans
+    instead of ever serializing a secret value (Section 30)."""
+    return ConnectorSettingsResponse(
+        id=row.id,
+        store_id=row.store_id,
+        whatsapp_enabled=row.whatsapp_enabled,
+        telegram_enabled=row.telegram_enabled,
+        facebook_enabled=row.facebook_enabled,
+        instagram_enabled=row.instagram_enabled,
+        x_enabled=row.x_enabled,
+        tiktok_enabled=row.tiktok_enabled,
+        youtube_enabled=row.youtube_enabled,
+        whatsapp_configured=bool(
+            row.whatsapp_access_token
+            and row.whatsapp_phone_number_id
+            and row.whatsapp_verify_token
+        ),
+        telegram_configured=bool(row.telegram_bot_token),
+    )
 
 
 class ConnectorService:

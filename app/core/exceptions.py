@@ -128,6 +128,31 @@ class ProductOutOfStockException(ConflictException):
     default_message = "A product in this order is out of stock"
 
 
+class ItemNotFoundException(NotFoundException):
+    error_code = "ITEM_NOT_FOUND"
+    default_message = "Item was not found"
+
+
+class ItemOutOfStockException(ConflictException):
+    error_code = "ITEM_OUT_OF_STOCK"
+    default_message = "An item required by this batch is out of stock"
+
+
+class BatchNotFoundException(NotFoundException):
+    error_code = "BATCH_NOT_FOUND"
+    default_message = "Batch was not found"
+
+
+class ComboNotFoundException(NotFoundException):
+    error_code = "COMBO_NOT_FOUND"
+    default_message = "Combo was not found"
+
+
+class ComboOutOfStockException(ConflictException):
+    error_code = "COMBO_OUT_OF_STOCK"
+    default_message = "A component of this combo is out of stock"
+
+
 class SessionNotFoundException(NotFoundException):
     error_code = "CHAT_SESSION_NOT_FOUND"
     default_message = "Chat session was not found"

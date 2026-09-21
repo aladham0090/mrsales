@@ -13,7 +13,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.core.enums import OrderStatus
+from app.core.enums import OrderStatus, PaymentMethod
 from app.schemas.pricing import CartLineInput
 
 
@@ -25,6 +25,11 @@ class OrderCreateRequest(BaseModel):
     delivery_requested: bool = False
     session_id: uuid.UUID | None = None
     shipping_address: str | None = Field(default=None, max_length=1000)
+    # Payment-photo-verification round: defaults to CASH (today's only
+    # behaviour before this round). A WALLET_* choice does not change order
+    # creation itself — the order is still created PENDING immediately —
+    # it only changes what the customer app does next (see OrderResponse).
+    payment_method: PaymentMethod = PaymentMethod.CASH
     # Client-generated, required: what makes a retried submit safe (Section 16).
     idempotency_key: str = Field(min_length=1, max_length=128)
 
@@ -55,6 +60,8 @@ class OrderResponse(BaseModel):
     total: Decimal
     currency: str
     shipping_address: str | None
+    payment_method: PaymentMethod
+    payment_verified_at: datetime | None
     completed_at: datetime | None
     cancelled_at: datetime | None
     created_at: datetime

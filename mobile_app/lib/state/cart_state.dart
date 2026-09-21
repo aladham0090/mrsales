@@ -68,6 +68,7 @@ class CartState extends ChangeNotifier {
     OrderApi orderApi, {
     String? shippingAddress,
     bool deliveryRequested = false,
+    String paymentMethod = PaymentMethod.cash,
   }) async {
     if (_lines.isEmpty || _storeId == null) {
       throw StateError('Cannot checkout an empty cart.');
@@ -83,6 +84,7 @@ class CartState extends ChangeNotifier {
       idempotencyKey: idempotencyKey,
       deliveryRequested: deliveryRequested,
       shippingAddress: shippingAddress,
+      paymentMethod: paymentMethod,
     );
     clear();
     return order;

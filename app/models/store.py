@@ -24,9 +24,12 @@ from app.core.enums import StoreStatus
 from app.database.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 
 if TYPE_CHECKING:
+    from app.models.batch import Batch
     from app.models.category import Category
+    from app.models.combo import Combo
     from app.models.delivery import StoreDeliverySettings
     from app.models.discount import Discount
+    from app.models.item import Item
     from app.models.location import StoreLocation
     from app.models.order import Order
     from app.models.product import Product
@@ -86,6 +89,9 @@ class Store(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     categories: Mapped[list[Category]] = relationship(
         "Category", back_populates="store"
     )
+    items: Mapped[list[Item]] = relationship("Item", back_populates="store")
+    batches: Mapped[list[Batch]] = relationship("Batch", back_populates="store")
+    combos: Mapped[list[Combo]] = relationship("Combo", back_populates="store")
     locations: Mapped[list[StoreLocation]] = relationship(
         "StoreLocation", back_populates="store"
     )

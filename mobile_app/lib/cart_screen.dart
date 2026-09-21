@@ -1,17 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:fluttertoast/fluttertoast.dart';
 import 'package:provider/provider.dart';
-import 'package:mr_sales/api/api_exception.dart';
-import 'package:mr_sales/api/order_api.dart';
+import 'package:mr_sales/checkout_payment_screen.dart';
 import 'package:mr_sales/components/bottom_nav_button.dart';
 import 'package:mr_sales/components/colors.dart';
 import 'package:mr_sales/components/custom_appbar.dart';
 import 'package:mr_sales/components/product_card.dart';
 import 'package:mr_sales/extensions/context_extension.dart';
 import 'package:mr_sales/l10n/app_strings.dart';
-import 'package:mr_sales/order_confirmed_screen.dart';
-import 'package:mr_sales/state/auth_state.dart';
 import 'package:mr_sales/state/cart_state.dart';
 
 class CartScreen extends StatefulWidget {
@@ -22,31 +18,11 @@ class CartScreen extends StatefulWidget {
 }
 
 class _CartScreenState extends State<CartScreen> {
-  OrderApi? _api;
-  bool _placing = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _api ??= OrderApi(context.read<AuthState>().client);
-  }
-
-  Future<void> _checkout(CartState cart) async {
-    setState(() => _placing = true);
-    try {
-      final order = await cart.checkout(_api!);
-      if (!mounted) return;
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => OrderConfirmedScreen(order: order)),
-      );
-    } on ApiException catch (e) {
-      Fluttertoast.showToast(msg: e.message);
-    } on ApiConnectionException catch (e) {
-      Fluttertoast.showToast(msg: e.message);
-    } finally {
-      if (mounted) setState(() => _placing = false);
-    }
+  void _checkout() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const CheckoutPaymentScreen()),
+    );
   }
 
   @override
@@ -60,10 +36,8 @@ class _CartScreenState extends State<CartScreen> {
             bottomNavigationBar: cart.isEmpty
                 ? null
                 : BottomNavButton(
-                    label: _placing
-                        ? context.tr('cart.placingOrder')
-                        : context.tr('cart.checkout'),
-                    onTap: _placing ? () {} : () => _checkout(cart),
+                    label: context.tr('cart.checkout'),
+                    onTap: _checkout,
                   ),
             body: cart.isEmpty
                 ? Center(

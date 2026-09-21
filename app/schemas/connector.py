@@ -1,12 +1,11 @@
-"""Connector API contracts (V1.0.0.7 round 2, Enhance.txt item 7).
+"""Connector API contracts (V1.0.0.7 round 2, Enhance.txt item 7; extended
+for direct WhatsApp/Telegram webhooks).
 
-Two shapes here: the store-facing toggle settings, and the n8n-facing webhook
-contract. The webhook contract is deliberately platform-agnostic — n8n is
-expected to translate WhatsApp/Facebook/etc.-specific payloads into this one
-shape before calling in, and translate `ConnectorInboundResponse` back into
-whatever the target platform's send-message API wants. This backend never
-talks to Meta/WhatsApp/TikTok/etc. directly (out of scope this round, per the
-owner's own call to build the n8n side separately).
+Three shapes here: the store-facing toggle + credential settings, the
+n8n-facing webhook contract (still used for Facebook/Instagram/X/TikTok/
+YouTube — this backend does not talk to those platforms directly), and the
+WhatsApp/Telegram credentials this backend DOES use directly to receive and
+send messages on those two platforms without n8n.
 """
 
 from __future__ import annotations
@@ -19,14 +18,24 @@ from app.core.enums import ConnectorPlatform
 
 
 class ConnectorSettingsRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     whatsapp_enabled: bool | None = None
+    telegram_enabled: bool | None = None
     facebook_enabled: bool | None = None
     instagram_enabled: bool | None = None
     x_enabled: bool | None = None
     tiktok_enabled: bool | None = None
     youtube_enabled: bool | None = None
+
+    # Write-only secrets (Meta Business + Telegram BotFather credentials).
+    # Never echoed back in ConnectorSettingsResponse, same discipline as
+    # Campaign.meta_api_key. Omit a field to leave it unchanged; an empty
+    # string clears it.
+    whatsapp_access_token: str | None = Field(default=None, max_length=512)
+    whatsapp_phone_number_id: str | None = Field(default=None, max_length=64)
+    whatsapp_verify_token: str | None = Field(default=None, max_length=200)
+    telegram_bot_token: str | None = Field(default=None, max_length=200)
 
 
 class ConnectorSettingsResponse(BaseModel):
@@ -35,11 +44,20 @@ class ConnectorSettingsResponse(BaseModel):
     id: uuid.UUID
     store_id: uuid.UUID
     whatsapp_enabled: bool
+    telegram_enabled: bool
     facebook_enabled: bool
     instagram_enabled: bool
     x_enabled: bool
     tiktok_enabled: bool
     youtube_enabled: bool
+    # Booleans only — never the secret values themselves (Section 30).
+    whatsapp_configured: bool = Field(
+        description="True once an access token, phone_number_id, and verify "
+        "token are all set."
+    )
+    telegram_configured: bool = Field(
+        description="True once a bot token is set."
+    )
 
 
 class ConnectorInboundRequest(BaseModel):
