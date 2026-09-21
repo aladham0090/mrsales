@@ -1,6 +1,6 @@
 # Mr.Sales — Project Memory
 
-Last updated: 2026-09-17 (bumped to 1.0.10+10 after 1.0.9 was uploaded with a stale asset)
+Last updated: 2026-09-21 (Items/Batches/Combos, chat-agent fixes, WhatsApp/Telegram connectors, payment-photo-verification checkout — commit `c3b8f31`)
 
 Logbook of *where we are*. Technical decisions live in `ARCHITECTURE.md`,
 `SUPPLIER_INVENTORY_ARCHITECTURE.md`, and the `V1.0.0.x/` folders; full change
@@ -21,11 +21,13 @@ assistants (customer sales agent, owner reporting agent), and an abstract LLM
 provider layer (mock for tests; Gemini via `openai_compatible` in production)
 are built and working.
 
-Shipped V1.0.0.1 → V1.0.0.5. V1.0.0.4 + V1.0.0.5 (commit `605b49c`) added:
-campaigns + an AI ad writer; subscription **tier gating** (a store is `PAID`
-while it holds a live ACTIVE/TRIALING subscription, `FREE` otherwise) with a
-`GET /stores/me/entitlements` feature set; POS orders + cash movements; POS
-shifts; delivery dispatch. DB migrations at head `b7d1e0a4c592`.
+Shipped V1.0.0.1 → V1.0.0.10+, plus product photos, SQL reporting, a
+platform admin command center, and (this round) Items/Batches/Combos,
+WhatsApp/Telegram connectors, and payment-photo-verification checkout.
+DB migrations at head `dbad327e86fa`. Mobile app still at version
+1.0.10+10 (unbumped this round per owner's explicit instruction — the
+.aab was rebuilt to match the new source but the version number itself
+was deliberately left alone; see "Recently Completed").
 
 **Backend is deployed and LIVE** at `https://api.mrsales.store` — nginx →
 uvicorn on `127.0.0.1:8000`, stack from `docker-compose.prod.yml` (compose
@@ -56,98 +58,34 @@ end-to-end re-run is still pending.
 
 ## In Progress
 
-- **VPS pull pending (2026-09-17):** commits `ad45b67` → `165d813`
-  pushed to `origin/master` — see "Recently Completed" below. Owner
-  needs to pull and run `alembic upgrade head` (chain:
-  `c1f4a90e2d73` → `d4e8b21f6a97` → `a1c4e8b2f907`, all untested
-  against a live DB — Docker has not been available on the dev laptop
-  across this entire multi-day session) before ANY of this round's
-  features work in production. **PLUS: on the VPS, set a REAL
-  `ADMIN_PASSWORD_HASH` in the server's own `.env`** — the committed
-  `.env.production.example` only has an empty placeholder + generation
-  instructions; without this the admin login endpoint fails closed
-  (safe default, but also means the admin panel won't work until this
-  step is done). **No real pytest run has happened this whole
-  session** — every round so far was verified via static checks only
-  (clean imports, pyflakes, `flutter analyze`, route/mapper
-  registration checks). Recommend a real test-suite run against a live
-  Postgres before/soon after the VPS migration, given the volume of
-  backend changes stacked up untested.
-- **`.aab` built + rebuilt clean (2026-09-17), owner uploading to Play
-  Console:** version **1.0.9**, versionCode **9**, path
-  `mobile_app/build/app/outputs/bundle/release/app-release.aab`.
-  Version bump committed as `d11425a`. **First build (62.2 MB,
-  01:13) had a stale leftover asset** — `LazaIcons.ttf`, a font
-  deleted from source back in the V1.0.0.6 rebrand, present only
-  because of Flutter's incremental build cache, not the real source.
-  Caught by the owner asking "does the .aab really have the latest
-  version" and checking the actual zip contents rather than trusting
-  the earlier report. **Rebuilt via `flutter clean` + fresh `pub get`
-  + `flutter build appbundle`** (62.2 MB, 03:10) — confirmed no stray
-  assets this time, `jar verified.` (upload key, cert valid to 2054).
-  This second build is the one to trust. Content = everything through
-  `f529f9b` — product photos, SQL reporting + its UI, the
-  add-employee salary fix, and the admin command center (reachable by
-  signing into the normal store screen with `admin@mrsales.store`).
-  **Before this is reliable in production**: (1) VPS needs
-  `alembic upgrade head` for the full migration chain — still
-  untested against any live DB across this entire session; (2) VPS
-  needs a real `ADMIN_PASSWORD_HASH` set in its own `.env` or admin
-  login fails closed even though it's in this build. **Lesson: after
-  a long `flutter clean`-free build session, a rebuild's file
-  listing is worth spot-checking against current source (e.g. grep
-  the zip for a deleted asset's filename) before calling a build
-  "verified" — a successful `jarsigner -verify` only proves the
-  signature is valid, not that the bundled assets are current.**
-- **`e787f11` (2026-09-17) — web-dist rebuilt for 1.0.9, first web
-  rebuild since 1.0.7 (Sep 9).** The owner pointed out that most
-  stores log in through the web app, not native Android — so the
-  admin-login-via-store-screen change (and everything else since
-  1.0.7: product photos, SQL reporting, the reporting UI, the
-  add-employee fix) had been live on Android only, not on
-  `https://mrsales.store`, until this rebuild. Built with
-  `flutter build web --release`, verified complete before committing
-  (55 tracked files after stripping `.symbols` + `.last_build_id`,
-  matches the known-clean ~60-file baseline minus those strips — not
-  the truncated ~24-file failure mode noted from a past session).
-  `main.dart.js` grew 4.30 MB → 4.48 MB, `version.json` now reads
-  1.0.9/9. **VPS still needs**: `git pull` + the `rsync -a --delete
-  web-dist/ /var/www/mrsales-web/` step from `web-dist/README.md` —
-  the live site is still serving 1.0.7 until that happens.
-- **IMPORTANT: the owner already uploaded versionCode 9 to Play
-  Console before the stale-asset issue above was caught and fixed.**
-  Since Play Console can't be told to swap out an uploaded bundle,
-  versionCode 9 is permanently on record there with the
-  `LazaIcons.ttf` leftover baked in (almost certainly harmless in
-  practice — it's an unreferenced, untree-shaken asset, not a code
-  path — but not what was intended to ship). Superseded by
-  versionCode 10 (`2eb28b3`, see below) — the owner has NOT yet
-  uploaded 10 as of this entry. **Lesson reinforced**: always rebuild
-  after any prior upload the owner made from a build this session
-  flagged as even possibly stale, rather than reusing an old
-  artifact — versionCodes are one-way on Play Console, there is no
-  "replace" for an already-uploaded one.
-- **`2eb28b3` (2026-09-17) — bumped to 1.0.10+10, both `.aab` and
-  `web-dist/` rebuilt from a genuinely clean state.** `flutter clean`
-  initially failed to remove `build/` (a lingering Gradle daemon held
-  file locks) — fixed by `gradlew --stop` first, then clean succeeded
-  fully (confirmed `build/` directory gone before rebuilding, not
-  just trusting the clean command's own exit message). Both artifacts
-  rebuilt from scratch and verified before committing: `.aab` (62.2
-  MB, path unchanged) has no stray assets and `jar verified.`;
-  `web-dist/` has 60 files pre-strip (matches the known-clean
-  baseline), version.json reads 1.0.10/10, and `main.dart.js` is
-  **byte-identical** to the 1.0.9 web build (correct and expected —
-  no Dart source changed between these two versions, only the
-  pubspec version number) — only `flutter_bootstrap.js` (an embedded
-  build-id hash that changes every build regardless of source) and
-  `version.json` actually differ in the committed diff. **VPS needs**:
-  `git pull` + the `web-dist/README.md` rsync step to bring the live
-  site to 1.0.10 (it was still on 1.0.7 before this round's
-  `e787f11`, so this is the second web rebuild the VPS needs to pull
-  since Sep 9). **Owner still needs to upload versionCode 10 to Play
-  Console** — this entry is the "ready to upload" build, not yet
-  uploaded as of this entry.
+- **VPS deploy pending for everything in commit `c3b8f31`
+  (2026-09-21):** pushed to `origin/master` on the laptop this
+  session — not yet pulled/deployed to the VPS as of this entry (not
+  verified from this session; check `git log` on the box). Needs, in
+  order: (1) `git pull`; (2) `alembic upgrade head` — migration chain
+  now ends at `dbad327e86fa` (adds `3a6e4ea961e0` Items/Batches/Combos,
+  `f6a11e264164` WhatsApp/Telegram connector fields, `dbad327e86fa`
+  order payment_method + verification table — all three were run
+  clean against the dev laptop's Postgres this session, but never
+  against the VPS's real data); (3) `rsync` step from
+  `web-dist/README.md` to publish the new web bundle (still 1.0.10/10,
+  version deliberately unbumped — only `main.dart.js` content
+  changed); (4) if WhatsApp/Telegram are to be used for real, the
+  store owner still needs to add real Meta Business (access token,
+  phone_number_id, verify_token) and Telegram BotFather (bot token)
+  credentials via `PUT /connectors/settings` — no UI exists for this
+  yet, API-only.
+- **`.aab` rebuilt to match (2026-09-21, not yet uploaded):** version
+  **1.0.10**, versionCode **10** (unchanged — owner explicitly said not
+  to bump), path `mobile_app/build/app/outputs/bundle/release/
+  app-release.aab`, 62.2 MB. Built from a genuinely clean state
+  (`flutter clean` confirmed `build/` gone, fresh `pub get`, fresh
+  `flutter build appbundle`). `jarsigner -verify`: `jar verified.`
+  Checked specifically for the `LazaIcons.ttf`-style stale-asset
+  failure mode from a past session — absent; only the two expected
+  standard fonts are bundled. This versionCode 10 was already built
+  once before (see git history) but never uploaded, so re-emitting it
+  from fresh source is safe (no Play Console collision).
 - **Multi-location stock (Branches/Warehouses) — explicitly deferred.**
   Owner confirmed stores DO need multi-location support eventually, but
   agreed it's a real architecture project (Product.stock_quantity is
@@ -167,6 +105,78 @@ end-to-end re-run is still pending.
   pubspec font block; iOS bundle id → `store.mrsales.app`.
 
 ## Recently Completed
+
+- **`c3b8f31` (2026-09-21) — Items/Batches/Combos, chat-agent fixes,
+  WhatsApp/Telegram connectors, payment-photo-verification checkout.
+  Verified live against the dev laptop's Postgres + the real
+  configured LLM, then pushed.** Four rounds done in one session:
+  - **Items/Batches/Combos**: full new DB schema (Item, Batch +
+    BatchItem + BatchProduction, Combo + ComboItem) + repository/
+    service layer. Items are internal-only (never sold, never
+    discountable — no `item_id` column exists anywhere near
+    discounts, by construction). `BatchService.produce()` atomically
+    consumes item stock and credits a linked product. `ComboService`
+    derives availability live (`min(floor(stock/qty))` across
+    components) rather than storing its own stock column; selling one
+    deducts each component individually. No UI yet — backend/service
+    layer only.
+  - **Sales-agent chat bug fix**: the owner caught the model summing
+    multiple products into a fabricated "total" and reading out raw
+    product UUIDs in a customer reply. Root cause was a prompt gap
+    (the pricing math itself was always correct), not a pricing bug —
+    rewrote `SALES_AGENT_SYSTEM_PROMPT` with explicit rules against
+    improvised math, ID disclosure, catalog-dumping, and prompt
+    injection from customer/product text, plus dialect-matching and a
+    no-pressure sales style. Added `category_id`/`business_category`
+    filters to `search_products` (`Product.category_id` existed since
+    V1.0.0.7 but `search_public` never used it) and a new `list_combos`
+    tool.
+  - **WhatsApp + Telegram connectors**: direct webhook routes in this
+    backend (no n8n) reusing the existing sales-agent pipeline
+    end-to-end. A "shadow" `Customer` (real `users`+`customers` row,
+    synthetic unusable login) is auto-provisioned per phone number/
+    Telegram chat id on first contact, keyed by a new
+    `Customer.connector_identity` column kept structurally separate
+    from `phone`. Live-tested via real ASGI HTTP calls: WhatsApp
+    verification handshake, an inbound WhatsApp message, and an
+    inbound Telegram message all round-tripped through the real
+    configured LLM correctly. Existing n8n-facing `/connectors/inbound`
+    route is untouched for the other platforms.
+  - **Payment-photo-verification checkout**: `Order.payment_method`
+    (reuses the POS `PaymentMethod` enum) + `payment_verified_at`; new
+    `OrderPaymentVerification` append-only attempt log. A wallet
+    payment hands the photo directly to a vision-capable LLM call
+    (`LLMMessage` gained an additive `images` field; the sales/owner
+    agents are unaffected) which extracts payment id/amount/date and
+    judges suspected AI-editing; fails closed on any parse/provider
+    error — never auto-passes. Google Vision OCR is an optional,
+    off-by-default pre-step (no API-key UI, per owner's explicit
+    instruction this round). New mobile screens:
+    `checkout_payment_screen.dart` (Cash/InstaPay/Vodafone Cash/Card,
+    cash keeps its exact prior behaviour) and
+    `payment_photo_verification_screen.dart` (upload → waiting →
+    pass/fail with the model's own customer-facing reasoning).
+  - **Found and fixed one real bug along the way**:
+    `BaseRepository.update_fields()` assumes every model has
+    `TimestampMixin`'s `updated_at`; the new `OrderPaymentVerification`
+    doesn't (append-only log by design) — crashed on first live test.
+    Added a model-specific `resolve_fields()` instead of forcing an
+    unwanted column onto the table.
+  - **Verification, not just static checks this round**: all 3 new
+    migrations run clean against live dev Postgres; a real
+    WALLET_INSTAPAY order + a synthetically-generated receipt photo
+    were submitted through the real pipeline — the actual configured
+    Gemini model correctly extracted the exact amount/date/transaction
+    ID **and correctly flagged the synthetic test image as AI-edited**,
+    proving that check has real teeth. Targeted pytest re-run (order,
+    sales-agent, campaign-ad-writer suites): 33 passed, 1 pre-existing
+    failure unrelated to this work (traced to the untested `62ea717`
+    round). `flutter analyze`: clean (only the 3 known pre-existing
+    infos). `.aab` rebuilt from clean state and `jarsigner`-verified
+    (see "In Progress" — not yet uploaded).
+  - **Scope explicitly held back per owner instruction**: no UI for
+    entering the new WhatsApp/Telegram API credentials (backend/API
+    only); Items/Batches/Combos has no UI yet either.
 
 - **`165d813` (2026-09-17) — Platform admin command center (auth +
   reports + UI, no version bump).** Built from a new file the owner
