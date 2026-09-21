@@ -264,6 +264,8 @@ class _StaffTile extends StatelessWidget {
     'STORE_OWNER' => 'Owner',
     'STORE_MANAGER' => 'Manager',
     'STORE_EMPLOYEE' => 'Employee',
+    'STORE_CASHIER' => 'Cashier',
+    'STORE_DELIVERY_AGENT' => 'Delivery',
     _ => role,
   };
 }
@@ -387,6 +389,8 @@ class _AddStaffFormSheetState extends State<_AddStaffFormSheet> {
             items: [
               DropdownMenuItem(value: 'STORE_MANAGER', child: Text(context.tr('staff.roleManager'))),
               DropdownMenuItem(value: 'STORE_EMPLOYEE', child: Text(context.tr('staff.roleEmployee'))),
+              DropdownMenuItem(value: 'STORE_CASHIER', child: Text(context.tr('staff.roleCashier'))),
+              DropdownMenuItem(value: 'STORE_DELIVERY_AGENT', child: Text(context.tr('staff.roleDelivery'))),
               DropdownMenuItem(value: 'STORE_OWNER', child: Text(context.tr('staff.roleOwner'))),
             ],
             onChanged: (v) => setState(() => _role = v ?? 'STORE_EMPLOYEE'),

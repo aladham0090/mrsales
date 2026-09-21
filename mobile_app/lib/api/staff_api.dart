@@ -33,6 +33,8 @@ class StoreStaffMember {
     'STORE_OWNER' => 'Owner',
     'STORE_MANAGER' => 'Manager',
     'STORE_EMPLOYEE' => 'Employee',
+    'STORE_CASHIER' => 'Cashier',
+    'STORE_DELIVERY_AGENT' => 'Delivery',
     _ => role,
   };
 }
@@ -49,6 +51,8 @@ class StaffApi {
   static const List<String> assignableRoles = [
     'STORE_MANAGER',
     'STORE_EMPLOYEE',
+    'STORE_CASHIER',
+    'STORE_DELIVERY_AGENT',
     'STORE_OWNER',
   ];
 

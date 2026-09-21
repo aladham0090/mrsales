@@ -57,7 +57,9 @@ class BatchItemLineResponse(BaseModel):
 
 
 class BatchResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+    """Built explicitly by `to_batch_response()` (app/api/v1/batch_routes.py),
+    never `model_validate(batch)` directly — the ORM relationship is named
+    `Batch.recipe_lines`, not `recipe`."""
 
     id: uuid.UUID
     store_id: uuid.UUID

@@ -21,12 +21,14 @@ class StorePosPaymentScreen extends StatefulWidget {
     super.key,
     required this.api,
     required this.lines,
+    this.combos = const [],
     required this.total,
     required this.currency,
   });
 
   final PosOrderApi api;
   final List<({String productId, int quantity})> lines;
+  final List<({String comboId, int quantity})> combos;
   final double total;
   final String currency;
 
@@ -45,6 +47,7 @@ class _StorePosPaymentScreenState extends State<StorePosPaymentScreen> {
     try {
       final result = await widget.api.create(
         lines: widget.lines,
+        combos: widget.combos,
         paymentMethod: method,
         idempotencyKey: _idempotencyKey,
       );

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:mr_sales/api/api_exception.dart';
 import 'package:mr_sales/api/category_api.dart';
+import 'package:mr_sales/api/combo_api.dart';
 import 'package:mr_sales/api/pos_order_api.dart';
 import 'package:mr_sales/api/pos_shift_api.dart';
 import 'package:mr_sales/api/store_product_api.dart';
@@ -40,8 +41,17 @@ class _StorePosScreenState extends State<StorePosScreen> {
   late final StoreProductApi _productApi;
   late final PosShiftApi _shiftApi;
   late final CategoryApi _categoryApi;
+  late final ComboApi _comboApi;
   Future<List<StoreOwnedProduct>>? _productsFuture;
   Future<List<Category>>? _categoriesFuture;
+  Future<List<StoreCombo>>? _combosFuture;
+  // Cached once the FutureBuilder below resolves it, so the order panel's
+  // running total can read combo prices synchronously without awaiting.
+  List<StoreCombo>? _combosCache;
+  // Combos are rung up separately from the keypad-driven product cart
+  // (Items/Batches/Combos round): a simple tap-to-add/remove count per
+  // combo, combined with the product cart only when going to payment.
+  final Map<String, int> _comboCart = {};
   // null = "All"; otherwise the id of the selected category chip.
   String? _selectedCategoryId;
   PosCashSummary? _summary;
@@ -73,6 +83,7 @@ class _StorePosScreenState extends State<StorePosScreen> {
     _productApi = StoreProductApi(client);
     _shiftApi = PosShiftApi(client);
     _categoryApi = CategoryApi(client);
+    _comboApi = ComboApi(client);
     _loadCurrentShift();
   }
 
@@ -81,6 +92,7 @@ class _StorePosScreenState extends State<StorePosScreen> {
     super.didChangeDependencies();
     // The /products endpoint caps `limit` at 100.
     _productsFuture ??= _productApi.list(includeInactive: false, limit: 100);
+    _combosFuture ??= _comboApi.list(includeInactive: false, limit: 100);
     // Only active categories in the picker; a store with none just sees "All".
     _categoriesFuture ??= _categoryApi.list(includeInactive: false);
     _refreshSummary();
@@ -253,6 +265,33 @@ class _StorePosScreenState extends State<StorePosScreen> {
 
   int get _cartCount => _cart.values.fold(0, (sum, l) => sum + l.quantity);
 
+  // --- combo cart (Items/Batches/Combos round) ---------------------------
+
+  double _comboCartTotal(List<StoreCombo> combos) {
+    final byId = {for (final c in combos) c.id: c};
+    return _comboCart.entries.fold<double>(
+      0,
+      (sum, entry) => sum + (byId[entry.key]?.price ?? 0) * entry.value,
+    );
+  }
+
+  int get _comboCartCount => _comboCart.values.fold(0, (sum, q) => sum + q);
+
+  void _addCombo(StoreCombo combo) {
+    setState(() => _comboCart[combo.id] = (_comboCart[combo.id] ?? 0) + 1);
+  }
+
+  void _removeCombo(StoreCombo combo) {
+    setState(() {
+      final current = _comboCart[combo.id] ?? 0;
+      if (current <= 1) {
+        _comboCart.remove(combo.id);
+      } else {
+        _comboCart[combo.id] = current - 1;
+      }
+    });
+  }
+
   void _add(StoreOwnedProduct p) {
     setState(() {
       final existing = _cart[p.id];
@@ -315,6 +354,7 @@ class _StorePosScreenState extends State<StorePosScreen> {
   void _clearCart() {
     setState(() {
       _cart.clear();
+      _comboCart.clear();
       _selectedProductId = null;
       _keypadBuffer = '';
     });
@@ -337,18 +377,27 @@ class _StorePosScreenState extends State<StorePosScreen> {
   }
 
   Future<void> _goToPayment() async {
-    if (_cart.isEmpty) return;
+    if (_cart.isEmpty && _comboCart.isEmpty) return;
     final lines = _cart.values
         .map((l) => (productId: l.product.id, quantity: l.quantity))
         .toList();
+    final combos = _comboCart.entries
+        .map((e) => (comboId: e.key, quantity: e.value))
+        .toList();
+    final combosList = _combosCache ?? const <StoreCombo>[];
+    final currency = _cart.isNotEmpty
+        ? _cart.values.first.product.currency
+        : (combosList.isNotEmpty ? combosList.first.currency : 'EGP');
+    final total = _cartTotal + _comboCartTotal(combosList);
     final completed = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
         builder: (_) => StorePosPaymentScreen(
           api: _api,
           lines: lines,
-          total: _cartTotal,
-          currency: _cart.values.first.product.currency,
+          combos: combos,
+          total: total,
+          currency: currency,
         ),
       ),
     );
@@ -357,10 +406,12 @@ class _StorePosScreenState extends State<StorePosScreen> {
       // quantities on screen match, and refresh the cash-pool badge.
       setState(() {
         _cart.clear();
+        _comboCart.clear();
         _selectedProductId = null;
         _keypadBuffer = '';
         _productsFuture =
             _productApi.list(includeInactive: false, limit: 100);
+        _combosFuture = _comboApi.list(includeInactive: false, limit: 100);
       });
       await _refreshSummary();
     }
@@ -413,10 +464,11 @@ class _StorePosScreenState extends State<StorePosScreen> {
     return LayoutBuilder(
         builder: (context, constraints) {
           final wide = constraints.maxWidth >= 720;
+          final comboTotal = _comboCartTotal(_combosCache ?? const <StoreCombo>[]);
           final order = _OrderPanel(
             lines: _cart.values.toList(),
-            total: _cartTotal,
-            count: _cartCount,
+            total: _cartTotal + comboTotal,
+            count: _cartCount + _comboCartCount,
             currency: _cart.isEmpty
                 ? 'EGP'
                 : _cart.values.first.product.currency,
@@ -425,13 +477,20 @@ class _StorePosScreenState extends State<StorePosScreen> {
             onQty: _setQty,
             onDigit: _keyDigit,
             onBackspace: _keyBackspace,
-            onCheckout: (_cart.isEmpty || _shift?.isRunning != true) ? null : _goToPayment,
+            onCheckout: ((_cart.isEmpty && _comboCart.isEmpty) || _shift?.isRunning != true)
+                ? null
+                : _goToPayment,
             onClearCart: _clearCart,
             onPlusMinus: _keyPlusMinus,
           );
           final grid = _ProductGrid(
             future: _productsFuture!,
             categoriesFuture: _categoriesFuture!,
+            combosFuture: _combosFuture,
+            comboCart: _comboCart,
+            onCombosLoaded: (combos) => _combosCache = combos,
+            onAddCombo: _addCombo,
+            onRemoveCombo: _removeCombo,
             selectedCategoryId: _selectedCategoryId,
             onSelectCategory: (id) => setState(() => _selectedCategoryId = id),
             search: _search,
@@ -539,6 +598,11 @@ class _ProductGrid extends StatelessWidget {
   const _ProductGrid({
     required this.future,
     required this.categoriesFuture,
+    this.combosFuture,
+    this.comboCart = const {},
+    this.onCombosLoaded,
+    this.onAddCombo,
+    this.onRemoveCombo,
     required this.selectedCategoryId,
     required this.onSelectCategory,
     required this.search,
@@ -549,6 +613,11 @@ class _ProductGrid extends StatelessWidget {
 
   final Future<List<StoreOwnedProduct>> future;
   final Future<List<Category>> categoriesFuture;
+  final Future<List<StoreCombo>>? combosFuture;
+  final Map<String, int> comboCart;
+  final ValueChanged<List<StoreCombo>>? onCombosLoaded;
+  final void Function(StoreCombo)? onAddCombo;
+  final void Function(StoreCombo)? onRemoveCombo;
   final String? selectedCategoryId;
   final ValueChanged<String?> onSelectCategory;
   final String search;
@@ -609,6 +678,37 @@ class _ProductGrid extends StatelessWidget {
             );
           },
         ),
+        // Combos row (Items/Batches/Combos round): a horizontal strip of the
+        // store's active combo deals, each with a tap-to-add/remove stepper.
+        // Hidden entirely when the store has no combos or this screen
+        // wasn't given a combosFuture.
+        if (combosFuture != null)
+          FutureBuilder<List<StoreCombo>>(
+            future: combosFuture,
+            builder: (context, snap) {
+              final combos = snap.data ?? const <StoreCombo>[];
+              if (combos.isEmpty) return const SizedBox.shrink();
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                onCombosLoaded?.call(combos);
+              });
+              return SizedBox(
+                height: 64,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                  children: [
+                    for (final combo in combos)
+                      _ComboTile(
+                        combo: combo,
+                        count: comboCart[combo.id] ?? 0,
+                        onAdd: () => onAddCombo?.call(combo),
+                        onRemove: () => onRemoveCombo?.call(combo),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
         Expanded(
           child: FutureBuilder<List<StoreOwnedProduct>>(
             future: future,
@@ -691,6 +791,81 @@ class _CategoryChip extends StatelessWidget {
           fontSize: 12.5,
           fontWeight: FontWeight.w600,
           color: selected ? ColorConstant.accent : inkFaint,
+        ),
+      ),
+    );
+  }
+}
+
+/// One combo deal in the cashier's combo row (Items/Batches/Combos round).
+/// Tap adds one; a stepper appears once at least one is in the cart.
+class _ComboTile extends StatelessWidget {
+  const _ComboTile({
+    required this.combo,
+    required this.count,
+    required this.onAdd,
+    required this.onRemove,
+  });
+
+  final StoreCombo combo;
+  final int count;
+  final VoidCallback onAdd;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = context.theme.brightness == Brightness.dark;
+    final surface = isDark ? ColorConstant.bgDark2 : ColorConstant.surface;
+    final line = isDark ? ColorConstant.bgDark2 : ColorConstant.line;
+    final ink = isDark ? ColorConstant.inkOnDark : ColorConstant.ink;
+    final inkFaint = isDark ? ColorConstant.inkOnDarkSoft : ColorConstant.inkFaint;
+    final selected = count > 0;
+
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Material(
+        color: selected ? ColorConstant.accentSoft : surface,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onAdd,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              border: Border.all(color: selected ? ColorConstant.accent : line),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.inventory_2_outlined,
+                    size: 16, color: selected ? ColorConstant.accent : inkFaint),
+                const SizedBox(width: 6),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(combo.name,
+                        style: TextStyle(
+                            fontSize: 12.5, fontWeight: FontWeight.w700, color: ink)),
+                    Text(combo.formattedPrice,
+                        style: TextStyle(fontSize: 11, color: inkFaint)),
+                  ],
+                ),
+                if (selected) ...[
+                  const SizedBox(width: 8),
+                  InkWell(
+                    onTap: onRemove,
+                    borderRadius: BorderRadius.circular(20),
+                    child: const Icon(Icons.remove_circle_outline, size: 18),
+                  ),
+                  const SizedBox(width: 4),
+                  Text('$count',
+                      style: TextStyle(fontWeight: FontWeight.w800, color: ink)),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );

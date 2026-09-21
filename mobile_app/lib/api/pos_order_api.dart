@@ -224,6 +224,7 @@ class PosOrderApi {
 
   Future<PosOrderCreateResult> create({
     required List<({String productId, int quantity})> lines,
+    List<({String comboId, int quantity})> combos = const [],
     required String paymentMethod,
     required String idempotencyKey,
   }) async {
@@ -233,6 +234,9 @@ class PosOrderApi {
         'items': [
           for (final l in lines)
             {'product_id': l.productId, 'quantity': l.quantity}
+        ],
+        'combos': [
+          for (final c in combos) {'combo_id': c.comboId, 'quantity': c.quantity}
         ],
         'payment_method': paymentMethod,
         'idempotency_key': idempotencyKey,

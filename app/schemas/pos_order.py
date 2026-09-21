@@ -11,7 +11,7 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.core.enums import PaymentMethod, PosOrderStatus
 from app.schemas.pricing import CartLineInput
@@ -21,13 +21,35 @@ from app.schemas.pricing import CartLineInput
 DEMO_WALLET_NUMBER = "01018606778"
 
 
+class PosComboLineInput(BaseModel):
+    """A combo the cashier rang up (Items/Batches/Combos round). Expanded
+    server-side into its component product lines before pricing — the
+    combo's own price is then applied as a discount distributed across those
+    specific lines so the customer pays the combo price, not the sum of the
+    parts. No combo_id ever appears on the resulting PosOrderItem rows:
+    every existing stock/COGS/receipt code path only ever sees real
+    products, unchanged."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    combo_id: uuid.UUID
+    quantity: int = Field(ge=1, le=1000)
+
+
 class PosOrderCreateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    items: list[CartLineInput] = Field(min_length=1, max_length=100)
+    items: list[CartLineInput] = Field(default_factory=list, max_length=100)
+    combos: list[PosComboLineInput] = Field(default_factory=list, max_length=100)
     payment_method: PaymentMethod
     # Client-generated; makes a retried "confirm" tap safe.
     idempotency_key: str = Field(min_length=1, max_length=128)
+
+    @model_validator(mode="after")
+    def _check_not_empty(self) -> PosOrderCreateRequest:
+        if not self.items and not self.combos:
+            raise ValueError("At least one product or combo line is required")
+        return self
 
 
 class PosOrderItemResponse(BaseModel):

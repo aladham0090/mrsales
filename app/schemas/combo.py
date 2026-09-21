@@ -53,7 +53,10 @@ class ComboItemLineResponse(BaseModel):
 
 
 class ComboResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+    """Built explicitly by `to_combo_response()` (app/api/v1/combo_routes.py),
+    never `model_validate(combo)` directly — the ORM relationship is named
+    `Combo.items`, not `components`, and `available_quantity` is derived,
+    not a column."""
 
     id: uuid.UUID
     store_id: uuid.UUID

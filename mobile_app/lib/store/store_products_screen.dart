@@ -11,6 +11,8 @@ import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/state/auth_state.dart';
 import 'package:mr_sales/store/import_result_sheet.dart';
 import 'package:mr_sales/store/product_photos_sheet.dart';
+import 'package:mr_sales/store/store_batches_screen.dart';
+import 'package:mr_sales/store/store_combos_screen.dart';
 import 'package:mr_sales/theme.dart';
 
 /// Store products list, scoped to one category (V1.0.0.7). Reached by
@@ -86,21 +88,46 @@ class _StoreProductsScreenState extends State<StoreProductsScreen> {
     return future;
   }
 
+  /// "+" first asks what kind of thing to add (Items/Batches/Combos round):
+  /// a Product (this category's own flow, unchanged), a Batch (recipe -> a
+  /// linked product), or a Combo (bundle of existing products). Batches and
+  /// Combos are not filed under a category the way products are, so they
+  /// open their own dedicated screens rather than a sheet here.
   Future<void> _openCreateSheet() async {
-    final createdMsg = context.trOnce('products.created');
-    final created = await showModalBottomSheet<bool>(
+    final choice = await showModalBottomSheet<String>(
       context: context,
-      isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _ProductFormSheet(
-        api: _api!,
-        categoryId: widget.category?.id,
-        categoryName: widget.category?.name,
-      ),
+      builder: (_) => const _AddChooserSheet(),
     );
-    if (created == true) {
-      Fluttertoast.showToast(msg: createdMsg);
-      await _reload();
+    if (choice == null || !mounted) return;
+
+    switch (choice) {
+      case 'product':
+        final createdMsg = context.trOnce('products.created');
+        final created = await showModalBottomSheet<bool>(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          builder: (_) => _ProductFormSheet(
+            api: _api!,
+            categoryId: widget.category?.id,
+            categoryName: widget.category?.name,
+          ),
+        );
+        if (created == true) {
+          Fluttertoast.showToast(msg: createdMsg);
+          await _reload();
+        }
+      case 'batch':
+        await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const StoreBatchesScreen()),
+        );
+      case 'combo':
+        await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const StoreCombosScreen()),
+        );
     }
   }
 
@@ -721,6 +748,130 @@ class _ProductFormSheetState extends State<_ProductFormSheet> {
               ),
             ],
           ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The "+" chooser sheet: Product / Batch / Combo (Items/Batches/Combos
+/// round). Items are deliberately not offered here — they are backroom raw
+/// materials managed on their own screen, not something a category ever
+/// contains.
+class _AddChooserSheet extends StatelessWidget {
+  const _AddChooserSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = context.theme.brightness == Brightness.dark;
+    final ink = isDark ? ColorConstant.inkOnDark : ColorConstant.ink;
+    final inkFaint = isDark ? ColorConstant.inkOnDarkSoft : ColorConstant.inkFaint;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: context.theme.scaffoldBackgroundColor,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(context.tr('products.addWhat'), style: context.headlineSmall),
+          const SizedBox(height: 16),
+          _ChooserTile(
+            icon: Icons.shopping_bag_outlined,
+            title: context.tr('products.addProduct'),
+            subtitle: context.tr('products.addProductSub'),
+            ink: ink,
+            inkFaint: inkFaint,
+            onTap: () => Navigator.pop(context, 'product'),
+          ),
+          const SizedBox(height: 10),
+          _ChooserTile(
+            icon: Icons.blender_outlined,
+            title: context.tr('products.addBatch'),
+            subtitle: context.tr('products.addBatchSub'),
+            ink: ink,
+            inkFaint: inkFaint,
+            onTap: () => Navigator.pop(context, 'batch'),
+          ),
+          const SizedBox(height: 10),
+          _ChooserTile(
+            icon: Icons.inventory_2_outlined,
+            title: context.tr('products.addCombo'),
+            subtitle: context.tr('products.addComboSub'),
+            ink: ink,
+            inkFaint: inkFaint,
+            onTap: () => Navigator.pop(context, 'combo'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ChooserTile extends StatelessWidget {
+  const _ChooserTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.ink,
+    required this.inkFaint,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color ink;
+  final Color inkFaint;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = context.theme.brightness == Brightness.dark;
+    final surface = isDark ? ColorConstant.bgDark2 : ColorConstant.surface;
+    final line = isDark ? ColorConstant.bgDark2 : ColorConstant.line;
+
+    return Material(
+      color: surface,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            border: Border.all(color: line),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: ColorConstant.surface2,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, size: 20, color: ColorConstant.accent),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title,
+                        style: TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w700, color: ink)),
+                    Text(subtitle, style: TextStyle(fontSize: 12, color: inkFaint)),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right, color: inkFaint),
+            ],
           ),
         ),
       ),

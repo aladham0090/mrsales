@@ -7,10 +7,13 @@ import 'package:mr_sales/intro_screen.dart';
 import 'package:mr_sales/l10n/app_strings.dart';
 import 'package:mr_sales/state/auth_state.dart';
 import 'package:mr_sales/store/store_assistant_screen.dart';
+import 'package:mr_sales/store/store_batches_screen.dart';
 import 'package:mr_sales/store/store_business_reports_screen.dart';
 import 'package:mr_sales/store/store_campaigns_screen.dart';
+import 'package:mr_sales/store/store_combos_screen.dart';
 import 'package:mr_sales/store/store_connectors_screen.dart';
 import 'package:mr_sales/store/store_discounts_screen.dart';
+import 'package:mr_sales/store/store_items_screen.dart';
 import 'package:mr_sales/store/store_inventory_report_screen.dart';
 import 'package:mr_sales/store/store_locations_screen.dart';
 import 'package:mr_sales/store/store_deliveries_screen.dart';
@@ -159,6 +162,24 @@ class StoreDrawer extends StatelessWidget {
           Navigator.pop(context);
           onJumpToTab(2);
         },
+      ),
+      _DrawerTile(
+        icon: Icons.kitchen_outlined,
+        label: context.tr('drawer.items'),
+        ink: ink,
+        onTap: () => go(const StoreItemsScreen()),
+      ),
+      _DrawerTile(
+        icon: Icons.blender_outlined,
+        label: context.tr('drawer.batches'),
+        ink: ink,
+        onTap: () => go(const StoreBatchesScreen()),
+      ),
+      _DrawerTile(
+        icon: Icons.inventory_2_outlined,
+        label: context.tr('drawer.combos'),
+        ink: ink,
+        onTap: () => go(const StoreCombosScreen()),
       ),
       if (ent.can(StoreFeature.posOrders))
         _DrawerTile(

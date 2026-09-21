@@ -40,11 +40,14 @@ from app.schemas.store import (
 # Roles that make sense inside a store. CUSTOMER is a separate identity
 # (Section 6) and PLATFORM_ADMIN is granted by the platform, not by a store.
 # STORE_DELIVERY_AGENT (V1.0.0.5) is a store-assignable courier login.
+# STORE_CASHIER (Items/Batches/Combos round) is a named till-facing tier,
+# same permission set as STORE_EMPLOYEE today (see app/core/permissions.py).
 _ASSIGNABLE_STORE_ROLES = frozenset(
     {
         Role.STORE_OWNER,
         Role.STORE_MANAGER,
         Role.STORE_EMPLOYEE,
+        Role.STORE_CASHIER,
         Role.STORE_DELIVERY_AGENT,
     }
 )
