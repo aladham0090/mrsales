@@ -1,6 +1,6 @@
 # Mr.Sales — Project Memory
 
-Last updated: 2026-09-21 (Items/Batches/Combos UI + Cashier/Delivery role picker + combo checkout math, bumped to 1.0.12+12, commit `4b94e15` — committed locally, NOT yet pushed, owner is testing first)
+Last updated: 2026-09-21 (Items/Batches/Combos UI + Cashier/Delivery role picker + combo checkout math, bumped to 1.0.12+12, commit `4b94e15` — now pushed to `origin/master` and pulled onto this machine; still awaiting the owner's live-DB testing pass, see "In Progress")
 
 Logbook of *where we are*. Technical decisions live in `ARCHITECTURE.md`,
 `SUPPLIER_INVENTORY_ARCHITECTURE.md`, and the `V1.0.0.x/` folders; full change
@@ -26,8 +26,9 @@ platform admin command center, Items/Batches/Combos (backend + UI),
 WhatsApp/Telegram connectors, and payment-photo-verification checkout.
 DB migrations at head `dbad327e86fa`, live on the VPS (backend round
 only — the newest UI-only commit below has no new migration). Mobile
-app + web now both at version **1.0.12+12** (commit `4b94e15`,
-committed locally, NOT pushed — the owner is testing before push).
+app + web now both at version **1.0.12+12** (commit `4b94e15`, now
+pushed to `origin/master` — still not deployed to the VPS or tested
+against a live database; owner testing is still pending).
 
 **Backend is deployed and LIVE** at `https://api.mrsales.store` — nginx →
 uvicorn on `127.0.0.1:8000`, stack from `docker-compose.prod.yml` (compose
@@ -85,8 +86,8 @@ end-to-end re-run is still pending.
   verify_token) and Telegram BotFather (bot token) credentials via
   `PUT /connectors/settings` — no UI exists for this yet, API-only.
 - **Items/Batches/Combos UI + Cashier/Delivery role picker + combo
-  checkout math — committed locally as `4b94e15`, NOT pushed
-  (2026-09-21).** The owner asked why no UI existed for Items/Batches/
+  checkout math — commit `4b94e15`, now pushed to `origin/master`
+  and pulled onto this machine (2026-09-21).** The owner asked why no UI existed for Items/Batches/
   Combos (the prior round only built backend service-layer code, never
   HTTP routes or screens) and why Delivery/Cashier weren't selectable
   when adding an employee. Built in one pass:
@@ -137,8 +138,9 @@ end-to-end re-run is still pending.
     flows) that this pass surfaced.
   - **NOT tested against a live database this round** — Docker was
     paused on the laptop; the owner said they will test directly
-    rather than have it unpaused. Commit is local-only, not pushed,
-    pending that testing.
+    rather than have it unpaused. Commit is now pushed to
+    `origin/master`, but still not deployed to the VPS and still
+    pending that live-DB testing.
 - **Multi-location stock (Branches/Warehouses) — explicitly deferred.**
   Owner confirmed stores DO need multi-location support eventually, but
   agreed it's a real architecture project (Product.stock_quantity is
